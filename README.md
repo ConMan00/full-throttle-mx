@@ -49,3 +49,12 @@ python3 tools/pack_models.py && ./build.sh
 ```
 
 All bikes, brands, riders and tracks in the game are fictional.
+
+## Racing with friends
+
+Pick **Race with friends** on the main menu, create a room, and send the invite link. Up to 8 riders can join, and the host can add AI riders.
+
+- Works in a browser on a computer. No account needed.
+- Players connect straight to the host's browser (WebRTC). The free [PeerJS](https://peerjs.com) service helps them find each other. Because of that, players in a room can see each other's internet address, so share codes only with people you know.
+- The room lasts as long as the host keeps the game open.
+- Code: `src/75_net.js` (connection and race sync) and `src/82_rooms.js` (screens).
