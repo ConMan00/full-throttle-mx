@@ -1,0 +1,5 @@
+dist/
+node_modules/
+*.glb
+__pycache__/
+.DS_Store

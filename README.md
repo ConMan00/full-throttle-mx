@@ -1,0 +1,51 @@
+# Full Throttle MX
+
+A 3D motocross and supercross racing game that runs in the browser.
+
+- 9 maps: stadium supercross, outdoor nationals, a snow track and an open free-ride park, with reversed and shuffled layouts
+- 44 bikes: motocross, two-stroke, electric, supermoto and classics, each with its own tuning
+- Custom graphics, helmets, suits, gloves, boots and protection
+- Two lines in every turn: a quick inside berm and a bigger, safer one behind it
+- Whips, scrubs, ruts, ragdoll crashes, championship, time attack and free ride
+- Keyboard and mouse, PlayStation and Xbox controllers
+
+## Play
+
+Open `index.html` through a web server, or turn on GitHub Pages for this repository and use the page link. A desktop version of Chrome or Edge works best. An internet connection is needed to load three.js and the fonts.
+
+`index.html` does not work when opened straight from a folder, because browsers block it from loading `models.json`. For a file you can double-click or send to a friend, run `./build.sh` and use `dist/Full Throttle MX.html`.
+
+## Default controls
+
+| Action | Keyboard and mouse | PlayStation | Xbox |
+|---|---|---|---|
+| Throttle | W | R2 | RT |
+| Brake | S | L2 | LT |
+| Steer, whip in the air | A / D | Left stick | Left stick |
+| Rider weight | Mouse or arrow keys | Right stick | Right stick |
+| Preload a jump | Space | Cross | A |
+| Clutch | Left Shift | L1 | LB |
+| Shift up / down | E / Q | R1 / Square | RB / X |
+| Camera | C | Triangle | Y |
+| Reset to track | R | Create | View |
+| Pause | Esc | Options | Menu |
+
+Everything can be changed in **Controls and settings**.
+
+## Project layout
+
+| Path | What it is |
+|---|---|
+| `src/` | Game source: track generation, physics, world, models, sound, input, game loop, menus |
+| `blender/` | Python scripts that build the bike and rider models in Blender |
+| `tools/pack_models.py` | Packs the exported models into `models.json` |
+| `build.sh` | Joins `src/` into `index.html` |
+
+To rebuild the models, install Blender's Python module (`pip install bpy numpy`), then:
+
+```bash
+cd blender && python3 run_bike.py && python3 run_rider.py && cd ..
+python3 tools/pack_models.py && ./build.sh
+```
+
+All bikes, brands, riders and tracks in the game are fictional.
