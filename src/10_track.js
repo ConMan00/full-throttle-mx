@@ -903,7 +903,7 @@ class Track {
         /* step-up: onto a bank that stays high for a while and then runs out */
         U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 2, far: 30, k: [1, 0.84, 0.7, 0.58], back: 12 },
         /* step-down: off a raised deck to a low landing */
-        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 5, on: 9, far: 32, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
+        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 5, on: 9, far: 32, k: [0.8, 0.66, 0.54], back: 6, deck: 1.3 },
         /* single: one ramp, land on the flat */
         S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 44, k: [0.5] },
         /* rhythm: four humps in a row. Full gas clears the second one, a slower rider takes them one by one */
@@ -912,7 +912,7 @@ class Track {
       fitted = (s, e, type, less) => {
         let K = KIND[type],
           deck = K.deck || 0,
-          s0 = deck ? s + 24 : s,
+          s0 = deck ? s + 34 : s,
           long = !1;
         /* a step-down on ground that already falls away drops too far to be cleared */
         if (type === 'X' && this.B[this.ix(s)] - this.B[this.ix(s + 75)] > 3) return fitted(s, e, 'T', less);
@@ -942,12 +942,12 @@ class Track {
             land = lip + gap,
             /* a jump that follows another one is reached much faster, by some bikes more than others: a longer landing and more room to brake */
             next = from[0] > this.straights[si][0] + 5,
-            dn = K.dn(hl) * (next && hl && type !== 'U' ? 1.35 : 1),
-            stop = Math.max(0, held(lip) ** 2 - 560) * 0.065,
+            dn = K.dn(hl) * (next && hl && type !== 'U' ? 1.35 : 1) + (hl && type !== 'U' ? -less + clamp(this.B[this.ix(land)] - this.B[this.ix(lip)], 0, 2.5) * 2.5 : 0),
+            stop = Math.max(0, held(lip) ** 2 - (sx ? 420 : 560)) * 0.065,
             end = land + (type === 'R' ? gap / 2 + 7 : dn);
           /* a fast rider lands about 10 m down the slope and needs 40 m more to slow down */
           if (Math.max(end + (type === 'R' ? room * 0.7 : room * 0.28), land + (type === 'S' ? room * 0.84 : room)) + stop > e) continue;
-          if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
+          if (deck) (put(s, (x) => deck * smooth(0, 30, x), 34), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
           put(s0, (x) => deck + h * Math.pow(x / up, P), up);
           if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
           else {
@@ -1011,7 +1011,7 @@ class Track {
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
           let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + (sx ? 14 : 24), at - (sx ? 12 : 30)) : Math.max(st[si][0] + (sx ? 6 : 13), at - (sx ? 9 : 30)),
             /* the last jump of a straight goes as far down it as the braking room allows: a longer run-up evens out the speed */
-            last = line.slice(ti + 1).some((o) => KIND[o[0]]) ? at : at + (sx ? 6 : c === 'L' ? 6 : 15),
+            last = line.slice(ti + 1).some((o) => KIND[o[0]]) ? at : at + (c === 'X' ? -6 : sx ? 6 : c === 'L' ? 6 : 15),
             done = 0;
           for (let kind of [c, 'D', 'B', 'S']) for (let q = Math.max(at, last); q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
           s = done || s;
@@ -1176,7 +1176,7 @@ class Track {
     this.ramps = [];
     for (let [px, pz, yaw, h, gap, w, type, long = 3.1] of d.park) {
       let F = h * long,
-        dn = h * 5 + 5,
+        dn = d.real ? h * 2 + 24 : h * 5 + 5,
         L = F + gap + dn,
         sy = Math.sin(yaw),
         cy = Math.cos(yaw),
