@@ -1,47 +1,7 @@
-/* Extra bike hardware, decals, helmet, boots, gloves and body armour */
+/* Tyre markings, metal and plastic surfaces, helmet, boots, gloves and body armour */
 
 const BIKE_DETAIL = (() => {
-  let r = 2 * Math.PI,
-    t = '#b7bec4',
-    e = '#282c33',
-    n = '#f0b541';
-  function i(y, E, b) {
-    let [T, S, M, w] = DECAL_AREAS[E],
-      R = y.attributes.position,
-      B = y.attributes.uv,
-      C = V3();
-    for (let H = 0; H < R.count; H++) {
-      C.fromBufferAttribute(R, H);
-      let [O, F] = b(C);
-      B.setXY(H, (T + M * clamp(O, 0, 1)) / 1024, 1 - (S + w * clamp(F, 0, 1)) / 1024);
-    }
-    B.needsUpdate = !0;
-  }
-  function s(y) {
-    for (let S of ['sA', 'sB', 'sC', 'sE', 'sF']) {
-      let M = S + '__c3',
-        w = S + '__liv',
-        R = y[M];
-      (R.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(R.attributes.position.count * 2), 2)),
-        i(R, 'wing', (B) => [(B.z - 0.08) / 0.45, (0.867 - B.y) / 0.38]),
-        (y[w] = bake([[y[w]], [R]], !1)),
-        (y[w].shared = !0),
-        delete y[M]);
-    }
-    let E = plateMatrix();
-    ([...'ABCDEFVR'].forEach((k) => i(y['se' + k + '__liv'], 'tail', (S) => [(S.z + 1) / 0.67, 0.5 - S.x / 0.2])),
-      [...'ABCDEFVRSH'].forEach((k) => i(y['nf' + k + '__liv'], 'nose', (S) => [(S.applyMatrix4(E).z - 0.23) / 0.82, 0.5 - S.x / 0.175])),
-      i(y.hg__liv, 'fork', (S) => [(Math.abs(S.x) - 0.25) / 0.6, (0.28 - S.y) / 0.11]),
-      i(y.guard__liv, 'fork', (S) => [S.x > 0 ? (0.046 + S.y) / 0.382 : (0.336 - S.y) / 0.382, (S.z + 0.033) / 0.111]));
-    let b = y.turn__black,
-      T = b.attributes.position;
-    for (let S = 0; S < T.count; S++) {
-      let M = Math.abs(T.getX(S)),
-        w = T.getY(S);
-      w < -0.15 || M > 0.195 || T.setZ(S, T.getZ(S) - 0.085 * (1 - smooth(0.11, 0.195, M)) * smooth(-0.15, -0.04, w));
-    }
-    (b.computeVertexNormals(), b.computeBoundingSphere());
-  }
+  let r = 2 * Math.PI;
   function a(y, E, b) {
     if (y.userData.mxTyre) return;
     y.index && y.copy(y.toNonIndexed());
@@ -61,7 +21,9 @@ const BIKE_DETAIL = (() => {
         q = (0.384 + G2 * 0.072 + Math.max(0, z - B) * 1.25) / z;
       M.setXY(C, 0.5 + (O > 0 ? -L : L) * q, 0.5 + F * q);
       let rt = 0.62 + 0.38 * Math.sin(G2 * Math.PI) + 1.6 * clamp((z - 0.316) / 0.022, 0, 1);
-      w.setXYZ(C, rt, rt, rt);
+      // dirt works its way into the tread
+      let du = clamp((z - 0.312) / 0.02, 0, 1);
+      w.setXYZ(C, rt * (1 + 0.1 * du), rt * (1 - 0.1 * du), rt * (1 - 0.3 * du));
     }
     (y.setAttribute('uv', M), y.setAttribute('color', w), (y.userData.mxTyre = !0));
   }
@@ -77,7 +39,7 @@ const BIKE_DETAIL = (() => {
         for (let S = 0; S < 2; S++) {
           y.rotate(Math.PI);
           for (let [M, w, R, B, C] of [
-            ['ROOST', 0, 50, 0.061, '#ffd349'],
+            ['ROOST', 0, 44, 0.054, '#8f9192'],
             ['MX SERIES', 0.76, 24, 0.026, '#aba8a0'],
             ['COMPETITION', -0.76, 22, 0.027, '#989790'],
             ['///', 1.58, 39, 0.031, '#e4e3dc'],
@@ -97,28 +59,9 @@ const BIKE_DETAIL = (() => {
       o)
     );
   }
-  function l(y, E, b, T, S = 10, M = 5) {
-    let w = new THREE.PlaneGeometry(1, 1, S, M),
-      R = w.attributes.position,
-      B = w.attributes.uv,
-      [C, H, O, F] = DECAL_AREAS[b];
-    for (let z = 0; z < R.count; z++) {
-      let G2 = B.getX(z),
-        q = 1 - B.getY(z);
-      (R.setXYZ(z, ...T(G2, q)), B.setXY(z, (C + G2 * O) / 1024, 1 - (H + q * F) / 1024));
-    }
-    w.computeVertexNormals();
-    let L = new THREE.Mesh(w, E);
-    ((L.receiveShadow = !0), y.add(L));
-  }
-  let c = (y, E, b, T, S, M = r, w = 0) =>
-    new THREE.TorusGeometry(T, S, 5, Math.ceil((72 * M) / r), M)
-      .rotateY(Math.PI / 2)
-      .rotateX(w)
-      .translate(y, E, b);
-  function h(y, E, b, T, S) {
+  /* tyre lettering, worn-in dirt and the rim finish */
+  function h(y, b, T) {
     let M = y.mats,
-      w = E.c1,
       R = T === y.wf;
     R &&
       ((M.tyre.map = tex(A())),
@@ -127,184 +70,7 @@ const BIKE_DETAIL = (() => {
       (M.tyre.roughness = 0.88),
       (M.rim.metalness = 0.74),
       (M.rim.roughness = 0.24));
-    let B = T.children.find((L) => L.material === M.tyre).geometry;
-    a(B, R, b);
-    let C = b ? 0.232 : R ? 0.261 : 0.241,
-      H = b ? (R ? 0.048 : 0.0624) : R ? 0.026 : 0.034;
-    for (let L of [-1, 1]) {
-      let z = L * (H + 1e-3);
-      for (let G2 = 0; G2 < 3; G2++) {
-        let q = (G2 * r) / 3;
-        S.push([c(z, 0, 0, C + 4e-3, 23e-4, 0.87, q), w], [c(z, 0, 0, C + 4e-3, 23e-4, 0.16, q + 0.93), t]);
-      }
-      S.push([c(L * (R ? 0.049 : 0.057), 0, 0, R ? 0.032 : 0.041, 3e-3), w]);
-    }
-    let O = b ? (R ? 0.081 : -0.083) : R ? 0.075 : -0.081,
-      F = b && R ? 0.132 : R ? 0.099 : 0.084;
-    for (let L = 0; L < 6; L++) {
-      let z = (r * L) / 6 + 0.35,
-        G2 = Math.cos(z) * F,
-        q = Math.sin(z) * F;
-      S.push([rod([O - 5e-3, G2, q], [O + 5e-3, G2, q], 7e-3, 7e-3, 10), n], [rod([O - 6e-3, G2, q], [O + 6e-3, G2, q], 35e-4, 35e-4, 6), e]);
-    }
-    S.push([rod([0, -C + 0.014, 0], [0, -C + 0.042, 0], 4e-3, 4e-3, 8), t], [rod([0, -C + 0.036, 0], [0, -C + 0.046, 0], 5e-3, 5e-3, 8), e]);
-  }
-  function f(y, E, b, T, S, M) {
-    for (let w of T ? [-1, 1] : [-1]) {
-      let R = T ? 0.8 : 1,
-        B = (F) => (b ? [-0.122, 0.83 + 0.095 * F, -0.37 - 0.32 * F] : [w * (0.122 + 0.012 * F), 0.708 + 0.142 * F * R, -0.285 - 0.365 * F * R]),
-        C = b ? 0.014 : 0.023,
-        H = b ? 1.018 : 1.085;
-      if ((S.push([rod(B(H - 0.03), B(H), C, C, 24), t]), M.push([rod(B(H), B(H + 3e-3), C * 0.81, C * 0.8, 24), '#030405']), b)) {
-        for (let F of [0.14, 0.72]) S.push([rod(B(F), B(F + 0.025), 0.032, 0.032, 16), t]);
-        continue;
-      }
-      let O = E.exhaust === 'black' ? e : '#75777e';
-      for (let F of [0.36, 0.855]) {
-        let [L, z, G2] = B(F);
-        for (let q of [-1, 0, 1]) {
-          let rt = z + q * 0.032,
-            gt = G2 + q * 0.012;
-          S.push([rod([L, rt, gt], [L + w * 0.055, rt, gt], 4e-3, 4e-3, 8), O]);
-        }
-      }
-      l(y.body, y.mats.liv, 'can', (F, L) => {
-        let [z, G2, q] = B(0.61 + w * (F - 0.5) * 0.41),
-          rt = (L - 0.5) * 0.054;
-        return [z + w * (0.0516 - 2e-3 * (2 * L - 1) ** 4), G2 - rt, q - rt * 0.39];
-      });
-    }
-  }
-  function u(y, E, b, T, S, M) {
-    let w = b.drive === 'e',
-      R = (B, C, H, O, F) => {
-        S.push([rod([B * (C - 0.01), H, O], [B * C, H, O], F, F, 12), e], [rod([B * C, H, O], [B * (C + 4e-3), H, O], F * 0.68, F * 0.68, 6), t]);
-      };
-    for (let B of [-1, 1]) {
-      (S.push(
-      ),
-        M.push([box(0.044, 0.078, 0.16, B * 0.048, 0.857, 0.032, -0.18), '#212329']));
-      for (let L = 0; L < 7; L++) {
-        let z = 0.584 + L * 0.036;
-        (M.push([box(0.058, 9e-3, 0.086, B * 0.102, z, 0.368 + (z - 0.7) * 0.18, -0.2), '#20242a']),
-          S.push([box(0.054, 3e-3, 6e-3, B * 0.102, z, 0.412 + (z - 0.7) * 0.18), '#868891']));
-      }
-      M.push([box(9e-3, 0.187, 0.063, B * 0.1225, 0.507, -0.126, 0.235), '#28282d']);
-      for (let L = 0; L < 5; L++) M.push([box(5e-3, 7e-3, 0.049, B * 0.1275, 0.461 + L * 0.021, -0.138 + L * 5e-3, 0.25), '#47494e']);
-      if (w) for (let L = 0; L < 3; L++) M.push([box(8e-3, 0.027, 0.017, B * 0.1, 0.632, 0.094 + 0.027 * L), E.c1]);
-      S.push([box(0.034, 0.018, 0.047, B * 0.149, 0.419, -0.059), t]);
-      for (let L = 0; L < 6; L++) S.push([rod([B * 0.146, 0.434, -0.078 + L * 7e-3], [B * 0.152, 0.434, -0.078 + L * 7e-3], 2e-3, 2e-3, 5), t]);
-    }
-    if (!w) {
-      S.push([rod([0, 1.024, 0.268], [0, 1.026, 0.268], 0.014, 0.014, 16), e], [rod([0, 0.988, 0.268], [0, 0.996, 0.268], 0.036, 0.036, 24), e]);
-      for (let B = 0; B < 12; B++) {
-        let C = (B * r) / 12,
-          H = Math.cos(C) * 0.027,
-          O = 0.268 + Math.sin(C) * 0.027;
-        M.push([rod([H, 0.996, O], [H, 1.014, O], 5e-3, 4e-3, 6), E.c1]);
-      }
-    }
-    M.push([box(0.13, 0.17, 0.011, 0, 0.7, -0.365, -0.38), '#191b20']);
-    for (let B = -2; B <= 2; B++) M.push([box(5e-3, 0.15, 0.012, B * 0.026, 0.7, -0.369, -0.38), '#33353a']);
-    let ST = styleOf(E);
-    !w && (b.twoStroke || 'AFR'.includes(ST)) && f(y, E, b.twoStroke, !b.twoStroke && ST === 'F', S, M);
-  }
-  function p(y, E, b) {
-    let T = y.mats;
-    for (let S of [-1, 1]) {
-      let M = S * 0.095;
-      for (let [R, B, C, H] of [
-        [-0.26, 0.028, 0.013, e],
-        [-0.28, 0.028, 4e-3, t],
-        [0.077, 0.021, 0.012, t],
-        [0.086, 0.015, 7e-3, e],
-        [0.093, 9e-3, 4e-3, n],
-      ])
-        E.push([rod([M, R, 0.02], [M, R + C, 0.02], B, B, 16), H]);
-      (E.push(
-        [rod([S * 0.244, 0.225, -0.041], [S * 0.257, 0.225, -0.046], 0.018, 0.018, 12), t],
-        [rod([S * 0.288, 0.225, -0.05], [S * 0.293, 0.225, -0.052], 0.025, 0.025, 12), n],
-      ),
-        b.push(
-          [box(0.038, 0.029, 0.031, S * 0.235, 0.228, -0.046), e],
-          [box(0.017, 9e-3, 0.018, S * 0.235, 0.242, -0.057), S > 0 ? '#ff3321' : '#ffb81e'],
-        ));
-      let w = S * 0.072;
-      (b.push([rod([w, 0.064, 0.018], [w, 0.158, 0.079], 8e-3, 8e-3, 8), e]),
-        E.push(
-          [rod([w, 0.158, 0.069], [w, 0.158, 0.078], 8e-3, 8e-3, 6), t],
-          [rod([S * 0.241, 0.241, -0.032], [S * 0.241, 0.246, -0.032], 4e-3, 4e-3, 6), t],
-        ),
-        b.push([
-          pipe(
-            [
-              [S * 0.231, 0.217, -0.051],
-              [S * 0.18, 0.164, -0.058],
-              [S * 0.1, 0.139, -0.021],
-              [S * 0.088, 0.12, 0.027],
-            ],
-            4e-3,
-            6,
-            12,
-          ),
-          '#101116',
-        ]));
-    }
-    l(
-      y.turn,
-      T.liv,
-      'pad',
-      (S, M) => {
-        let w = 0.12 + M * 1.17;
-        return [(S - 0.5) * -0.177, 0.182 + 0.03 * Math.cos(w) ** 0.57, -0.022 - 0.027 * Math.sin(w) ** 0.57];
-      },
-      6,
-      8,
-    );
-  }
-  function g(y, E, b, T) {
-    let S = y.mats;
-    for (let M of [-1, 1]) {
-      let w = M * 0.095;
-      (b.push(
-        [rod([w, 0, -y.sl], [M * 0.117, 0, -y.sl], 0.02, 0.02, 16), E.c1],
-        [rod([M * 0.117, 0, -y.sl], [M * 0.124, 0, -y.sl], 0.012, 0.012, 6), t],
-      ),
-        'AVF'.includes(styleOf(E)) &&
-          l(
-            y.swing,
-            S.liv,
-            'arm',
-            (R, B) => {
-              let C = -0.345 + M * (0.5 - R) * 0.295;
-              return [M * (0.1234 - 4e-3 * ((C + 0.35) / 0.15) ** 2), 6e-3 + (0.5 - B) * 0.043, C];
-            },
-            12,
-            3,
-          ));
-    }
-    T.push([
-      pipe(
-        [
-          [-0.1, 0.037, -0.14],
-          [-0.11, 0.046, -0.32],
-          [-0.11, 0.035, -0.53],
-          [-0.093, -0.048, -0.57],
-        ],
-        45e-4,
-        6,
-        15,
-      ),
-      '#131418',
-    ]);
-    for (let M = 0; M < 30; M++) {
-      let w = M / 29;
-      for (let R of [-1, 1]) {
-        let B = 0.012 * (1 - w) + R * (0.034 + 0.07 * w),
-          C = -w * y.sl;
-        b.push([rod([0.061, B, C], [0.069, B, C], 3e-3, 3e-3, 5), t]);
-      }
-    }
+    a(T.children.find((L) => L.material === M.tyre).geometry, R, b);
   }
   let m = /* @__PURE__ */ new Map();
   function d(y) {
@@ -371,16 +137,7 @@ const BIKE_DETAIL = (() => {
       T.setAttribute('uv', w);
     });
   }
-  function x(y, E, b, T, S, M, w) {
-    E === y.body
-      ? u(y, b, T, S, M, w)
-      : E === y.turn
-        ? p(y, M, w)
-        : E === y.swing
-          ? g(y, b, M, w)
-          : (E === y.wf || E === y.wr) && h(y, b, T.sm, E, M);
-  }
-  return { wraps: s, hardware: x, surface: v };
+  return { wheels: (y, sm) => [y.wf, y.wr].forEach((E) => h(y, sm, E)), surface: v };
 })();
 
 function poly(r, t, ...e) {

@@ -20,8 +20,8 @@ def array(b, g, base, i):
     return np.frombuffer(b, t, a['count'] * n, base + g['bufferViews'][a['bufferView']].get('byteOffset', 0) + a.get('byteOffset', 0)).reshape(-1, n)
 
 for n in ('bike_hi', 'bike_lo'):
-    b, g, base = read(f'{src}/{n}.glb'); head = []; body = []
-    for node in g['nodes']:
+    parts = [f for f in (f'{src}/{n}_base.glb', f'{src}/{n}_new.glb') if os.path.exists(f)] or [f'{src}/{n}.glb']; head = []; body = []
+    for b, g, base, node in ((*r, node) for r in map(read, parts) for node in r[1]['nodes']):
         if 'mesh' not in node: continue
         for p in g['meshes'][node['mesh']]['primitives']:
             P = np.round(array(b, g, base, p['attributes']['POSITION']) * 8192).astype(np.int32); I = array(b, g, base, p['indices'])[:, 0].astype(np.int64)

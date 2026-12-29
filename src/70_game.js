@@ -268,7 +268,7 @@ class Game {
       ]),
       new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.5 }),
     );
-    ((st.castShadow = !0), T.add(st));
+    ((st.castShadow = !0), T.add((this.lift = st)));
     let tyre = wheelGeo(!1),
       tm = new THREE.MeshStandardMaterial(ASSETS ? { color: '#161616', roughness: 0.95 } : { vertexColors: !0, roughness: 0.95 });
     for (let [x, y, z] of [
@@ -292,6 +292,7 @@ class Game {
       this.table.add(this.gb.g),
       this.gs.add(this.gr.g),
       (this.gb.g.position.y = HB + 0.02 - 0),
+      (this.lift.scale.y = ASSETS ? 1.46 : 1),
       garageWall(this, L),
       this.tuneTextures(this.gs),
       store.set('look', L));

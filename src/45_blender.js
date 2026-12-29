@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 4115382;
+const MODEL_BYTES = 3910158;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -97,32 +97,44 @@ async function loadAssets(progress) {
   );
   for (let n of ['bike_hi', 'bike_lo'])
     for (let k in out[n])
-      if ((k.endsWith('__liv') && (out[n][k] = liveryUV(out[n][k])), k.endsWith('__plate'))) {
+      if ((k.endsWith('__liv') && (out[n][k] = liveryUV(out[n][k], /^(nf|guard)/.test(k))), k.endsWith('__plate'))) {
         let g = out[n][k],
           p = g.attributes.position,
-          u = new Float32Array(p.count * 2);
+          u = new Float32Array(p.count * 2),
+          b = new THREE.Box3().setFromBufferAttribute(p),
+          x0 = b.min.x,
+          y0 = b.min.y,
+          pw = b.max.x - x0,
+          ph = b.max.y - y0;
         for (let i = 0; i < p.count; i++)
-          ((u[i * 2] = (p.getX(i) + 0.125) / 0.25),
-            (u[i * 2 + 1] = (p.getY(i) + 0.053) / 0.28),
+          ((u[i * 2] = (p.getX(i) - x0) / pw),
+            (u[i * 2 + 1] = (p.getY(i) - y0) / ph),
             g.attributes.normal.getZ(i) < 0.25 && ((u[i * 2] = 0.5), (u[i * 2 + 1] = 0.03)));
         g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
       }
-  for (let n of ['bike_hi', 'bike_lo']) BIKE_DETAIL.wraps(out[n]);
+  for (let n of ['bike_hi', 'bike_lo'])
+    Object.defineProperty(out[n], 'own', { value: new Set(Object.keys(out[n]).map((k) => k.split('__')[0])) });
   for (let n of ['rider_hi', 'rider_lo']) out[n].head__helmet = helmetUV(out[n].head__helmet);
   ASSETS = out;
 }
 
-function liveryUV(g) {
+/* flat: parts that stay in the bike's main colour, all taken from one plain spot */
+function liveryUV(g, flat) {
   g = g.toNonIndexed();
   let p = g.attributes.position,
     turn = !1,
     u = new Float32Array(p.count * 2);
   g.userData.turn = turn;
   for (let i = 0; i < p.count; i += 3) {
-    let L = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0;
+    let L = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0,
+      // the back of a panel is bare plastic, graphics only go on the outside
+      nx = (p.getY(i + 1) - p.getY(i)) * (p.getZ(i + 2) - p.getZ(i)) - (p.getZ(i + 1) - p.getZ(i)) * (p.getY(i + 2) - p.getY(i)),
+      ny = (p.getZ(i + 1) - p.getZ(i)) * (p.getX(i + 2) - p.getX(i)) - (p.getX(i + 1) - p.getX(i)) * (p.getZ(i + 2) - p.getZ(i)),
+      nz = (p.getX(i + 1) - p.getX(i)) * (p.getY(i + 2) - p.getY(i)) - (p.getY(i + 1) - p.getY(i)) * (p.getX(i + 2) - p.getX(i)),
+      bare = flat || (L ? -nx : nx) > 0.35 * Math.hypot(nx, ny, nz);
     for (let k = i; k < i + 3; k++) {
       let a = (p.getZ(k) - LZ0) / (LZ1 - LZ0);
-      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = sideV(((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0))));
+      ((u[k * 2] = bare ? 0.6 : L ? 1 - a : a), (u[k * 2 + 1] = bare ? 0.06 : sideV(((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0))));
     }
   }
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
@@ -177,6 +189,9 @@ function fuse(list) {
 /* which set of parts a bike wears: the brand's own, or the electric or classic body */
 const styleOf = (L) => (BIKES[L.bike] || BIKES[250]).style || (MAKES[L.make] || MAKES.rk).style;
 
+/* a brand can have its own version of a shared part, named after its style: body4_C is TSURO's engine */
+const ownPart = (S, n, st) => (S && S.own?.has(n + '_' + st) ? n + '_' + st : n);
+
 const plateMatrix = () => new THREE.Matrix4().makeTranslation(0, 0.95, 0.39).multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(0.33, 0.61)));
 
 BikeModel.prototype.buildGlb = function (L) {
@@ -208,7 +223,8 @@ BikeModel.prototype.buildGlb = function (L) {
       alu: '#c8ccd2',
       engine: '#989da2',
       case: '#bfc3c7',
-      gold: mk.fork || '#c9a24e',
+      gold: mk.fork || '#ab8c4d',
+      gold2: '#7a5a48',
       steel: '#aeb2b8',
       exh0: ex[0],
       exh1: ex[1],
@@ -219,7 +235,7 @@ BikeModel.prototype.buildGlb = function (L) {
     put = (into, names) => {
       let me = [],
         da = [];
-      for (let n of names)
+      for (let n of names.map((q) => ownPart(S, q, styleOf(L))))
         for (let k in S) {
           let [q, m] = k.split('__');
           if (q === n)
@@ -230,7 +246,6 @@ BikeModel.prototype.buildGlb = function (L) {
               ((o.castShadow = o.receiveShadow = !0), into.add(o));
             }
         }
-      this.lod || BIKE_DETAIL.hardware(this, into, L, bk, mk, me, da);
       for (let [da2, M2] of [
         [me, M.metal],
         [da, M.dark],
@@ -250,12 +265,12 @@ BikeModel.prototype.buildGlb = function (L) {
         ? ['bodyE']
         : bk.twoStroke
           ? [cc < 200 ? 'body2s' : cc >= 300 ? 'body2b' : 'body2']
-          : [cc < 300 ? 'body4s' : 'body4', 'mu' + ST];
+          : ['body4', 'mu' + ST];
   (put(body, ['body', 'fr' + ST, 'se' + ST, 's' + ST, ...motor]), (this.rake = Math.atan2(0.33, 0.61)));
   let st = (this.steer = new THREE.Group());
   (st.position.set(0, 0.95, 0.39), (st.rotation.x = -this.rake), body.add(st));
   let tn = (this.turn = new THREE.Group());
-  (st.add(tn), put(tn, ['turn', 'nf' + (bk.sm ? 'S' : bk.id === '300t' ? 'H' : ST), ...(bk.sm || bk.id === '300t' ? ['hg'] : [])]));
+  (st.add(tn), put(tn, ['turn', 'nf' + ST]));
   let lo = (this.lower = new THREE.Group());
   (tn.add(lo), put(lo, L.guards ? ['lower', 'guard'] : ['lower']), (this.wf = new THREE.Group()), lo.add(this.wf), put(this.wf, ['wf' + W]));
   let sw = (this.swing = new THREE.Group());
@@ -267,7 +282,14 @@ BikeModel.prototype.buildGlb = function (L) {
     (this.wr.position.z = -this.sl),
     sw.add(this.wr),
     put(this.wr, ['wr' + W]),
-    this.lod || BIKE_DETAIL.surface(this),
+    this.lod || (BIKE_DETAIL.wheels(this, bk.sm), BIKE_DETAIL.surface(this)),
+    // cast and brushed aluminium reads as pale silver, not chrome
+    // and moulded plastic has a soft sheen, not a car's lacquer
+    (M.metal.metalness = 0.5),
+    (M.metal.roughness = 0.42),
+    (M.liv.roughness = 0.44),
+    (M.liv.clearcoat = 0.22),
+    (M.liv.clearcoatRoughness = 0.36),
     this.pose({
       w: [
         { c: 0.09, spin: 0 },
