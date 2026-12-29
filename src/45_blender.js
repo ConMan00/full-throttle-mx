@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 3839422;
+const MODEL_BYTES = 4115382;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -122,7 +122,7 @@ function liveryUV(g) {
     let L = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0;
     for (let k = i; k < i + 3; k++) {
       let a = (p.getZ(k) - LZ0) / (LZ1 - LZ0);
-      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = ((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0)));
+      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = sideV(((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0))));
     }
   }
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
@@ -204,10 +204,10 @@ BikeModel.prototype.buildGlb = function (L) {
       L.exhaust
     ] || ['#b7a894', '#a3a6ab', '#26282c'],
     metal = {
-      frame: L.frame,
+      frame: C3(L.frame).getHSL({}).l < 0.12 ? mixHex(L.frame, '#9aa0a8', 0.12) : L.frame,
       alu: '#c8ccd2',
-      engine: '#7d8389',
-      case: '#a9adb3',
+      engine: '#989da2',
+      case: '#bfc3c7',
       gold: mk.fork || '#c9a24e',
       steel: '#aeb2b8',
       exh0: ex[0],

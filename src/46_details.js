@@ -13,7 +13,7 @@ const BIKE_DETAIL = (() => {
     for (let H = 0; H < R.count; H++) {
       C.fromBufferAttribute(R, H);
       let [O, F] = b(C);
-      B.setXY(H, (T + M * clamp(O, 0, 1)) / 1024, 1 - (S + w * clamp(F, 0, 1)) / 712);
+      B.setXY(H, (T + M * clamp(O, 0, 1)) / 1024, 1 - (S + w * clamp(F, 0, 1)) / 1024);
     }
     B.needsUpdate = !0;
   }
@@ -105,7 +105,7 @@ const BIKE_DETAIL = (() => {
     for (let z = 0; z < R.count; z++) {
       let G2 = B.getX(z),
         q = 1 - B.getY(z);
-      (R.setXYZ(z, ...T(G2, q)), B.setXY(z, (C + G2 * O) / 1024, 1 - (H + q * F) / 712));
+      (R.setXYZ(z, ...T(G2, q)), B.setXY(z, (C + G2 * O) / 1024, 1 - (H + q * F) / 1024));
     }
     w.computeVertexNormals();
     let L = new THREE.Mesh(w, E);
@@ -182,8 +182,6 @@ const BIKE_DETAIL = (() => {
       };
     for (let B of [-1, 1]) {
       (S.push(
-        [rod([B * 0.082, 0.8, 0.02], [B * 0.1, 0.717, 0.043], 0.013, 0.017, 10), E.frame],
-        [rod([B * 0.082, 0.3, -0.115], [B * 0.086, 0.335, -0.136], 0.019, 0.023, 10), E.frame],
       ),
         M.push([box(0.044, 0.078, 0.16, B * 0.048, 0.857, 0.032, -0.18), '#212329']));
       for (let L = 0; L < 7; L++) {
@@ -191,39 +189,10 @@ const BIKE_DETAIL = (() => {
         (M.push([box(0.058, 9e-3, 0.086, B * 0.102, z, 0.368 + (z - 0.7) * 0.18, -0.2), '#20242a']),
           S.push([box(0.054, 3e-3, 6e-3, B * 0.102, z, 0.412 + (z - 0.7) * 0.18), '#868891']));
       }
-      M.push([box(9e-3, 0.187, 0.063, B * 0.119, 0.507, -0.126, 0.235), '#28282d']);
-      for (let L = 0; L < 5; L++) M.push([box(5e-3, 7e-3, 0.049, B * 0.124, 0.461 + L * 0.021, -0.138 + L * 5e-3, 0.25), '#47494e']);
-      (R(B, 0.127, 0.58, -0.105, 0.011), R(B, 0.126, 0.433, -0.145, 0.012));
-      let C = w ? 5e-3 : B < 0 ? -0.035 : 0.105,
-        H = w ? 0.365 : 0.41,
-        O = w ? 0.073 : B < 0 ? 0.071 : 0.058,
-        F = w ? 0.12 : 0.15;
-      S.push(
-        [c(B * (F - 2e-3), H, C, O, 3e-3), t],
-        [rod([B * (F - 7e-3), H, C], [B * (F + 2e-3), H, C], O * 0.59, O * 0.46, 28), '#596068'],
-        [c(B * (F + 2e-3), H, C, O * 0.43, 25e-4), E.c1],
-      );
-      for (let L = 0; L < 8; L++) {
-        let z = (L * r) / 8 + 0.2;
-        R(B, F - 1e-3, H + Math.sin(z) * O * 0.87, C + Math.cos(z) * O * 0.87, 5e-3);
-      }
-      if (!w) for (let L = 0; L < 5; L++) S.push([box(0.028, 5e-3, 0.114, B * 0.073, 0.577 + L * 0.015, 0.093 + L * 2e-3, 0.17), '#84868b']);
+      M.push([box(9e-3, 0.187, 0.063, B * 0.1225, 0.507, -0.126, 0.235), '#28282d']);
+      for (let L = 0; L < 5; L++) M.push([box(5e-3, 7e-3, 0.049, B * 0.1275, 0.461 + L * 0.021, -0.138 + L * 5e-3, 0.25), '#47494e']);
       if (w) for (let L = 0; L < 3; L++) M.push([box(8e-3, 0.027, 0.017, B * 0.1, 0.632, 0.094 + 0.027 * L), E.c1]);
-      (M.push([
-        pipe(
-          [
-            [B * 0.106, 0.462, 0.03],
-            [B * 0.115, 0.526, 0.118],
-            [B * 0.112, 0.558, 0.196],
-            [B * 0.116, 0.626, 0.252],
-          ],
-          6e-3,
-          6,
-          12,
-        ),
-        '#191a20',
-      ]),
-        S.push([box(0.034, 0.018, 0.047, B * 0.149, 0.419, -0.059), t]));
+      S.push([box(0.034, 0.018, 0.047, B * 0.149, 0.419, -0.059), t]);
       for (let L = 0; L < 6; L++) S.push([rod([B * 0.146, 0.434, -0.078 + L * 7e-3], [B * 0.152, 0.434, -0.078 + L * 7e-3], 2e-3, 2e-3, 5), t]);
     }
     if (!w) {
@@ -235,8 +204,8 @@ const BIKE_DETAIL = (() => {
         M.push([rod([H, 0.996, O], [H, 1.014, O], 5e-3, 4e-3, 6), E.c1]);
       }
     }
-    M.push([box(0.155, 0.245, 0.011, 0, 0.644, -0.38, -0.38), '#191b20']);
-    for (let B = -2; B <= 2; B++) M.push([box(5e-3, 0.22, 0.012, B * 0.029, 0.644, -0.384, -0.38), '#33353a']);
+    M.push([box(0.13, 0.17, 0.011, 0, 0.7, -0.365, -0.38), '#191b20']);
+    for (let B = -2; B <= 2; B++) M.push([box(5e-3, 0.15, 0.012, B * 0.026, 0.7, -0.369, -0.38), '#33353a']);
     let ST = styleOf(E);
     !w && (b.twoStroke || 'AFR'.includes(ST)) && f(y, E, b.twoStroke, !b.twoStroke && ST === 'F', S, M);
   }
@@ -346,11 +315,11 @@ const BIKE_DETAIL = (() => {
           let M = rng(y ? 122 : 127),
             w = b.createImageData(T, S);
           for (let R = 0; R < S; R++) {
-            let B = y ? (M() - 0.5) * 21 : 0;
+            let B = y ? (M() - 0.5) * 4 : 0;
             for (let C = 0; C < T; C++) {
               let H = (R * T + C) * 4,
                 O = y ? 0 : (C + (R % 6 < 3 ? 2 : 0)) % 5 < 2 && R % 3 < 2 ? -40 : 0,
-                F = 212 + B + O + (M() - 0.5) * (y ? 40 : 61);
+                F = (y ? 236 : 212) + B + O + (M() - 0.5) * (y ? 16 : 40);
               ((w.data[H] = w.data[H + 1] = w.data[H + 2] = F), (w.data[H + 3] = 255));
             }
           }
@@ -359,7 +328,7 @@ const BIKE_DETAIL = (() => {
             for (let R = 0; R < 340; R++) {
               let B = M() * T,
                 C = M() * S;
-              ((b.strokeStyle = R % 5 ? 'rgba(94,88,81,.28)' : 'rgba(255,251,251,.70)'),
+              ((b.strokeStyle = R % 5 ? 'rgba(120,116,110,.10)' : 'rgba(255,253,252,.30)'),
                 b.beginPath(),
                 b.moveTo(B, C),
                 b.lineTo(B + 3 + M() ** 3 * 60, C + (M() - 0.5) * 12),
@@ -376,9 +345,9 @@ const BIKE_DETAIL = (() => {
     for (let b of [E.metal, E.dark]) {
       let T = b === E.metal;
       ((b.map = b.roughnessMap = b.bumpMap = d(T)),
-        (b.bumpScale = T ? 0.058 : 0.12),
-        (b.roughness = T ? 0.405 : 0.86),
-        (b.metalness = T ? 0.72 : 0.04));
+        (b.bumpScale = T ? 0.012 : 0.07),
+        (b.roughness = T ? 0.36 : 0.86),
+        (b.metalness = T ? 0.82 : 0.04));
     }
     y.g.traverse((b) => {
       if (b.material !== E.metal && b.material !== E.dark) return;
@@ -394,8 +363,8 @@ const BIKE_DETAIL = (() => {
           O = S.getY(C),
           F = S.getZ(C);
         if ((w.setXY(C, (F + H * 0.7) * B, (O + 0.42 * H) * B), b.parent === y.body && O < 0.85)) {
-          let L = clamp((0.15 - Math.abs(H)) / 0.09, 0, 1),
-            G2 = 1 - clamp((F + 0.33) / 0.11, 0, 1) * clamp((0.4 - F) / 0.16, 0, 1) * clamp((O - 0.185) / 0.15, 0, 1) * L * 0.7;
+          let L = clamp((0.12 - Math.abs(H)) / 0.09, 0, 1),
+            G2 = 1 - clamp((F + 0.33) / 0.11, 0, 1) * clamp((0.4 - F) / 0.16, 0, 1) * clamp((O - 0.185) / 0.15, 0, 1) * L * 0.35;
           M.setXYZ(C, M.getX(C) * G2, M.getY(C) * G2, M.getZ(C) * G2);
         }
       }

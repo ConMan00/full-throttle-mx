@@ -281,6 +281,9 @@ const LY0 = 0.4;
 
 const LY1 = 1.14;
 
+/* side pictures fill the top 712 rows of the 1024 square, decals sit below */
+const sideV = (v) => 1 - ((1 - v) * 712) / 1024;
+
 function soften(g, lim = 0.62) {
   (g.deleteAttribute('normal'), g.computeVertexNormals());
   let p = g.attributes.position,
@@ -315,7 +318,7 @@ function sideUV(g) {
       L = cx >= 0;
     for (let k = i; k < i + 3; k++) {
       let a = (p.getZ(k) - LZ0) / (LZ1 - LZ0);
-      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = ((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0)));
+      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = sideV(((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0))));
     }
   }
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), g);
@@ -422,13 +425,13 @@ function paintGraphic(c, w, h, k, L, seed = 5) {
 const mixHex = (a, b, t) => '#' + C3(a).lerp(C3(b), t).getHexString();
 
 const DECAL_AREAS = {
-  wing: [850, 113, 163, 141],
-  tail: [12, 270, 384, 78],
-  nose: [408, 270, 426, 78],
-  can: [848, 270, 164, 78],
-  fork: [12, 628, 346, 75],
-  pad: [372, 628, 280, 75],
-  arm: [668, 628, 344, 75],
+  wing: [12, 880, 163, 141],
+  tail: [12, 716, 384, 78],
+  nose: [408, 716, 426, 78],
+  can: [848, 716, 164, 78],
+  fork: [12, 800, 346, 75],
+  pad: [372, 800, 280, 75],
+  arm: [668, 800, 344, 75],
 };
 
 const DECAL_FONT = '"Barlow Condensed", Impact, "Arial Narrow", sans-serif';
@@ -442,7 +445,7 @@ function decalText(r, t, e, n, i, s, a, o, c = 0) {
     (r.font = 'italic 900 ' + i + 'px ' + DECAL_FONT),
     (r.textAlign = 'center'),
     (r.textBaseline = 'middle'),
-    o && ((r.lineWidth = i * 0.11), (r.lineJoin = 'round'), (r.strokeStyle = o), r.strokeText(t, 0, 0, s)),
+    o && ((r.lineWidth = i * 0.07), (r.lineJoin = 'round'), (r.strokeStyle = o), r.strokeText(t, 0, 0, s)),
     (r.fillStyle = a),
     r.fillText(t, 0, 0, s),
     r.restore());
@@ -629,7 +632,7 @@ const TEAM_PAINT = {
       let q = 0.49 - i * 0.02;
       c(a, [q, 0.875], [q - 0.01, 0.875], [q - 0.09, 0.767], [q - 0.072, 0.773]);
     }
-    t('RK', 0.267, 0.851, 69, 130, inkOn(k), k, 0.277);
+    t('RK', 0.267, 0.851, 60, 113, inkOn(k), k, 0.277);
     t(code, 0.387, 0.757, 17, 39, inkOn(k), k, 0.37);
   },
   vantor(c, t, [a, b, k], code) {
@@ -640,7 +643,7 @@ const TEAM_PAINT = {
       c(k, [q - 0.165, 0.99], [q - 0.15, 0.99], [q + 0.075, 0.665 - i * 0.02], [q + 0.1, 0.52]);
     }
     c(b, [-0.24, 0.965], [0.6, 0.9], [0.6, 0.875], [-0.24, 0.94]);
-    t('VANTOR', 0.215, 0.868, 58, 215, k, b, 0.12);
+    t('VANTOR', 0.215, 0.868, 45, 168, k, b, 0.12);
     t(code, 0.49, 0.79, 19, 48, k, b, 0.3);
   },
   tsuro(c, t, [a, b, k], code) {
@@ -655,7 +658,7 @@ const TEAM_PAINT = {
         [0.1 + i * 0.03, 0.974 - i * 0.008],
         [-0.28 + i * 0.05, 0.979 - i * 0.004],
       );
-    t('TSURO', 0.165, 0.888, 76, 205, b, k, 0.06);
+    t('TSURO', 0.165, 0.888, 56, 152, b, k, 0.06);
     t(code, 0.4, 0.808, 22, 44, b, k, 0.05);
   },
   kestrel(c, t, [a, b, k], code) {
@@ -664,7 +667,7 @@ const TEAM_PAINT = {
     c(k, [-0.2, 0.878], [0.56, 0.806], [0.56, 0.79], [-0.2, 0.862]);
     c(k, [0.24, 0.62], [0.42, 0.603], [0.41, 0.57], [0.25, 0.586]);
     c(a, [0.24, 0.578], [0.4, 0.562], [0.39, 0.53], [0.25, 0.545]);
-    t('KESTREL', 0.272, 0.742, 58, 158, k, null, 0.09);
+    t('KESTREL', 0.272, 0.742, 48, 131, k, null, 0.09);
     t(code, 0.36, 0.665, 24, 60, a, null, 0.09);
     t('READY TO FLY', 0.15, 0.925, 17, 130, k, null, 0.05);
   },
@@ -681,7 +684,7 @@ const TEAM_PAINT = {
       );
     }
     c(k, [-0.24, 0.835], [0.04, 0.785], [0.3, 0.775], [0.53, 0.815], [0.53, 0.8], [0.3, 0.76], [0.04, 0.77], [-0.24, 0.82]);
-    t('SOLARA', 0.1, 0.873, 62, 195, b, null, 0.02);
+    t('SOLARA', 0.13, 0.873, 47, 148, b, null, 0.02);
     t(code, 0.32, 0.708, 25, 60, a, null, 0);
   },
   borealis(c, t, [a, b, k], code) {
@@ -697,7 +700,7 @@ const TEAM_PAINT = {
       c(mixHex(b, k, 0.55), [q + w, y + 0.02], [q + w * 0.4, y - 0.13], [q + w * 1.1, y - 0.07]);
     }
     c(k, [-0.19, 0.95], [0.58, 0.88], [0.6, 0.862], [0.1, 0.9], [-0.19, 0.93]);
-    t('BOREALIS', 0.2, 0.905, 44, 215, k, a, 0.1);
+    t('BOREALIS', 0.2, 0.905, 36, 176, k, a, 0.1);
     t(code, 0.475, 0.822, 18, 46, k, a, 0.16);
   },
   volta(c, t, [a, b, k], code) {
@@ -718,7 +721,7 @@ const TEAM_PAINT = {
       );
     }
     c(b, [0.3, 0.62], [0.44, 0.6], [0.4, 0.53], [0.27, 0.5]);
-    t('VOLTA', 0.24, 0.79, 74, 200, k, a, 0.12);
+    t('VOLTA', 0.24, 0.79, 56, 152, k, a, 0.12);
     t(code, 0.345, 0.572, 22, 60, a, null, 0.05);
   },
 };
@@ -730,7 +733,7 @@ function liveryTex(r, y = !1) {
     L = BIKES[r.bike],
     ST = L.style || n.style;
   return tex(
-    canvas(1024 * e, 712 * e, (s) => {
+    canvas(1024 * e, 1024 * e, (s) => {
       s.scale(e, e);
       for (let a of [!0, !1]) {
         (s.save(), s.translate(0, a ? 0 : 356), s.beginPath(), s.rect(0, 0, 1024, 356), s.clip());
@@ -761,7 +764,7 @@ function liveryTex(r, y = !1) {
           (s.strokeStyle = u),
           s.stroke());
         t(r.num, spot[0] + mv, spot[1], spot[2], spot[3], num, null, area === PANEL_R[0] ? 0.215 : 0.08);
-        if (area !== PANEL_R[0] && ST !== 'V') t('FULL THROTTLE', spot[0] + 0.05, area[2][1] + 0.034, 12, 70, inkOn(m));
+        if (area !== PANEL_R[0] && ST !== 'V' && ST !== 'B') t('FULL THROTTLE', spot[0] + 0.05, area[2][1] + 0.034, 12, 70, inkOn(m));
         if (!team && r.graphic !== 'plain')
           (t(n.name, 0.25, 0.84, 46, 150, inkOn('#12131a'), '#12131a', 0.2),
             t(L.code.toUpperCase(), 0.387, 0.757, 17, 39, inkOn('#12131a'), '#12131a', 0.3));
