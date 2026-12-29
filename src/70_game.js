@@ -92,8 +92,6 @@ function rivalLook(i, cls) {
   });
 }
 
-const noteOf = (b) => (BIKES[b].drive === 'e' ? 'e' : !!BIKES[b].twoStroke);
-
 class Game {
   constructor(el) {
     ((this.set = Object.assign(
@@ -527,7 +525,7 @@ class Game {
     {
       let Z = (this.ease ||= { x: 0, v: 0 }),
         back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
-        w = lerp(12, 4, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
+        w = lerp(26, 6, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
         n = Math.max(1, Math.ceil(dt * 240)),
         h2 = dt / n;
       for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));
@@ -625,6 +623,8 @@ class Game {
       wide = clamp((Math.abs(L.u + vu * 0.55) / w - 0.85) / 0.5, 0, 1) * (vu * L.u > 0 ? 1 : 0),
       mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * 0.85);
     wide > 0.2 && (I.thr *= 1 - wide * 0.6);
+    // hands off the bars: a light nudge along the track, firmer when about to run off the edge. The moment you steer, you are in charge
+    I.steer = clamp(lerp(s.lead(ideal, 0.7) * lerp(0.45, 0.9, wide), I.steer + ideal * 0.12, mine), -1, 1);
     let v = Math.min(t.V[t.ix(L.s + 2 + sp * 0.12)], t.V[t.ix(L.s + 3 + sp * 0.35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend),
       over = sp / v - 0.94;
     over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > 0.025
@@ -1259,17 +1259,16 @@ class Game {
     let me = this.me,
       n = me.s,
       cp = this.cam.position,
-      two = [0.71, 0.76, 0.56, 0.72][this.set.cam];
+      two = [0.58, 0.62, 0.46, 0.58][this.set.cam];
     S.setEngine(
       0,
-      noteOf(me.L.bike),
+      me.L.bike,
       n.crashed ? n.spec.idle : n.rpm,
       n.crashed ? 0 : n.load,
       n.crashed ? 0.33 : two,
       0,
       1,
       n.limiter && !n.crashed,
-      me.L.bike,
     );
     let a = this.R.filter((q) => q !== me && !q.gone)
         .map((q) => [q.m.g.position.distanceTo(cp), q])
@@ -1290,17 +1289,17 @@ class Game {
         d = (0.41 / (1 + A * A * 0.031)) * (S.helmet ? 0.68 : 1);
       S.setEngine(
         S.v.indexOf(c),
-        noteOf(q.L.bike),
+        q.L.bike,
         q2.crashed ? q2.spec.idle : q2.rpm,
         q2.crashed ? 0 : q2.load,
         d,
         x,
         343 / (343 + clamp(rv, -95, 95)),
         q2.limiter,
-        q.L.bike,
       );
     }
     for (let i of o) i.rider || S.glide(i.g.gain, 0, 0.07);
+    S.flushEngines();
   }
   render() {
     if (this.photo) return this.photo.draw();

@@ -375,6 +375,8 @@ const ENV = [
 
 const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1 });
 
+const LEAD = 1.5;
+
 class Sim {
   constructor(track, spec, setup = {}, assist = 2, rain = !1) {
     ((this.t = track), (this.spec = spec), (this.assist = assist), (this.auto = !0));
@@ -428,6 +430,8 @@ class Sim {
     for (let w of this.w) ((w.om = spd / RW), (w.c = 0.09));
     ((this.gear = spd > 9 ? Math.min(1, this.gr.length - 1) : 0),
       (this.setup = 0),
+      (this.tilt = 0),
+      (this.tiltV = 0),
       (this.we = this.spec.idle * 0.1047),
       (this.cut = 0),
       (this.sh = 0),
@@ -581,7 +585,7 @@ class Sim {
             ? t.D[t.cell(p.x, p.z)] > 0.5
             : !1,
       onFace = jf ? smooth(0.16, 0.36, slopeG) * smooth(6, 11, sp2) : 0,
-      sg = st * (1 - 0.6 * onFace),
+      sg = this.leanSteer(dt, st * (1 - 0.6 * onFace), sp2),
       thr = clamp(I.thr, 0, 1),
       fbk = clamp(I.fb, 0, 1),
       rbk = clamp(I.rb, 0, 1);
@@ -596,7 +600,7 @@ class Sim {
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
     (this.auto
-      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * 0.93 && wr.on && wr.slip < 0.55
+      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * 0.5, 0.82, 0.93) && wr.on && wr.slip < 0.55
         ? this.shift(1)
         : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (0.62 + 0.2 * thr) && this.shift(-1)
       : (I.up && this.gear < gN.length - 1 && this.shift(1), I.down && this.gear > 0 && this.shift(-1)),
@@ -704,13 +708,13 @@ class Sim {
         let Tb = rbk * 330 * clamp(w.om * 0.3, -1, 1);
         w.om += (dt * (Tc * g - Tb)) / (Jw + dt * 100 * rbk);
       }
-      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * 1.15, -Iair, Iair)));
+      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * 1.7, -Iair, Iair)));
     }
     let hip = [120, 230, 330][A] * (wf.on ? [1, 1.3, 1.6][A] : [1.2, 3, 4.5][A]) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
     if ((wr.on && sp2 > 2 && (tyaw += clamp(42 * (wf.on || !A ? 9 : 24) * (-sg * this.rmax - this.r), -hip, hip)), A && sp2 > 3)) {
       let sl = this.slide,
         a = Math.abs(sl);
-      a > 0.3 && (tyaw += 42 * [0, 9, 20][A] * Math.sign(sl) * (a - 0.3) - 42 * [0, 1.5, 3.5][A] * smooth(0.3, 0.7, a) * this.r);
+      a > 0.3 && (tyaw += 42 * [0, 13, 20][A] * Math.sign(sl) * (a - 0.3) - 42 * [0, 1.5, 3.5][A] * smooth(0.3, 0.7, a) * this.r);
     }
     let bx = p.x - Ux * 0.6,
       by = p.y - Uy * 0.6,
@@ -732,15 +736,15 @@ class Sim {
         ? (tp += -K1 * (1 + (wr.on ? turnIn * 6 : 0)) * (rel - (wr.on ? 0.06 * (1 - turnIn) - turnIn * 0.05 : 0)) - D1 * this.q)
         : (tp -= D1 * 0.3 * this.q);
     } else {
-      let want = -this.leanY * 1.75,
+      let want = -this.leanY * 2.3,
         auto = [0, 0.65, 1][A] * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
       ((this.pt -= dt),
         this.pt <= 0 && (this.predict(), (this.pt = 0.06)),
-        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? 4.2 * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
+        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? 6.5 * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
       let near = smooth(0.95, 0.15, this.tl),
         tgt = clamp(this.pl, -0.6, 0.45) * smooth(1.8, 0.35, this.tl) + 0.03;
       this.pT += (tgt - this.pT) * Math.min(1, dt * (4 + 10 * near));
-      let kp = lerp(2.2, 13, near);
+      let kp = lerp(1.8, 13, near);
       ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * 0.25 * this.q));
     }
     (I.pre
@@ -764,32 +768,44 @@ class Sim {
       let eq = Math.atan2(latA, Math.max(5, ay / m + G)),
         face = onFace;
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
-      let tgt = clamp(
-        eq * 1.05 * lerp(0.42, 1, Math.min(1, Math.abs(st) * 1.9)) +
-          st * 0.1 * Math.min(1, sp2 / 6) -
-          this.lean * 0.12 * (1 - face) +
+      let lead = smooth(2, 6, sp2) * (1 - face),
+        tgt = clamp(
+        lerp(eq * 1.05, this.tilt * 0.82 + eq * 0.2, lead) -
+          this.lean * 0.07 * (1 - face) +
           this.setup * 0.3,
         -1.02,
         1.02,
       );
-      ((this.pr += (52 * (tgt - this.roll) - 14 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
+      ((this.pr += (240 * (tgt - this.roll) - 27 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
       let bad = (Math.abs(slide) > (A === 2 ? 1.3 : 0.95) && sp2 > 5) || (this.lock && Math.abs(st) > 0.5 && !A && sp2 > 7);
       ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > (A === 2 ? 0.5 : 0.28) && this.crash('Washed out', 0.6));
     } else {
-      let room = clamp((this.airT + this.tl - 0.35) / 0.75, 0, 1),
-        home = A ? smooth(0.1, 0.72, this.tl) : smooth(0.02, 0.2, this.tl),
-        whT = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1) * room * home;
-      this.wh += (whT - this.wh) * Math.min(1, dt * (Math.abs(whT) > Math.abs(this.wh) ? 4 : 4.6));
-      let wh = (this.whip = this.wh),
-        near = smooth(0.62, 0.06, this.tl),
-        yT = wrapPi(Math.atan2(v.x, v.z) - wh * 1.02),
-        ey = wrapPi(yT - this.yaw),
-        k = lerp([4, 5.5, 6][A], [6, 19, 34][A], near),
-        c = 2 * Math.sqrt(k) * 0.96;
-      ((this.r += (k * ey - c * this.r) * dt),
+      /* in the air the bike keeps the spin it left with. Input swings it, letting go lets it float, and the closer the ground
+         the more the rider pulls it straight (help level decides how much of that is done for you) */
+      let a = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1),
+        room = clamp((this.airT + this.tl - 0.25) / 0.6, 0, 1),
+        land = [smooth(0.12, 0.02, this.tl) * 0.5, smooth(0.5, 0.12, this.tl), smooth(0.66, 0.2, this.tl)][A],
+        go = a * room * (1 - land),
+        far = [1.5, 1.38, 1.22][A] * (this.spec.flick || 1) ** 0.5,
+        held = Math.abs(a) > 0.12,
+        toward = go * far - this.roll,
+        want = held && land < 0.95 ? clamp(toward * 5, -4.6, 4.6) : -this.roll * [0.25, 0.8, 1.5][A],
+        acc = lerp(held ? 17 : 7, 60, land);
+      want = lerp(want, clamp(-this.roll * 9, -7, 7), land);
+      // skipping over a bump mid-corner is not a jump: stay leaned over
+      let hop = smooth(0.85, 0.45, this.airT + this.tl);
+      want = lerp(want, clamp((this.tilt * 0.82 - this.roll) * 9, -7, 7), hop);
+      this.pr += clamp(want - this.pr, -acc * dt, acc * dt);
+      this.roll += this.pr * dt;
+      this.wh += (clamp(this.roll / 1.15, -1.1, 1.1) - this.wh) * Math.min(1, dt * lerp(7, 16, land));
+      this.whip = this.wh;
+      let path = Math.atan2(v.x, v.z),
+        ey = wrapPi(path - this.wh * 1.12 - this.yaw),
+        k = lerp([15, 20, 24][A], [15, 34, 60][A], land) * (1 - hop);
+      ((this.r += (k * ey - 1.75 * Math.sqrt(k) * this.r) * dt),
         (this.yaw = wrapPi(this.yaw + this.r * dt)),
-        (this.pr += (k * 1.1 * (wh * 1.28 - this.roll) - c * 1.05 * this.pr) * dt),
-        (this.roll += this.pr * dt),
+        (this.tilt = lerp(this.roll * 0.6, this.tilt, hop)),
+        (this.tiltV *= hop),
         (this.maxW = Math.max(this.maxW, Math.abs(this.roll) * 0.6 + Math.abs(slide) * 0.6)));
     }
     if (this.grounded) {
@@ -819,7 +835,7 @@ class Sim {
         wf.on && !wr.on && rel < -1.1 && this.pitch < -0.95 && this.crash('Over the bars', 1));
     } else {
       if (wasG) {
-        ((this.pT = this.pitch), (this.wh = this.setup * 0.55), (this.setup = 0), this.predict(), (this.dist0 = { x: p.x, z: p.z }));
+        ((this.pT = this.pitch), (this.wh = this.roll * 0.6 + this.setup * 0.25), (this.pr += this.setup * 2.2), (this.setup = 0), this.predict(), (this.dist0 = { x: p.x, z: p.z }));
         let sc = Math.min(1, Math.abs(st)) * clamp(this.leanY + (I.pre ? 0.8 : 0), 0, 1);
         ((this.scr = v.y > 1.6 ? sc : 0),
           this.scr > 0.35 && ((v.y *= 1 - 0.22 * this.scr), (this.pr += st * 3), this.ev.push({ t: 'scrub' })),
@@ -833,6 +849,26 @@ class Sim {
       this.bottom > [8.5, 11, 14][A] + (t.def.open ? 5 : 0) && this.crash('Bottomed out hard', 1),
       (this.bottom = 0)),
       isFinite(p.x + p.y + p.z + this.yaw + this.pitch) || this.place(this.t.def.startAt, 0));
+  }
+  /* A bike turns because it is leaned over. The rider's input asks for a lean angle, the bike tips toward it with some weight,
+     and only the lean it really has makes it turn. Faster means more gyro, so it tips slower. Hanging off (body lean) helps it over.
+     At walking pace the bars do the work instead. Returns how hard it is turning, -1 to 1. */
+  leanSteer(dt, st, v) {
+    let hang = clamp(this.lean * Math.sign(st || this.tilt), -1, 1),
+      max = lerp(0.62, 0.98, smooth(3, 10, v)),
+      want = clamp(st + this.lean * 0.16, -1, 1) * max,
+      up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
+      w = lerp(12.5, 8.6, smooth(6, 24, v)) * (1 + 0.14 * hang) * (up ? 1.12 : 1) * (this.spec.flick || 1);
+    this.tiltV += (w * w * (want - this.tilt) - 1.84 * w * this.tiltV) * dt;
+    this.tilt += this.tiltV * dt;
+    let k = Math.tan(clamp(this.tilt, -1.05, 1.05)) / Math.tan(max),
+      by = clamp(k, -1, 1);
+    return lerp(st, Math.sign(by) * Math.abs(by) ** 0.86, smooth(2, 5.5, v));
+  }
+  /* input that gets the bike to a wanted amount of turn sooner: push past it while the bike is still tipping over */
+  lead(want, k = LEAD) {
+    let now = Math.tan(clamp(this.tilt, -1, 1)) / 1.49;
+    return clamp(want + (want - now) * k - this.tiltV * 0.07 * k, -1, 1);
   }
   shift(d) {
     ((this.gear += d), (this.sh = 0.32), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
@@ -883,13 +919,13 @@ class AI {
       wh = this.inWhoops(L.s + 4),
       hold = J || wh || !b.grounded;
     this.uT += clamp((hold ? clamp(L.u, -w * 0.6, w * 0.6) * 0.6 + this.uT * 0.4 : u) - this.uT, -2.4 * dt, 2.4 * dt) * (hold ? 0.5 : 1);
-    let Ld = Math.abs(k) > 0.03 ? 3.6 + sp * 0.36 : 6 + sp * 0.8,
+    let Ld = Math.abs(k) > 0.03 ? 3.6 + sp * 0.42 : 6 + sp * 0.8,
       o = t.at(L.s + Ld, this.uT, this.o),
       dx = o.x - b.p.x,
       dz = o.z - b.p.z,
       e = wrapPi(Math.atan2(dx, dz) - (sp > 2 ? Math.atan2(b.v.x, b.v.z) : b.yaw)),
       rd = (2 * sp * Math.sin(e)) / Math.hypot(dx, dz);
-    ((I.steer = b.grounded ? clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1) * (J && L.s > J.s ? 0.5 : 1) : 0),
+    ((I.steer = b.grounded ? b.lead(clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1)) * (J && L.s > J.s ? 0.5 : 1) : b.airT + b.tl < 0.7 ? I.steer : 0),
       J !== this.lj &&
         (J && (this.flair = J.gap > 13 && J.gap < 27 && this.r() < 0.36 ? (this.r() < 0.5 ? -1 : 1) * (0.35 + this.r() * 0.55) : 0), (this.lj = J)),
       (I.raw = b.grounded ? (J && L.s > J.s ? this.flair * 0.8 : 0) : (b.tl > 0.7 && this.flair) || 0));

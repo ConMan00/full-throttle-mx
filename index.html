@@ -1467,6 +1467,8 @@ const ENV = [
 
 const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1 });
 
+const LEAD = 1.5;
+
 class Sim {
   constructor(track, spec, setup = {}, assist = 2, rain = !1) {
     ((this.t = track), (this.spec = spec), (this.assist = assist), (this.auto = !0));
@@ -1520,6 +1522,8 @@ class Sim {
     for (let w of this.w) ((w.om = spd / RW), (w.c = 0.09));
     ((this.gear = spd > 9 ? Math.min(1, this.gr.length - 1) : 0),
       (this.setup = 0),
+      (this.tilt = 0),
+      (this.tiltV = 0),
       (this.we = this.spec.idle * 0.1047),
       (this.cut = 0),
       (this.sh = 0),
@@ -1673,7 +1677,7 @@ class Sim {
             ? t.D[t.cell(p.x, p.z)] > 0.5
             : !1,
       onFace = jf ? smooth(0.16, 0.36, slopeG) * smooth(6, 11, sp2) : 0,
-      sg = st * (1 - 0.6 * onFace),
+      sg = this.leanSteer(dt, st * (1 - 0.6 * onFace), sp2),
       thr = clamp(I.thr, 0, 1),
       fbk = clamp(I.fb, 0, 1),
       rbk = clamp(I.rb, 0, 1);
@@ -1688,7 +1692,7 @@ class Sim {
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
     (this.auto
-      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * 0.93 && wr.on && wr.slip < 0.55
+      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * 0.5, 0.82, 0.93) && wr.on && wr.slip < 0.55
         ? this.shift(1)
         : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (0.62 + 0.2 * thr) && this.shift(-1)
       : (I.up && this.gear < gN.length - 1 && this.shift(1), I.down && this.gear > 0 && this.shift(-1)),
@@ -1796,7 +1800,7 @@ class Sim {
         let Tb = rbk * 330 * clamp(w.om * 0.3, -1, 1);
         w.om += (dt * (Tc * g - Tb)) / (Jw + dt * 100 * rbk);
       }
-      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * 1.15, -Iair, Iair)));
+      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * 1.7, -Iair, Iair)));
     }
     let hip = [120, 230, 330][A] * (wf.on ? [1, 1.3, 1.6][A] : [1.2, 3, 4.5][A]) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
     if ((wr.on && sp2 > 2 && (tyaw += clamp(42 * (wf.on || !A ? 9 : 24) * (-sg * this.rmax - this.r), -hip, hip)), A && sp2 > 3)) {
@@ -1824,15 +1828,15 @@ class Sim {
         ? (tp += -K1 * (1 + (wr.on ? turnIn * 6 : 0)) * (rel - (wr.on ? 0.06 * (1 - turnIn) - turnIn * 0.05 : 0)) - D1 * this.q)
         : (tp -= D1 * 0.3 * this.q);
     } else {
-      let want = -this.leanY * 1.75,
+      let want = -this.leanY * 2.3,
         auto = [0, 0.65, 1][A] * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
       ((this.pt -= dt),
         this.pt <= 0 && (this.predict(), (this.pt = 0.06)),
-        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? 4.2 * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
+        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? 6.5 * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
       let near = smooth(0.95, 0.15, this.tl),
         tgt = clamp(this.pl, -0.6, 0.45) * smooth(1.8, 0.35, this.tl) + 0.03;
       this.pT += (tgt - this.pT) * Math.min(1, dt * (4 + 10 * near));
-      let kp = lerp(2.2, 13, near);
+      let kp = lerp(1.8, 13, near);
       ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * 0.25 * this.q));
     }
     (I.pre
@@ -1856,32 +1860,44 @@ class Sim {
       let eq = Math.atan2(latA, Math.max(5, ay / m + G)),
         face = onFace;
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
-      let tgt = clamp(
-        eq * 1.05 * lerp(0.42, 1, Math.min(1, Math.abs(st) * 1.9)) +
-          st * 0.1 * Math.min(1, sp2 / 6) -
-          this.lean * 0.12 * (1 - face) +
+      let lead = smooth(2, 6, sp2) * (1 - face),
+        tgt = clamp(
+        lerp(eq * 1.05, this.tilt * 0.82 + eq * 0.2, lead) -
+          this.lean * 0.07 * (1 - face) +
           this.setup * 0.3,
         -1.02,
         1.02,
       );
-      ((this.pr += (52 * (tgt - this.roll) - 14 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
+      ((this.pr += (240 * (tgt - this.roll) - 27 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
       let bad = (Math.abs(slide) > (A === 2 ? 1.3 : 0.95) && sp2 > 5) || (this.lock && Math.abs(st) > 0.5 && !A && sp2 > 7);
       ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > (A === 2 ? 0.5 : 0.28) && this.crash('Washed out', 0.6));
     } else {
-      let room = clamp((this.airT + this.tl - 0.35) / 0.75, 0, 1),
-        home = A ? smooth(0.1, 0.72, this.tl) : smooth(0.02, 0.2, this.tl),
-        whT = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1) * room * home;
-      this.wh += (whT - this.wh) * Math.min(1, dt * (Math.abs(whT) > Math.abs(this.wh) ? 4 : 4.6));
-      let wh = (this.whip = this.wh),
-        near = smooth(0.62, 0.06, this.tl),
-        yT = wrapPi(Math.atan2(v.x, v.z) - wh * 1.02),
-        ey = wrapPi(yT - this.yaw),
-        k = lerp([4, 5.5, 6][A], [6, 19, 34][A], near),
-        c = 2 * Math.sqrt(k) * 0.96;
-      ((this.r += (k * ey - c * this.r) * dt),
+      /* in the air the bike keeps the spin it left with. Input swings it, letting go lets it float, and the closer the ground
+         the more the rider pulls it straight (help level decides how much of that is done for you) */
+      let a = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1),
+        room = clamp((this.airT + this.tl - 0.25) / 0.6, 0, 1),
+        land = [smooth(0.12, 0.02, this.tl) * 0.5, smooth(0.5, 0.12, this.tl), smooth(0.66, 0.2, this.tl)][A],
+        go = a * room * (1 - land),
+        far = [1.5, 1.38, 1.22][A] * (this.spec.flick || 1) ** 0.5,
+        held = Math.abs(a) > 0.12,
+        toward = go * far - this.roll,
+        want = held && land < 0.95 ? clamp(toward * 5, -4.6, 4.6) : -this.roll * [0.25, 0.8, 1.5][A],
+        acc = lerp(held ? 17 : 7, 60, land);
+      want = lerp(want, clamp(-this.roll * 9, -7, 7), land);
+      // skipping over a bump mid-corner is not a jump: stay leaned over
+      let hop = smooth(0.85, 0.45, this.airT + this.tl);
+      want = lerp(want, clamp((this.tilt * 0.82 - this.roll) * 9, -7, 7), hop);
+      this.pr += clamp(want - this.pr, -acc * dt, acc * dt);
+      this.roll += this.pr * dt;
+      this.wh += (clamp(this.roll / 1.15, -1.1, 1.1) - this.wh) * Math.min(1, dt * lerp(7, 16, land));
+      this.whip = this.wh;
+      let path = Math.atan2(v.x, v.z),
+        ey = wrapPi(path - this.wh * 1.12 - this.yaw),
+        k = lerp([15, 20, 24][A], [15, 34, 60][A], land) * (1 - hop);
+      ((this.r += (k * ey - 1.75 * Math.sqrt(k) * this.r) * dt),
         (this.yaw = wrapPi(this.yaw + this.r * dt)),
-        (this.pr += (k * 1.1 * (wh * 1.28 - this.roll) - c * 1.05 * this.pr) * dt),
-        (this.roll += this.pr * dt),
+        (this.tilt = lerp(this.roll * 0.6, this.tilt, hop)),
+        (this.tiltV *= hop),
         (this.maxW = Math.max(this.maxW, Math.abs(this.roll) * 0.6 + Math.abs(slide) * 0.6)));
     }
     if (this.grounded) {
@@ -1911,7 +1927,7 @@ class Sim {
         wf.on && !wr.on && rel < -1.1 && this.pitch < -0.95 && this.crash('Over the bars', 1));
     } else {
       if (wasG) {
-        ((this.pT = this.pitch), (this.wh = this.setup * 0.55), (this.setup = 0), this.predict(), (this.dist0 = { x: p.x, z: p.z }));
+        ((this.pT = this.pitch), (this.wh = this.roll * 0.6 + this.setup * 0.25), (this.pr += this.setup * 2.2), (this.setup = 0), this.predict(), (this.dist0 = { x: p.x, z: p.z }));
         let sc = Math.min(1, Math.abs(st)) * clamp(this.leanY + (I.pre ? 0.8 : 0), 0, 1);
         ((this.scr = v.y > 1.6 ? sc : 0),
           this.scr > 0.35 && ((v.y *= 1 - 0.22 * this.scr), (this.pr += st * 3), this.ev.push({ t: 'scrub' })),
@@ -1925,6 +1941,26 @@ class Sim {
       this.bottom > [8.5, 11, 14][A] + (t.def.open ? 5 : 0) && this.crash('Bottomed out hard', 1),
       (this.bottom = 0)),
       isFinite(p.x + p.y + p.z + this.yaw + this.pitch) || this.place(this.t.def.startAt, 0));
+  }
+  /* A bike turns because it is leaned over. The rider's input asks for a lean angle, the bike tips toward it with some weight,
+     and only the lean it really has makes it turn. Faster means more gyro, so it tips slower. Hanging off (body lean) helps it over.
+     At walking pace the bars do the work instead. Returns how hard it is turning, -1 to 1. */
+  leanSteer(dt, st, v) {
+    let hang = clamp(this.lean * Math.sign(st || this.tilt), -1, 1),
+      max = lerp(0.62, 0.98, smooth(3, 10, v)),
+      want = clamp(st + this.lean * 0.16, -1, 1) * max,
+      up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
+      w = lerp(12.5, 8.6, smooth(6, 24, v)) * (1 + 0.14 * hang) * (up ? 1.12 : 1) * (this.spec.flick || 1);
+    this.tiltV += (w * w * (want - this.tilt) - 1.84 * w * this.tiltV) * dt;
+    this.tilt += this.tiltV * dt;
+    let k = Math.tan(clamp(this.tilt, -1.05, 1.05)) / Math.tan(max),
+      by = clamp(k, -1, 1);
+    return lerp(st, Math.sign(by) * Math.abs(by) ** 0.86, smooth(2, 5.5, v));
+  }
+  /* input that gets the bike to a wanted amount of turn sooner: push past it while the bike is still tipping over */
+  lead(want, k = LEAD) {
+    let now = Math.tan(clamp(this.tilt, -1, 1)) / 1.49;
+    return clamp(want + (want - now) * k - this.tiltV * 0.07 * k, -1, 1);
   }
   shift(d) {
     ((this.gear += d), (this.sh = 0.32), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
@@ -1975,13 +2011,13 @@ class AI {
       wh = this.inWhoops(L.s + 4),
       hold = J || wh || !b.grounded;
     this.uT += clamp((hold ? clamp(L.u, -w * 0.6, w * 0.6) * 0.6 + this.uT * 0.4 : u) - this.uT, -2.4 * dt, 2.4 * dt) * (hold ? 0.5 : 1);
-    let Ld = Math.abs(k) > 0.03 ? 3.6 + sp * 0.36 : 6 + sp * 0.8,
+    let Ld = Math.abs(k) > 0.03 ? 3.6 + sp * 0.42 : 6 + sp * 0.8,
       o = t.at(L.s + Ld, this.uT, this.o),
       dx = o.x - b.p.x,
       dz = o.z - b.p.z,
       e = wrapPi(Math.atan2(dx, dz) - (sp > 2 ? Math.atan2(b.v.x, b.v.z) : b.yaw)),
       rd = (2 * sp * Math.sin(e)) / Math.hypot(dx, dz);
-    ((I.steer = b.grounded ? clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1) * (J && L.s > J.s ? 0.5 : 1) : 0),
+    ((I.steer = b.grounded ? b.lead(clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1)) * (J && L.s > J.s ? 0.5 : 1) : b.airT + b.tl < 0.7 ? I.steer : 0),
       J !== this.lj &&
         (J && (this.flair = J.gap > 13 && J.gap < 27 && this.r() < 0.36 ? (this.r() < 0.5 ? -1 : 1) * (0.35 + this.r() * 0.55) : 0), (this.lj = J)),
       (I.raw = b.grounded ? (J && L.s > J.s ? this.flair * 0.8 : 0) : (b.tl > 0.7 && this.flair) || 0));
@@ -7412,6 +7448,244 @@ function trimForQuality(r, t, e) {
       }
     });
 }
+/* Engine sound, made live instead of played from clips.
+   Every firing sends a pressure pulse down a header pipe, where it bounces around the way it does on a real bike and leaves through the muffler.
+   The revs change how often the engine fires; the pipe stays the same size, so the bark stays deep at any speed.
+   Tone balance was fitted to measurements of real 125, 250 and 450 motocross bikes. No recordings are included. */
+
+/* tone per engine: [centre Hz, width, dB]. Fitted so the balance across the octaves matches the measured bikes. */
+const ENGINE_TONE = {
+  big4: { eq: [[95, 0.8, -4], [215, 0.9, 3], [1700, 0.7, 4], [4200, 0.6, 5.5]], top: 9000, gain: 1.0 },
+  small4: { eq: [[95, 0.8, -3], [230, 0.9, 3], [1300, 0.7, 2.5], [3800, 0.6, 3]], top: 8200, gain: 0.95 },
+  mid2: { eq: [[120, 0.8, -2], [240, 0.8, 4.5], [760, 0.7, 2.5], [1900, 0.7, 4], [4200, 0.7, 5]], top: 8200, gain: 0.82 },
+  small2: { eq: [[200, 0.8, -1.5], [430, 0.8, 3], [900, 0.7, 1.5], [1900, 0.7, 1.5]], top: 6600, gain: 0.72 },
+  big2: { eq: [[115, 0.8, -2.5], [230, 0.8, 5], [700, 0.7, 3], [1800, 0.7, 4], [4200, 0.7, 4]], top: 8000, gain: 0.86 },
+  electric: { eq: [[230, 0.8, 2], [1500, 0.7, -3]], hp: 60, top: 5200, gain: 0.6 },
+};
+/* what the audio thread needs to know about a bike */
+function engineOf(id) {
+  const b = BIKES[id],
+    two = !!b.twoStroke,
+    el = b.drive === 'e',
+    cc = el ? 450 : clamp(parseFloat(/\d{2,4}/.exec(b.cls + ' ' + b.code)?.[0] || b.tq * (two ? 5.6 : 9)), 60, 700);
+  return { kind: el ? 'e' : two ? '2' : '4', cc, red: b.red, ...ENGINE_TONE[el ? 'electric' : two ? (cc < 170 ? 'small2' : cc > 290 ? 'big2' : 'mid2') : cc > 340 ? 'big4' : 'small4'] };
+}
+
+/* This function is sent to the audio thread as text, so it must not use anything outside itself. */
+function engineDSP(SR) {
+  const TAU = Math.PI * 2;
+  // two-pole resonator / peak / shelf filters
+  class Biquad {
+    constructor() {
+      this.a = 0;
+      this.b = 0;
+      this.c0 = 1;
+      this.c1 = this.c2 = this.d1 = this.d2 = 0;
+    }
+    set(b0, b1, b2, a0, a1, a2) {
+      this.c0 = b0 / a0;
+      this.c1 = b1 / a0;
+      this.c2 = b2 / a0;
+      this.d1 = a1 / a0;
+      this.d2 = a2 / a0;
+      return this;
+    }
+    band(f, q) {
+      const w = (TAU * f) / SR,
+        s = Math.sin(w) / (2 * q);
+      return this.set(s, 0, -s, 1 + s, -2 * Math.cos(w), 1 - s);
+    }
+    peak(f, q, db) {
+      const w = (TAU * f) / SR,
+        A = 10 ** (db / 40),
+        s = Math.sin(w) / (2 * q),
+        c = -2 * Math.cos(w);
+      return this.set(1 + s * A, c, 1 - s * A, 1 + s / A, c, 1 - s / A);
+    }
+    low(f, q = 0.707) {
+      const w = (TAU * f) / SR,
+        s = Math.sin(w) / (2 * q),
+        c = Math.cos(w);
+      return this.set((1 - c) / 2, 1 - c, (1 - c) / 2, 1 + s, -2 * c, 1 - s);
+    }
+    high(f, q = 0.707) {
+      const w = (TAU * f) / SR,
+        s = Math.sin(w) / (2 * q),
+        c = Math.cos(w);
+      return this.set((1 + c) / 2, -(1 + c), (1 + c) / 2, 1 + s, -2 * c, 1 - s);
+    }
+    run(x) {
+      const y = this.c0 * x + this.a;
+      this.a = this.c1 * x - this.d1 * y + this.b;
+      this.b = this.c2 * x - this.d2 * y;
+      return y;
+    }
+  }
+  class Engine {
+    constructor(seed = 1) {
+      this.s = (seed * 7919 + 13) | 0 || 1;
+      this.rpm = this.want = 1800;
+      this.load = this.wantL = 0;
+      this.cut = 0;
+      this.ph = Math.random();
+      this.drift = 0;
+      this.buf = new Float32Array(4096);
+      this.ret = new Float32Array(4096);
+      this.box = new Float32Array(1024);
+      this.i = 0;
+      this.on = false;
+    }
+    rnd() {
+      let s = this.s;
+      s ^= s << 13;
+      s ^= s >>> 17;
+      s ^= s << 5;
+      this.s = s;
+      return s / 2147483648;
+    }
+    /* p: kind '4' | '2' | 'e', cc, red */
+    setup(p) {
+      this.p = p;
+      this.on = true;
+      const two = p.kind === '2',
+        big = Math.cbrt(p.cc / (two ? 250 : 450)); // bigger engine, longer and fatter pipe
+      this.two = two;
+      this.elec = p.kind === 'e';
+      this.L = ((two ? 1.55 : 2.05) * big) / 1000; // one-way time down the pipe, seconds
+      this.d = Math.min(4000, Math.max(8, Math.round(this.L * SR)));
+      this.dm = Math.round((0.00125 / big) * SR * big * big); // muffler can
+      this.refl = two ? -0.52 : -0.5;
+      this.port = two ? 0.62 : 0.58;
+      this.lpR = 0;
+      this.lpP = 0;
+      this.kR = 1 - Math.exp((-TAU * (two ? 2100 : 1500)) / SR);
+      this.lpM = 0;
+      this.pulse = 0;
+      this.amp = 0;
+      this.t = 1;
+      this.noi = 0;
+      this.pop = 0;
+      this.tick = 0;
+      this.dc = 0;
+      this.dcx = 0;
+      this.env = 0;
+      const B = () => new Biquad();
+      this.air = B().band((two ? 330 : 235) / big, 1.1);
+      this.metal = [B().band((two ? 880 : 1250) / big, 5), B().band((two ? 2150 : 2900) / big, 4)];
+      this.hiss = B().band(two ? 2600 : 2100, 0.6);
+      this.eq = (p.eq || []).map(([f, q, db]) => B().peak(f, q, db));
+      this.hp = B().high(p.hp || (two ? 55 : 48));
+      this.top = B().low(p.top || 7600, 0.6);
+      this.gain = p.gain || 1;
+      this.e1 = this.e2 = this.e3 = 0;
+    }
+    fire() {
+      const L = this.load,
+        x = this.rpm / this.p.red,
+        r = this.rnd(),
+        q = Math.abs(this.rnd());
+      let a = 0.24 + 0.1 * x + (0.76 - 0.1 * x) * Math.pow(L, 0.7);
+      if (this.two) {
+        // two-strokes miss beats when they are not pulling: the "ring-ding" at idle and the crackle as the gas shuts
+        const lazy = (1 - L) * (1 - 0.35 * x);
+        this.skip = !this.skip;
+        a *= q < lazy * 0.62 || (this.skip && lazy > 0.55) ? 0.28 : 1 + lazy * 0.55;
+        a *= 1 + r * (0.05 + 0.13 * lazy);
+      } else a *= 1 + r * (0.055 + 0.1 * (1 - L));
+      if (this.cut) a *= q < 0.55 ? 0.05 : 1.1; // rev limiter drops sparks
+      if (!this.two && L < 0.12 && x > 0.42 && q < 0.075) this.pop = 0.5 + Math.abs(this.rnd()) * 0.6; // decel pop
+      this.amp = a;
+      this.t = 0;
+      this.jit = 1 + r * (this.two ? 0.006 : 0.008) * (1 + 1.6 * (1 - x));
+    }
+    electric() {
+      // straight-cut gears and motor hum: soft, mostly low
+      const f = this.rpm / 60,
+        L = this.load,
+        g = Math.min(1, this.rpm / 5200);
+      this.e1 = (this.e1 + f / SR) % 1;
+      this.e2 = (this.e2 + (f * 7.37) / SR) % 1;
+      this.lpM += 0.02 * (this.rnd() - this.lpM);
+      const a = this.e1 * TAU,
+        b = this.e2 * TAU;
+      return (
+        g *
+        (0.34 + 0.66 * L) *
+        (0.36 * Math.sin(a) + 0.25 * Math.sin(2 * a + 0.4 * Math.sin(a)) + 0.09 * Math.sin(3 * a) + 0.045 * Math.sin(b + 0.5 * Math.sin(a)) + 0.55 * this.lpM)
+      );
+    }
+    next() {
+      this.rpm += (this.want - this.rpm) * this.kr;
+      this.load += (this.wantL - this.load) * this.kl;
+      if (this.elec) return this.hp.run(this.electric()) * this.gain;
+      const p = this.p,
+        x = this.rpm / p.red,
+        L = this.load,
+        two = this.two;
+      this.drift += this.rnd() * 0.00002 - this.drift * 0.0004;
+      this.ph += ((this.rpm / (two ? 60 : 120)) * (this.jit || 1) * (1 + this.drift)) / SR;
+      if (this.ph >= 1) {
+        this.ph -= 1;
+        this.fire();
+      }
+      // pressure leaving the cylinder: a sharp blow-down, then the slower push of the piston
+      const ms = (this.t += 1000 / SR),
+        ph = this.ph,
+        w = two ? 1.02 - 0.42 * x : 1.25 - 0.55 * x,
+        rise = 0.16 + 0.34 * (1 - L);
+      const blow = (1 - Math.exp(-ms / rise)) * Math.exp(-ms / w),
+        push = ph < (two ? 0.5 : 0.27) ? Math.sin((ph / (two ? 0.5 : 0.27)) * Math.PI) : 0;
+      const n = this.rnd();
+      this.noi += 0.42 * (n - this.noi);
+      let src = this.amp * (blow * 1.5 + push * (two ? 0.44 : 0.2)) - this.amp * 0.13;
+      src += this.noi * this.amp * (blow * 0.6 + push * 0.16) * (0.35 + 0.65 * L);
+      if (this.pop > 0.002) {
+        src += this.pop * n * 1.5 + this.pop * Math.exp(-ms / 1.6);
+        this.pop *= Math.exp(-1 / (SR * 0.0065));
+      }
+      // the pipe: pulses travel out, part comes back upside down, bounces off the valve or port, and goes out again
+      const i = this.i & 4095,
+        back = this.ret[(i - this.d) & 4095];
+      this.lpP += this.kR * 1.6 * (back - this.lpP);
+      this.buf[i] = src + this.lpP * this.port * (ph < 0.2 ? 0.55 : 1);
+      const out = this.buf[(i - this.d) & 4095];
+      this.lpR += this.kR * (out - this.lpR);
+      this.ret[i] = this.lpR * this.refl;
+      // muffler: soft packing and a short can
+      const kM = 0.13 + 0.33 * L + 0.1 * x;
+      this.lpM += kM * (out - this.lpM);
+      const j = this.i & 1023,
+        can = this.box[(j - this.dm) & 1023];
+      this.box[j] = this.lpM + can * -0.33;
+      let y = this.box[j] * 0.8 + can * 0.35;
+      this.i++;
+      // what you hear is the change in flow, more than the flow
+      const dy = y - this.dcx;
+      this.dcx += (two ? 0.03 : 0.036) * dy;
+      y = 0.55 * dy + 0.45 * y;
+      // airbox honk, ringing metal, valve gear
+      const suck = ph > 0.45 && ph < 0.8 ? Math.sin(((ph - 0.45) / 0.35) * Math.PI) : 0;
+      y += this.air.run(suck * (0.5 + 0.5 * n) * (0.08 + 0.75 * L)) * 0.55;
+      const hit = ph < 0.02 || (!two && ph > 0.5 && ph < 0.515) ? n : 0;
+      y += (this.metal[0].run(hit + src * 0.13) + this.metal[1].run(hit * 0.7 + src * 0.05)) * (two ? 0.34 : 0.22);
+      y += this.hiss.run(n * Math.abs(out)) * 0.12 * (0.2 + L);
+      y = Math.tanh(y * (1.25 + 0.75 * L)) * 0.8;
+      for (const e of this.eq) y = e.run(y);
+      y = this.top.run(this.hp.run(y));
+      return y * this.gain * (this.two ? 1.18 - 0.62 * x : 0.92 + 0.12 * x);
+    }
+    fill(out) {
+      if (!this.on) return out.fill(0);
+      this.kr = 1 - Math.exp(-1 / (SR * 0.014));
+      this.kl = 1 - Math.exp(-1 / (SR * 0.02));
+      for (let k = 0; k < out.length; k++) {
+        const y = this.next();
+        out[k] = y > -4 && y < 4 ? y : 0;
+      }
+    }
+  }
+  return Engine;
+}
 /* Dirt, dust, tyre marks, camera lens, mud, shadows and sound */
 
 class Puffs {
@@ -7857,7 +8131,8 @@ class Sound {
       this.room(),
       this.buffers());
     for (let i = 0; i < 4; i++) this.v.push(this.voice(i));
-    this.ready = this.load().catch((nz) => console.warn('Using synthesized engine fallback', nz.message));
+    this.engineNode();
+    this.ready = this.load().catch((nz) => console.warn('Could not load the sound bank', nz.message));
   }
   gain(t, e) {
     let n = this.c.createGain();
@@ -7899,7 +8174,6 @@ class Sound {
       let A = this.filter('lowpass', 12e3, o === 'chain' ? this.motor : this.world);
       this.beds[o] = { ...this.loop(a[o], A), f: A };
     }
-    for (let o of this.v) o.kind !== void 0 && this.layers(o, o.kind);
   }
   room() {
     let t = this.c,
@@ -7932,31 +8206,6 @@ class Sound {
     this.noise = t.createBuffer(1, e, e);
     let i = this.noise.getChannelData(0);
     for (let i2 = 0; i2 < e; i2++) i[i2] = 2 * n() - 1;
-    this.core = {};
-    for (let s of [!1, !0, 'e']) {
-      let c = s === 'e',
-        o = c ? 480 : s ? 320 : 600,
-        n2 = (this.core[s] = t.createBuffer(1, o * 32, e)),
-        l = n2.getChannelData(0);
-      for (let c2 = 0; c2 < 32; c2++) {
-        let h = Math.floor(n() * o * 0.022),
-          f = 0.82 + 0.26 * n();
-        for (let u = 0; u < o * 3; u++) {
-          let p = u / o,
-            t2 = 2 * Math.PI * p,
-            m = (c2 * o + u + h) % l.length;
-          if (c)
-            u < o &&
-              (l[c2 * o + u] =
-                0.19 * Math.sin(t2 * 6 + 0.3 * Math.sin(t2)) + 0.075 * Math.sin(t2 * 12) + 0.08 * Math.sin(2 * t2) + 0.045 * Math.sin(17 * t2));
-          else {
-            let d = Math.sin(t2 * (s ? 2.8 : 1.48) + 0.95 * (1 - Math.exp(-7 * p))) + 0.51 * Math.sin(t2 * (s ? 6.3 : 3.7));
-            l[m] += f * (d * Math.exp(-(s ? 3.1 : 2.6) * p) + 0.52 * i[(c2 * o + u) % e] * Math.exp(-8 * p));
-          }
-        }
-      }
-      if (!c) for (let c2 = 0; c2 < l.length; c2++) l[c2] = 0.61 * Math.tanh(1.85 * l[c2]);
-    }
   }
   loop(buf, type) {
     let c = this.c,
@@ -7971,62 +8220,69 @@ class Sound {
     i.connect(n);
     let s = this.filter('lowpass', 6e3, i),
       a = this.filter('peaking', 156, s);
-    return ((a.Q.value = 0.82), { g: n, pan: i, lp: s, body: a, parts: [], load: 0, kind: void 0 });
+    return ((a.Q.value = 0.82), { g: n, pan: i, lp: s, body: a, load: 0, id: void 0 });
   }
-  layers(t, e) {
-    let c = this.c.currentTime;
-    for (let s of t.parts)
-      (this.glide(s.g.gain, 0, 9e-3),
-        s.src.stop(c + 0.06),
-        (s.src.onended = () => {
-          (s.src.disconnect(), s.g.disconnect());
-        }));
-    if (((t.kind = e), (t.parts = [this.loop(this.core[e], t.body)]), e === 'e')) {
-      this.samples.drive && t.parts.push(this.loop(this.samples.drive, t.body));
-      return;
+  /* the engine simulator runs on the audio thread, one engine per output: you and the three closest riders */
+  async engineNode() {
+    const c = this.c,
+      n = this.v.length;
+    this.state = new Float32Array(n * 3);
+    const hook = (node) => {
+      this.engines = node;
+      this.v.forEach((v, i) => v.id !== void 0 && this.tellEngine({ i, p: engineOf(v.id) }));
+    };
+    if (c.audioWorklet) {
+      const code = `const Engine=(${engineDSP.toString()})(sampleRate);registerProcessor('mx-engines',class extends AudioWorkletProcessor{constructor(){super();this.e=Array.from({length:${n}},(_,i)=>new Engine(i+3));this.port.onmessage=({data:d})=>{if(d.p)this.e[d.i].setup(d.p);else for(let i=0;i<${n};i++){const e=this.e[i];e.want=d[i*3];e.wantL=d[i*3+1];e.cut=d[i*3+2]}}}process(_,o){for(let i=0;i<${n};i++)this.e[i].fill(o[i][0]);return true}})`,
+        url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
+      try {
+        await c.audioWorklet.addModule(url);
+        const w = new AudioWorkletNode(c, 'mx-engines', { numberOfInputs: 0, numberOfOutputs: n, outputChannelCount: Array(n).fill(1) });
+        this.v.forEach((v, i) => w.connect(v.body, i));
+        this.tellEngine = (m) => w.port.postMessage(m);
+        return hook(w);
+      } catch (e) {
+        console.info('Engine sound runs on the main thread here');
+      } finally {
+        URL.revokeObjectURL(url);
+      }
     }
-    let lp = e ? ['twoLo', 'twoMid', 'twoHi'] : ['fourLo', 'fourHi', 'intake'];
-    for (let s of lp) this.samples[s] && t.parts.push(this.loop(this.samples[s], t.body));
+    // older browsers and locked-down pages: same engine, main thread
+    const Engine = engineDSP(c.sampleRate),
+      eng = this.v.map((_, i) => new Engine(i + 3)),
+      sp = c.createScriptProcessor(2048, 0, n),
+      split = c.createChannelSplitter(n);
+    sp.onaudioprocess = (ev) => eng.forEach((e, i) => e.fill(ev.outputBuffer.getChannelData(i)));
+    sp.connect(split);
+    this.v.forEach((v, i) => split.connect(v.body, i));
+    this.tellEngine = (m) => {
+      if (m.p) eng[m.i].setup(m.p);
+      else eng.forEach((e, i) => ((e.want = m[i * 3]), (e.wantL = m[i * 3 + 1]), (e.cut = m[i * 3 + 2])));
+    };
+    hook(sp);
   }
-  drive(t, e, n) {
-    t && (this.glide(t.src.playbackRate, clamp(e, 0.12, 5.5), 0.019), this.glide(t.g.gain, n, 0.029));
-  }
-  setEngine(t2, e, n, load, s, pan = 0, o = 1, A = !1, l) {
-    let c = this.v[t2];
-    if (!c) return;
-    c.kind !== e && (this.layers(c, e), (c.load = 0));
-    let h = this.c.currentTime,
-      t = BIKES[l],
-      u = e === 'e',
-      p = t?.red || (u ? 14600 : e ? 11e3 : 12400),
-      g = clamp(n / p, 0, 1.08),
+  /* i: voice, id: bike, rpm, load 0..1, vol, pan, dop: doppler, cut: on the rev limiter */
+  setEngine(i, id, rpm, load, vol, pan = 0, dop = 1, cut = !1) {
+    const v = this.v[i];
+    if (!v) return;
+    if (v.id !== id) {
+      v.id = id;
+      this.tellEngine?.({ i, p: engineOf(id) });
+    }
+    const b = BIKES[id],
       m = clamp(load, 0, 1),
-      d = clamp((13100 - p) / 4400, 0, 1),
-      v = m ** 0.68,
-      x = (Math.max(500, n) * clamp(o, 0.66, 1.52)) / (e ? 60 : 120),
-      [y, E, b, T] = c.parts,
-      S = c.parts.length > 1;
-    if (u) (this.drive(y, x / 100, S ? 0.16 : 0.71), this.drive(E, (0.26 + 1.49 * g) * o, 1.15), (s *= smooth(0.043, 0.16, g) * (0.39 + 0.53 * m)));
-    else {
-      let M = 1 - smooth(e ? 53 : 30, e ? 97 : 66, x),
-        w = smooth(e ? 110 : 53, e ? 180 : 102, x);
-      (this.drive(y, x / (e ? 150 : 80), S ? (e ? 0.38 : 0.52) + d * 0.14 + v * 0.24 : 1.28),
-        this.drive(E, x / (e ? 40 : 25), Math.sqrt(M) * (0.97 - 0.2 * m)),
-        this.drive(b, x / (e ? 100 : 75), Math.sqrt(1 - M) * (1 - w * (e ? 0.84 : 0.43)) * (0.71 + 0.39 * v)),
-        this.drive(T, x / (e ? 200 : 80), Math.sqrt(w) * (0.28 + 0.56 * v)),
-        (s *= (0.51 + 0.67 * v + 0.14 * g) * (1 - 0.11 * d)),
-        t2 || (m > 0.54 && (c.openAt = h), m < 0.18 && c.load >= 0.18 && h - c.openAt < 0.28 && g > 0.45 && !this.cut && !A && this.pop(e, g)),
-        A && Math.sin(2 * Math.PI * (h * 13.7 + 0.06 * Math.sin(39 * h))) > 0.05 && (s *= 0.29));
-    }
-    ((c.load = m),
-      this.glide(c.body.frequency, u ? 680 : (e ? 275 : 168) - d * 62 + g * 45),
-      this.glide(c.body.gain, u ? 1 : 1.5 + d * 1.9 + (this.helmet && !t2 ? 1.1 : 0)),
-      this.glide(
-        c.lp.frequency,
-        Math.min(15300, (820 + g * 2480 + v * (e ? 9900 : 7700)) * (this.helmet && !t2 ? 0.53 : 1) * (t2 ? clamp(s * 3.9 + 0.11, 0.14, 0.86) : 1)),
-      ),
-      this.glide(c.pan.pan, clamp(pan, -1, 1), 0.036),
-      this.glide(c.g.gain, s, A ? 6e-3 : 0.026));
+      inside = this.helmet && !i;
+    this.state[i * 3] = clamp(rpm, 700, b.red * 1.04) * clamp(dop, 0.7, 1.4);
+    this.state[i * 3 + 1] = this.cut && !i ? m * 0.2 : m;
+    this.state[i * 3 + 2] = cut ? 1 : 0;
+    v.load = m;
+    this.glide(v.body.frequency, 170);
+    this.glide(v.body.gain, inside ? 3 : i ? 0 : 1.5);
+    this.glide(v.lp.frequency, i ? clamp(900 + vol * 16000, 900, 8000) : inside ? 3400 : 11000);
+    this.glide(v.pan.pan, clamp(pan, -1, 1), 0.036);
+    this.glide(v.g.gain, vol, 0.03);
+  }
+  flushEngines() {
+    this.engines && this.tellEngine(this.state);
   }
   ambience(t) {
     if (!this.c) return;
@@ -8048,7 +8304,7 @@ class Sound {
       u = 0.69 + 0.62 * i + 0.17 * A;
     this.bed('air', (0.186 + 0.136 * Number(this.helmet)) * i ** 1.45 * (o ? 1 : 1.26), 0.84 + 0.3 * i, 1550 + 4700 * i);
     let p = clamp(Math.abs(s.om || 0) * 0.0105, 0, 1);
-    (this.bed('chain', p * (0.075 + 0.084 * e.load), 0.47 + p * 0.96, 6700),
+    (this.bed('chain', p * (0.02 + 0.022 * e.load), 0.5 + p * 0.35, 2600),
       this.bed('gravel', l * (h ? 0.25 : f ? 0.62 : 0.86), u * (f ? 0.76 : 1), f ? 2600 : 8e3),
       this.bed('mud', h ? l * 1.15 : c === 'loam' ? l * 0.28 : 0, u, 5500),
       this.bed('rain', h ? 0.125 + 0.065 * i : 0, 1, this.helmet ? 7300 : 4900),
@@ -8106,12 +8362,6 @@ class Sound {
         o2.stop(t + dur));
     }
   }
-  pop(t, d) {
-    if (!this.allowed('pop', 0.32)) return;
-    let n = 0.045 + Math.random() * 0.048;
-    (this.hit(t ? 2800 : 1540, 0.097, 0.12 + 0.16 * d, 'lowpass', t ? 220 : 153, this.motor, n),
-      Math.random() < 0.5 && this.hit(1130, 0.062, 0.096, 'bandpass', 120, this.motor, n + 0.085));
-  }
   scatter(t, e) {
     !this.c ||
       !this.allowed('spray', t ? 0.64 : 0.36) ||
@@ -8129,7 +8379,7 @@ class Sound {
   shift(t) {
     !this.c ||
       !this.allowed('gear', 0.08) ||
-      (this.shot(t ? 'up' : 'down', 0.65, 0.92 + Math.random() * 0.15, -0.14, 0, this.motor),
+      (this.shot(t ? 'up' : 'down', 0.32, 0.92 + Math.random() * 0.15, -0.14, 0, this.motor),
       this.hit(1350, 0.065, 0.15, 'lowpass', 114, this.motor));
   }
   landing(t, e) {
@@ -8180,7 +8430,8 @@ class Sound {
     let a = (l, c) => (l < 0 ? 0 : l < c ? Math.sin((Math.PI * 0.5 * l) / c) : Math.exp((c - l) * 3.5)),
       o = Math.min(1, 0.64 * a(i - 0.19, 0.22) + a(i - 1.09, 0.35)),
       A = s.idle + (s.red - s.idle) * o * 0.93;
-    this.setEngine(0, noteOf(e), A, o, 0.65, 0, 1, !1, e);
+    this.setEngine(0, e, A, o, 0.75);
+    this.flushEngines();
   }
   quiet() {
     if (!this.c) return;
@@ -8505,8 +8756,6 @@ function rivalLook(i, cls) {
     chest: r() < 0.3,
   });
 }
-
-const noteOf = (b) => (BIKES[b].drive === 'e' ? 'e' : !!BIKES[b].twoStroke);
 
 class Game {
   constructor(el) {
@@ -8941,7 +9190,7 @@ class Game {
     {
       let Z = (this.ease ||= { x: 0, v: 0 }),
         back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
-        w = lerp(12, 4, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
+        w = lerp(26, 6, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
         n = Math.max(1, Math.ceil(dt * 240)),
         h2 = dt / n;
       for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));
@@ -9039,6 +9288,8 @@ class Game {
       wide = clamp((Math.abs(L.u + vu * 0.55) / w - 0.85) / 0.5, 0, 1) * (vu * L.u > 0 ? 1 : 0),
       mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * 0.85);
     wide > 0.2 && (I.thr *= 1 - wide * 0.6);
+    // hands off the bars: a light nudge along the track, firmer when about to run off the edge. The moment you steer, you are in charge
+    I.steer = clamp(lerp(s.lead(ideal, 0.7) * lerp(0.45, 0.9, wide), I.steer + ideal * 0.12, mine), -1, 1);
     let v = Math.min(t.V[t.ix(L.s + 2 + sp * 0.12)], t.V[t.ix(L.s + 3 + sp * 0.35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend),
       over = sp / v - 0.94;
     over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > 0.025
@@ -9673,17 +9924,16 @@ class Game {
     let me = this.me,
       n = me.s,
       cp = this.cam.position,
-      two = [0.71, 0.76, 0.56, 0.72][this.set.cam];
+      two = [0.58, 0.62, 0.46, 0.58][this.set.cam];
     S.setEngine(
       0,
-      noteOf(me.L.bike),
+      me.L.bike,
       n.crashed ? n.spec.idle : n.rpm,
       n.crashed ? 0 : n.load,
       n.crashed ? 0.33 : two,
       0,
       1,
       n.limiter && !n.crashed,
-      me.L.bike,
     );
     let a = this.R.filter((q) => q !== me && !q.gone)
         .map((q) => [q.m.g.position.distanceTo(cp), q])
@@ -9704,17 +9954,17 @@ class Game {
         d = (0.41 / (1 + A * A * 0.031)) * (S.helmet ? 0.68 : 1);
       S.setEngine(
         S.v.indexOf(c),
-        noteOf(q.L.bike),
+        q.L.bike,
         q2.crashed ? q2.spec.idle : q2.rpm,
         q2.crashed ? 0 : q2.load,
         d,
         x,
         343 / (343 + clamp(rv, -95, 95)),
         q2.limiter,
-        q.L.bike,
       );
     }
     for (let i of o) i.rider || S.glide(i.g.gain, 0, 0.07);
+    S.flushEngines();
   }
   render() {
     if (this.photo) return this.photo.draw();
