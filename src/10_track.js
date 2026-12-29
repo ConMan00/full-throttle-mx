@@ -50,21 +50,24 @@ const TRACKS = {
     kind: 'Supercross',
     blurb: 'Night race under the lights. Tight bowl turns, whoops and a big triple.',
     pts: [
-      [-64, -42, 11],
-      [62, -42, 8],
-      [62, -26, 8],
-      [-38, -26, 8],
-      [-38, -10, 8],
-      [62, -10, 8],
-      [62, 6, 8],
-      [-38, 6, 8],
-      [-38, 22, 8],
-      [62, 22, 9],
-      [62, 40, 9],
-      [-64, 40, 11],
+      [-106, -69, 18],
+      [102, -69, 13],
+      [102, -43, 13],
+      [-63, -43, 13],
+      [-63, -16, 13],
+      [102, -16, 13],
+      [102, 10, 13],
+      [-63, 10, 13],
+      [-63, 36, 13],
+      [102, 36, 15],
+      [102, 66, 15],
+      [-106, 66, 18],
     ],
-    size: [190, 140],
-    width: 4.9,
+    size: [314, 231],
+    width: 6,
+    /* sized for full gas, like the outdoor maps, but for a stadium's shorter straights. grow: how much the floor picture is stretched */
+    fast: !0,
+    grow: 1.65,
     startAt: 6,
     hills: 0,
     blend: 2.4,
@@ -73,7 +76,7 @@ const TRACKS = {
     night: !0,
     soil: 'clay',
     laps: 4,
-    seq: ['.62 S .6 B6', 'D9 .5 D9 .6 S', 'W11 .12 D8', '.6 T19 .9 S', 'R4 .8 B9', '.6 D10 .6 D10 .7 S', '.12 R3'],
+    seq: ['', '.14 D .16 W9', '.14 T', '.14 L', '.14 X', '.14 R .22 B', '.14 U', ''],
   },
   mesa: {
     env: 'desert',
@@ -212,27 +215,30 @@ const TRACKS = {
     kind: 'Supercross',
     blurb: 'Our biggest stadium. Diagonal lanes, a sweeping centre section and triples you feel in your stomach.',
     pts: [
-      [-98, -72, 13],
-      [98, -72, 13],
-      [98, -20, 11],
-      [8, -46, 11],
-      [-60, -46, 10],
-      [-60, -26, 10],
-      [40, -8, 14],
-      [98, 6, 11],
-      [98, 70, 13],
-      [60, 70, 10],
-      [60, 28, 10],
-      [20, 28, 10],
-      [20, 70, 10],
-      [-30, 70, 10],
-      [-30, 22, 10],
-      [-64, 10, 10],
-      [-64, 70, 10],
-      [-98, 70, 10],
+      [-147, -108, 20],
+      [147, -108, 20],
+      [147, -30, 16],
+      [12, -69, 16],
+      [-90, -69, 15],
+      [-90, -39, 15],
+      [60, -12, 21],
+      [147, 9, 16],
+      [147, 105, 20],
+      [90, 105, 15],
+      [90, 42, 15],
+      [30, 42, 15],
+      [30, 105, 15],
+      [-45, 105, 15],
+      [-45, 33, 15],
+      [-96, 15, 15],
+      [-96, 105, 15],
+      [-147, 105, 15],
     ],
-    size: [262, 206],
-    width: 5.4,
+    size: [393, 309],
+    width: 6.4,
+    /* sized for full gas, like the outdoor maps, but for a stadium's shorter straights. grow: how much the floor picture is stretched */
+    fast: !0,
+    grow: 1.5,
     startAt: 8,
     hills: 0,
     blend: 2.4,
@@ -241,6 +247,7 @@ const TRACKS = {
     night: !0,
     soil: 'clay',
     laps: 3,
+    seq: ['', '', '.14 T', '.20 W11', '.14 L .24 D', '.14 Y4', '', '', '', '', '.8 V3', '', '', '.10 Y3', '', '.14 X .24 B'],
   },
   dunes: {
     env: 'coast',
@@ -602,14 +609,15 @@ class Track {
         !d.rev && layout === 'std' && d.seq
           ? d.seq.map((l) => l.split(' ').filter(Boolean))
           : this.deal(d, st, layout === 'mix' ? seed * 31 + 7 : d.seed * 13 + (d.rev ? 5 : 1));
+    let big = d.real || d.fast;
     for (let k = 0; k < 14; k++) {
       (this.features(d, seq), this.profile());
       let ok = !0;
       for (let j of this.jumps)
-        if (!(d.real && j.type === 'S') && this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
+        if (!(big && j.type === 'S') && this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
           let l = seq[j.si],
             v = parseFloat(l[j.ti].slice(1)) - 2;
-          if (d.real) {
+          if (big) {
             ((v = (parseFloat(l[j.ti].slice(1)) || 0) - 2), (l[j.ti] = v < -14 ? 'S' : l[j.ti][0] + v), (ok = !1));
             continue;
           }
@@ -687,16 +695,19 @@ class Track {
     let R = rng(seed),
       sx = d.kind === 'Supercross',
       b = d.big || 1,
+      big = d.real || d.fast,
       ri = (a, c) => Math.round(a + R() * (c - a)),
       last = '',
       whoops = 0,
       bigs = 0;
     return st.map(([a, e], si) => {
       let out = [],
-        s = si ? ri(sx ? 5 : d.real ? 18 : 8, sx ? 9 : d.real ? 27 : 18) : sx ? 60 : 84,
+        s = si ? ri(d.fast ? 13 : sx ? 5 : d.real ? 18 : 8, d.fast ? 18 : sx ? 9 : d.real ? 27 : 18) : sx ? 60 : 84,
         L = e - a;
       /* real maps: no jump before the first turn, and room to land and brake on the ground before every other one */
-      if (L < 24 || (d.real && !si)) return out;
+      if (L < 24 || (big && !si)) return out;
+      /* the short straights of a stadium: a few small bumps, or nothing */
+      if (d.fast && L < 66) return L > 34 && R() < 0.75 ? ['.10', (R() < 0.5 ? 'Y' : 'V') + Math.min(5, Math.floor((L - 14) / 9))] : out;
       out.push('.' + s);
       for (let k = 0; k < 9; k++) {
         let room = L - s;
@@ -715,7 +726,19 @@ class Track {
         let Up = sx ? ri(8, 11) : ri(12, 18 * b);
         (opt.push(['U' + Up, 14 + Up + 12, 1.4]), d.real ? opt.push(['V' + ri(3, 4), 38, 1], ['Y3', 28, 1]) : whoops < (sx ? 2 : 1) && room > 40 && opt.push(['W' + ri(8, 12), 42, sx ? 2 : 1]));
         /* on real maps only the kind is dealt, the size comes from the run-up. At most two big ones a lap */
-        if (d.real)
+        if (d.fast)
+          opt = [
+            ['L', 66, bigs < 1 && L > 90 ? 4 : 0],
+            ['B', 56, 1.6],
+            ['D', 54, 1.8],
+            ['T', 60, 1.6],
+            ['U', 58, 1.3],
+            ['X', 72, 1.2],
+            ['S', 48, 1.2],
+            ['R', 58, 1.5],
+            ['W' + ri(8, 12), 56, whoops ? 0 : 1.6],
+          ];
+        else if (d.real)
           opt = [
             ['L', 104, bigs < 2 ? 5 : 0],
             ['B', 84, 1.6],
@@ -726,7 +749,7 @@ class Track {
             ['S', 78, 1.2],
             ['R', 80, 1.3],
           ];
-        let fit = opt.filter((o) => o[1] < room + (d.real ? 6 : -4) && o[0][0] !== last);
+        let fit = opt.filter((o) => o[1] < room + (big ? 6 : -4) && o[0][0] !== last);
         if (!fit.length) break;
         let w = R() * fit.reduce((q, o) => q + o[2], 0),
           p = fit[0];
@@ -736,8 +759,8 @@ class Track {
             break;
           }
         (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++, last === 'L' && bigs++);
-        let gap = ri(sx ? 5 : d.real ? 38 : 11, sx ? 11 : d.real ? 52 : 20);
-        (out.push('.' + gap), (s += (d.real ? p[1] - 34 : p[1]) + gap));
+        let gap = ri(d.fast ? 20 : sx ? 5 : d.real ? 38 : 11, d.fast ? 28 : sx ? 11 : d.real ? 52 : 20);
+        (out.push('.' + gap), (s += (d.real ? p[1] - 34 : d.fast ? p[1] - 20 : p[1]) + gap));
       }
       return out;
     });
@@ -840,6 +863,7 @@ class Track {
       f = (this.F = new Float64Array(N));
     ((this.jumps = []), (this.whoops = []));
     let st = this.straights,
+      big = d.real || d.fast,
       si = 0,
       ti = 0,
       put = (s, fn, len) => {
@@ -850,10 +874,13 @@ class Track {
       face = (h) => (P * h) / tan,
       /* Real maps: every jump is made for full speed. A 250 that carries its speed through the turn and holds the gas open comes down
          at the start of the landing, and a 450 further down the same slope. After it there is room to brake for the next turn */
-      from = [0, 305],
+      sx = !!d.fast,
+      out = sx ? 145 : 305,
+      room = sx ? 30 : 50,
+      from = [0, out],
       climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
       /* going down helps a bike at full speed much less than going up costs it */
-      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 820)),
+      held = (s) => Math.sqrt(clamp(from[1] + (sx ? 9 : 6) * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), sx ? 100 : 150, sx ? 680 : 820)),
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
@@ -895,7 +922,7 @@ class Track {
             m = K.k.length > 1 ? lerp(1, k, 0.7) : 1,
             of = (g) => [(K.h[0] + K.h[1] * g) * m, (K.hl[0] + K.hl[1] * g) * m],
             best = 0;
-          for (let gap = 12; gap <= 66; gap += 0.5) {
+          for (let gap = sx ? 7 : 12; gap <= 66; gap += 0.5) {
             let [h, hl] = of(gap),
               lip = s0 + (P * h) / Math.tan(ang);
             if (need(lip, ang, hl * 0.6 - h - deck, gap + K.on, type) > held(lip)) break;
@@ -908,7 +935,7 @@ class Track {
             if ((type !== 'B' && type !== 'L') || k !== K.k[K.k.length - 1]) continue;
             best = K.far;
           }
-          let gap = Math.max(10, best + less),
+          let gap = Math.max(sx ? 7 : 10, best + less),
             [h, hl] = of(gap),
             up = (P * h) / Math.tan(ang),
             lip = s0 + up,
@@ -919,7 +946,7 @@ class Track {
             stop = Math.max(0, held(lip) ** 2 - 560) * 0.065,
             end = land + (type === 'R' ? gap / 2 + 7 : dn);
           /* a fast rider lands about 10 m down the slope and needs 40 m more to slow down */
-          if (Math.max(end + (type === 'R' ? 36 : 14), land + (type === 'S' ? 42 : 50)) + stop > e) continue;
+          if (Math.max(end + (type === 'R' ? room * 0.7 : room * 0.28), land + (type === 'S' ? room * 0.84 : room)) + stop > e) continue;
           if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
           put(s0, (x) => deck + h * Math.pow(x / up, P), up);
           if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
@@ -970,7 +997,7 @@ class Track {
     (seq.forEach((line, q) => {
       if (((si = q), !st[si])) return;
       let [s, e] = st[si];
-      for (si === 0 && (s = 0), from = [s, 305], s += 3, ti = 0; ti < line.length; ti++) {
+      for (si === 0 && (s = 0), from = [s, out], s += 3, ti = 0; ti < line.length; ti++) {
         let tok = line[ti],
           c = tok[0],
           v = parseFloat(tok.slice(1)),
@@ -980,11 +1007,11 @@ class Track {
           continue;
         }
         let at = s;
-        if (d.real && KIND[c]) {
+        if (big && KIND[c]) {
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
-          let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + 24, at - 30) : Math.max(st[si][0] + 13, at - 30),
+          let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + (sx ? 14 : 24), at - (sx ? 12 : 30)) : Math.max(st[si][0] + (sx ? 6 : 13), at - (sx ? 9 : 30)),
             /* the last jump of a straight goes as far down it as the braking room allows: a longer run-up evens out the speed */
-            last = line.slice(ti + 1).some((o) => KIND[o[0]]) ? at : at + (c === 'L' ? 6 : 15),
+            last = line.slice(ti + 1).some((o) => KIND[o[0]]) ? at : at + (sx ? 6 : c === 'L' ? 6 : 15),
             done = 0;
           for (let kind of [c, 'D', 'B', 'S']) for (let q = Math.max(at, last); q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
           s = done || s;
