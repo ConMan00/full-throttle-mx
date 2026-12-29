@@ -409,10 +409,11 @@ const LEAD = 1.5;
 /* How the bike is ridden. There is one set of numbers for a person and one for the computer riders. A person gets no help:
    nothing steers, brakes, balances or lets off the throttle for them. The computer riders need a steady hand to follow a line. */
 const YOU = {
-  grip: 1.3, // how well the tyres bite
+  grip: 2.05, // how well the tyres bite
   back2: 0.2, // rad the back end hangs out when the gas is on in a turn, which points the bike round it
-  stand: 0.74, // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
-  drive: 0.69, // and how much of that is left for speeding up: dirt gives way under the knobs
+  stand: 0.6,
+  tip: 1.6, // how quickly the bike drops into a lean // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
+  drive: 0.44, // and how much of that is left for speeding up: dirt gives way under the knobs
   cut: 0.25, // share of the drive a leaned over tyre loses
   steer: 26, // how fast the bars follow the hands
   cast: 1.5, // front wheel trail: a real fork turns itself into a slide a little
@@ -1035,7 +1036,7 @@ class Sim {
       max = Math.atan((0.98 * this.aS) / G) * lerp(0.6, 1, smooth(2, 6, v)),
       want = clamp(st, -1, 1) * max,
       up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
-      w = lerp(22, 14, smooth(5, 26, v)) * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
+      w = lerp(22, 14, smooth(5, 26, v)) * YOU.tip * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
     this.tiltV += (w * w * (want - this.tilt) - 1.8 * w * this.tiltV) * dt;
     this.tilt += this.tiltV * dt;
     let turn = (G * Math.tan(clamp(this.tilt, -1.15, 1.15))) / Math.max(v, 1.5) / Math.max(0.05, this.rmax);
