@@ -11,7 +11,7 @@ A 3D motocross and supercross racing game that runs in the browser.
 
 ## Play
 
-Open `index.html` through a web server, or turn on GitHub Pages for this repository and use the page link. A desktop version of Chrome or Edge works best. An internet connection is needed to load three.js and the fonts.
+Open `index.html` through a web server, or turn on GitHub Pages for this repository and use the page link. A desktop version of Chrome or Edge works best. An internet connection is needed to load three.js.
 
 `index.html` does not work when opened straight from a folder, because browsers block it from loading `models.json`. For a file you can double-click or send to a friend, run `./build.sh` and use `dist/Full Throttle MX.html`.
 
@@ -66,3 +66,8 @@ The new look, sound and photo mode were made by a friend of the project and merg
 - `assets/`: ground, rock and sky pictures, fonts, and the sound bank
 - `src/28_surfaces.js`: loads the pictures; `src/46_details.js`: extra bike and rider parts; `src/81_photo.js`: photo mode
 - That build only came as one squashed file, so this source was recovered from it. Some small helper variables have short names.
+
+## Engine sound and bikes
+
+- `src/49_engine.js` makes the engine sound live: firing pulses travel through a header pipe or expansion chamber and a muffler. Its tone was fitted to measurements of real motocross bikes. No recordings are used for the engines.
+- `blender/bike.py` builds every bike part. Each brand has its own frame, tank, seat, fenders, number plate, swingarm and exhaust, and the electric and classic bikes have bodies of their own.

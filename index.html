@@ -4139,7 +4139,7 @@ const DEFAULT_LOOK = {
   graphic: 'factory',
   rim: '#1b1b1e',
   frame: '#b9bdc2',
-  seat: '#17171a',
+  seat: '#a3121f',
   plateBg: '#ffffff',
   plateNum: '#111111',
   num: '27',
@@ -9082,13 +9082,22 @@ function rivalLook(i, cls) {
   });
 }
 
+/* bikes saved before each brand had its own parts: pick up the brand's frame, rims, seat and plate colours, unless they were changed by hand */
+function newColours(L) {
+  let m = MAKES[L.make],
+    old = { rk: '#b9bdc2', vantor: '#1f2226', tsuro: '#c4c8cd', kestrel: '#1c1e22', solara: '#a8adb3', borealis: '#8f979f', volta: '#3a3e44' }[L.make];
+  if (m && L.frame === old && L.seat === '#17171a' && L.rim === '#1b1b1e' && L.plateBg === '#ffffff')
+    Object.assign(L, { frame: m.frame, rim: m.rim, seat: m.seat, plateBg: m.plate[0], plateNum: m.plate[1] });
+  return L;
+}
+
 class Game {
   constructor(el) {
     ((this.set = Object.assign(
       { q: 1, vol: 0.7, motor: 1, rivals: 0.8, world: 1, mouse: !0, sens: 1, rumble: !0, dz: 0.1, cam: 0, shake: 1, units: 'mph' },
       store.get('settings', {}),
     )),
-      (this.look = Object.assign({}, DEFAULT_LOOK, store.get('look', {}))));
+      (this.look = newColours(Object.assign({}, DEFAULT_LOOK, store.get('look', {})))));
     {
       let o = this.look.setup || {},
         n2 = (this.look.setup = {});

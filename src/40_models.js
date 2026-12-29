@@ -9,7 +9,7 @@ const DEFAULT_LOOK = {
   graphic: 'factory',
   rim: '#1b1b1e',
   frame: '#b9bdc2',
-  seat: '#17171a',
+  seat: '#a3121f',
   plateBg: '#ffffff',
   plateNum: '#111111',
   num: '27',

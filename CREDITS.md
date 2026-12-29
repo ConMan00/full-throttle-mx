@@ -24,6 +24,8 @@ These [Poly Haven assets are CC0](https://polyhaven.com/license). The files unde
 
 ## Sound effects
 
+The engines are now synthesized live by `src/49_engine.js`. The other effects still come from the bank below.
+
 The motorcycle, mechanical, tire, weather and crowd effects in `assets/motocross.ogg` were created for this game with OpenAI Sound. The edited bank contains 21 regions. Processing included filtering, pitch and cycle alignment, crossfades and level adjustment. The sounds approximate the engine classes in the game. Web Audio adds combustion pulses, electric harmonics, mechanical impacts, spatial positioning and venue reflections at runtime.
 
 ## Visual references
