@@ -675,7 +675,7 @@ class Game {
           this.snd.shot('cheer', 0.54, 0.96, 0, 0, this.snd.world),
           (this.phase = 'done'),
           (this.doneT = 3.4),
-          (q.ai = new AI(q.s, LEVELS.rookie, 3, planFor(this.t, specOf({ bike: q.L.bike, make: 'rk' }), 'rookie', !!this.o.rain))),
+          (q.ai = new AI(q.s, LEVELS.rookie, 3, this.R.find((x) => x.ai?.plan)?.ai.plan)),
           (q.ai.easy = !0),
           (q.s.auto = !0),
           (q.s.bot = !0),

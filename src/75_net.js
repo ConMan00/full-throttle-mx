@@ -14,7 +14,7 @@ function cleanLook(o) {
 }
 function cleanSet(o) {
   o = o && typeof o === 'object' ? o : {}; const mode = o.mode === 'free' ? 'free' : 'race'; let track = has(TRACKS, o.track) ? o.track : 'clover'; if (mode === 'race' && TRACKS[track].open) track = 'clover';
-  return { mode, track, layout: ['mix', 'std', 'rev'].includes(o.layout) ? o.layout : 'std', laps: Math.round(num(o.laps, 1, 10, 3)), bots: Math.round(num(o.bots, 0, 7, 0)), skill: num(o.skill, -.6, 1.15, -.4), rain: !!o.rain };
+  return { mode, track, layout: ['mix', 'std', 'rev'].includes(o.layout) ? o.layout : 'std', laps: Math.round(num(o.laps, 1, 10, 3)), bots: Math.round(num(o.bots, 0, 7, 0)), skill: levelOf(o.skill), rain: !!o.rain };
 }
 const lookOut = L => { const o = {}; for (const k in DEFAULT_LOOK) if (k !== 'setup') o[k] = L[k]; o.name = cleanName(L.name); return o; };
 const gameVersion = () => { let h = 7; const s = (document.querySelector('script[type=module]')?.textContent || '').replace(/\s+/g, ''); for (let i = 0; i < s.length; i++) h = Math.imul(h, 31) + s.charCodeAt(i) | 0; return h; };

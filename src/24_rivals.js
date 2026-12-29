@@ -6,10 +6,10 @@
 const LEVELS = {
   /* grip: share of the player's tyre grip. corner: share of that used in a turn. brake: m/s2. hard: hardest landing they accept, m/s.
      slip: size of their mistakes. gate: slowest reaction to the gate, s. pack: how far the slowest rider is behind the quickest */
-  rookie: { name: 'Rookie', grip: 0.62, corner: 0.4, brake: 4.2, hard: 8, slip: 0.1, gate: 0.42, pack: 0.09 },
+  rookie: { name: 'Rookie', grip: 0.62, corner: 0.41, brake: 4.2, hard: 8, slip: 0.1, gate: 0.42, pack: 0.09 },
   amateur: { name: 'Amateur', grip: 0.74, corner: 0.45, brake: 5.2, hard: 9, slip: 0.06, gate: 0.3, pack: 0.07 },
   pro: { name: 'Pro', grip: 0.88, corner: 0.5, brake: 6.6, hard: 10, slip: 0.03, gate: 0.2, pack: 0.05 },
-  legend: { name: 'Legend', grip: 1, corner: 0.56, brake: 8, hard: 11, slip: 0.012, gate: 0.12, pack: 0.03 },
+  legend: { name: 'Legend', grip: 1, corner: 0.56, brake: 7.4, hard: 11, slip: 0.012, gate: 0.12, pack: 0.03 },
 };
 
 const LEVEL_LIST = Object.keys(LEVELS).map((k) => [k, LEVELS[k].name]);
@@ -39,7 +39,7 @@ class Plan {
     this.pull = this.run();
     this.jumps = t.jumps.map((j) => this.tryJump(j));
     this.solve();
-    ((this.runs = 0), (this.clean = 0));
+    ((this.runs = 0), (this.clean = 0), (this.trouble = []));
   }
   /* four clean runs in a row and they are ready. One run per call, so the loading screen stays alive. True while there is more to do */
   train() {
@@ -69,7 +69,7 @@ class Plan {
         o = { v, at: 0, hit: 0, far: 0, ok: !0 },
         down = !1;
       s.place(j.s - 13, 0, v);
-      for (let k = 0; k < 330; k++) {
+      for (let k = 0; k < 480; k++) {
         ai.think(1 / 60, null, 20);
         let I = ai.I,
           sp = s.speed;
@@ -82,7 +82,8 @@ class Plan {
       ((o.ok = !s.crashed && s.loc.s >= 0), (o.v = o.at));
       /* flying past the whole landing counts against it too */
       (o.far > j.end - j.lip + 14 || s.loc.s < j.land || !down) && (o.ok = !1);
-      bad = o.ok ? 0 : bad + 1;
+      /* only the fast end can be cut short: a big jump has plenty of slow speeds that do not work */
+      bad = o.ok || v < j.v ? 0 : bad + 1;
       tries.push(o);
     }
     let r = { j, tries };
@@ -121,8 +122,11 @@ class Plan {
       }
       for (let p = 0; p < 2; p++)
         for (let i = N - 1; i >= 0; i--) {
-          let n = v[(i + 1) % N];
-          v[i] = Math.min(v[i], Math.sqrt(n * n + (fly[i] ? 0 : 2 * this.L.brake * t.ds)));
+          /* braking takes longer down a hill and less long up one */
+          let n = v[(i + 1) % N],
+            hill = (t.B[(i + 8) % N] - t.B[i]) / (8 * t.ds),
+            stop = clamp(this.L.brake + G * hill, 2, 9);
+          v[i] = Math.min(v[i], Math.sqrt(n * n + (fly[i] ? 0 : 2 * stop * t.ds)));
         }
       return v;
     });
@@ -170,7 +174,10 @@ class Plan {
         for (let o of r.tries) (Math.abs(o.v - lip) < 0.8 || Math.abs(o.v - aim) < 0.6) && (o.ok = !1);
         this.sort(r);
       }
-      (r && s.crashed && x < r.j.end) || this.slower(x - clamp(s.speed * 2, 14, 46), x + 3, s.crashed ? 0.87 : 0.92);
+      /* the same spot again and again: slow down more each time */
+      let again = this.trouble.filter((q) => Math.abs(q - x) < 35).length;
+      this.trouble.push(x);
+      (r && s.crashed && x < r.j.end) || this.slower(x - clamp(s.speed * 2, 14, 46), x + 3, (s.crashed ? 0.87 : 0.92) - Math.min(again, 3) * 0.035);
       this.solve();
       if (wrong > 14) break;
       /* carry on from just past the trouble */
@@ -259,7 +266,7 @@ class AI {
     race < 9 && (u = lerp(L.u, u, clamp((race - 1.5) / 5, 0, 1)));
     let J = this.jumpAt(L.s + 2 + sp * 0.5),
       wh = this.inWhoops(L.s + 4),
-      keep = J || wh || !b.grounded;
+      keep = (J && Math.abs(L.u) < L.w) || wh || !b.grounded;
     this.uT += clamp((keep ? clamp(L.u, -w * 0.6, w * 0.6) * 0.6 + this.uT * 0.4 : u) - this.uT, -2.4 * dt, 2.4 * dt) * (keep ? 0.5 : 1);
     /* steer like a rider who looks ahead: follow the bend that is coming, and ease back to the wanted line without weaving */
     let ka = t.K[t.ix(L.s + sp * 0.32)],
@@ -267,7 +274,8 @@ class AI {
       drift = -sp * Math.sin(wrapPi(yaw - t.yaw[t.ix(L.s)])),
       room = lerp(4, 7, bend),
       /* cross the track gently, and leave a ramp straight: any sideways drift there only grows in the air */
-      side = J || wh || this.jumpAt(L.s + 2 + sp) ? 0.4 : lerp(2.4, 4, bend),
+      lost = b.grounded && Math.abs(L.u) > L.w + 0.4,
+      side = lost ? 4 : J || wh || this.jumpAt(L.s + 2 + sp) ? 0.4 : lerp(2.4, 4, bend),
       pullIn = clamp(2.4 * (clamp(0.75 * (this.uT - L.u), -side, side) - drift), -room, room),
       rd = (sp * ka) / clamp(1 + ka * this.uT, 0.5, 2) - pullIn / Math.max(sp, 3);
     ((I.steer = b.grounded
@@ -284,8 +292,8 @@ class AI {
     /* the speed for a jump is about landing it, so being a slower rider does not change it */
     R != null && (tgt = Math.min(way * 1.01, R));
     /* off the edge: gather it up before going for it again */
-    b.grounded && Math.abs(L.u) > L.w + 0.4 && (tgt = Math.min(tgt, Math.max(8, way * 0.75)));
-    this.easy && (tgt = Math.min(tgt, way * 0.8, 15));
+    lost && (tgt = Math.min(tgt, Math.max(8, Math.min(way * 0.75, 13))));
+    this.easy && R == null && (tgt = Math.min(tgt, way * 0.8, 15));
     let d = Math.min(tgt, R != null ? 40 : hold) - (R != null ? b.speed : sp);
     if (b.grounded) {
       let wide = Math.abs(L.u) > w * 0.8 && L.u * Math.sign(k || 1) > 0;

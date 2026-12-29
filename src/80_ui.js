@@ -16,7 +16,7 @@ class UI {
       (this.tab = ''),
       (this.main = 'bike'),
       (this.ev = Object.assign(
-        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: -0.4, rain: !1, auto: !0, layout: 'mix' },
+        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: 'amateur', rain: !1, auto: !0, layout: 'mix' },
         store.get('event', {}),
       )),
       (this.join = ''),
@@ -197,16 +197,7 @@ ${
         'n',
         [3, 5, 7, 9, 11].map((n) => [n, n]),
         e.n,
-      )}<label>Rival pace</label>${this.seg(
-        'skill',
-        [
-          [-0.4, 'Local'],
-          [0.55, 'Pro'],
-          [0.85, 'Factory'],
-          [1.1, 'Champion'],
-        ],
-        e.skill,
-      )}`
+      )}<label>Difficulty</label>${this.seg('skill', LEVEL_LIST, levelOf(e.skill))}`
     : ''
 }
 ${
