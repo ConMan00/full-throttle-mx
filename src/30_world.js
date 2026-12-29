@@ -53,7 +53,7 @@ function terrainMat(r, t, e, n, i, real) {
         vec2 uvField = xz*.108;
         vec3 stones = texture2D(tBed,uvBed).rgb;
         vec3 clay = texture2D(tCrust,uvCrust).rgb;
-        vec4 field = texture2D(tField,arena>.5 ? vec2(.5)+xz*vec2(1.,-1.)/288. : uvField);
+        vec4 field = texture2D(tField,arena>.5 ? vec2(.5)+xz*vec2(1.,-1.)/${(288 * (TRACKS[i]?.grow || 1)).toFixed(1)} : uvField);
         vec3 grass = field.rgb;
         #ifdef REAL
           // the same grass picture at two sizes and angles, and softer far away, so it never looks like tiles
