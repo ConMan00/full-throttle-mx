@@ -1,136 +1,1338 @@
-/* ───────────────────────── GAME ───────────────────────── */
-const store = { get(k, d) { try { const v = localStorage.getItem('fullroost.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('fullroost.' + k, JSON.stringify(v)); } catch (e) { } } };
-const RIVALS = [['Cole Maddox', '3'], ['Jett Sandoval', '18'], ['Remy Duchamp', '51'], ['Tuck Hollis', '94'], ['Nico Ferrante', '21'], ['Wyatt Boone', '7'], ['Kai Lindqvist', '243'], ['Dax Okafor', '66'], ['Levi Crane', '32'], ['Mateo Rios', '115'], ['Finn Gallagher', '45']];
-const POINTS = [25, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9], fmt = t => t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`;
-const PAL = [['#1a5fd0', '#ffffff', '#101014'], ['#f2c500', '#101014', '#1a5fd0'], ['#0d9a55', '#ffffff', '#101014'], ['#e8590c', '#101014', '#ffffff'], ['#f4f4f2', '#d7182a', '#101014'], ['#18181b', '#f2c500', '#ffffff'], ['#27b3c9', '#101014', '#ffffff'], ['#d7182a', '#ffffff', '#101014'], ['#6a2fb0', '#f2c500', '#ffffff'], ['#f4f4f2', '#1a5fd0', '#d7182a'], ['#8bc220', '#101014', '#ffffff']];
-const pickOf = (o, r) => { const k = Object.keys(o); return k[Math.floor(r() * k.length)]; };
-function rivalLook(i, cls) { const mk = Object.keys(MAKES)[(i * 5 + 1) % 6], r = rng(i * 97 + 5), p = i < 7 ? MAKES[mk].c : PAL[i % PAL.length], q = r() < .6 ? p : PAL[(i + 4) % PAL.length]; return Object.assign({}, DEFAULT_LOOK, { bike: cls, make: mk, frame: MAKES[mk].frame, c1: p[0], c2: p[1], c3: p[2], graphic: r() < .75 ? 'factory' : pickOf(GRAPHICS, r), rim: r() < .5 ? '#1b1b1e' : p[1], num: RIVALS[i][1], name: RIVALS[i][0].split(' ')[1], exhaust: ['ti', 'black', 'polished'][i % 3], plateBg: '#fff', helmet: pickOf(HELMETS, r), h1: q[1], h2: q[0], h3: q[2], visor: q[0], lens: ['#e8742c', '#2c7be8', '#3bbd6e', '#c0c4ca'][i % 4], gog: q[2], kit: r() < .5 ? 'factory' : pickOf(KITS, r), j1: q[0], j2: q[1], j3: q[2], p1: r() < .5 ? q[0] : '#1b1b1f', p2: q[1], b1: r() < .5 ? '#f2f2f0' : '#1b1b1f', b2: q[0], glove: q[1], brace: r() < .6, chest: r() < .3 }); }
+/* The race itself: starting, riding, crashes, cameras */
 
-const noteOf = b => BIKES[b].drive === 'e' ? 'e' : !!BIKES[b].twoStroke;
+const store = {
+  get(k, d) {
+    try {
+      let v = localStorage.getItem('fullroost.' + k);
+      return v ? JSON.parse(v) : d;
+    } catch {
+      return d;
+    }
+  },
+  set(k, v) {
+    try {
+      localStorage.setItem('fullroost.' + k, JSON.stringify(v));
+    } catch {}
+  },
+};
+
+const RIVALS = [
+  ['Cole Maddox', '3'],
+  ['Jett Sandoval', '18'],
+  ['Remy Duchamp', '51'],
+  ['Tuck Hollis', '94'],
+  ['Nico Ferrante', '21'],
+  ['Wyatt Boone', '7'],
+  ['Kai Lindqvist', '243'],
+  ['Dax Okafor', '66'],
+  ['Levi Crane', '32'],
+  ['Mateo Rios', '115'],
+  ['Finn Gallagher', '45'],
+];
+
+const POINTS = [25, 22, 20, 18, 16, 15, 14, 13, 12, 11, 10, 9];
+
+const fmt = (t) => (t == null || !isFinite(t) ? '–' : `${Math.floor(t / 60)}:${(t % 60).toFixed(2).padStart(5, '0')}`);
+
+const PAL = [
+  ['#1a5fd0', '#ffffff', '#101014'],
+  ['#f2c500', '#101014', '#1a5fd0'],
+  ['#0d9a55', '#ffffff', '#101014'],
+  ['#e8590c', '#101014', '#ffffff'],
+  ['#f4f4f2', '#d7182a', '#101014'],
+  ['#18181b', '#f2c500', '#ffffff'],
+  ['#27b3c9', '#101014', '#ffffff'],
+  ['#d7182a', '#ffffff', '#101014'],
+  ['#6a2fb0', '#f2c500', '#ffffff'],
+  ['#f4f4f2', '#1a5fd0', '#d7182a'],
+  ['#8bc220', '#101014', '#ffffff'],
+];
+
+const pickOf = (o, r) => {
+  let k = Object.keys(o);
+  return k[Math.floor(r() * k.length)];
+};
+
+function rivalLook(i, cls) {
+  let mk = Object.keys(MAKES)[(i * 5 + 1) % 6],
+    r = rng(i * 97 + 5),
+    p = i < 7 ? MAKES[mk].c : PAL[i % PAL.length],
+    q = r() < 0.6 ? p : PAL[(i + 4) % PAL.length];
+  return Object.assign({}, DEFAULT_LOOK, {
+    bike: cls,
+    make: mk,
+    frame: MAKES[mk].frame,
+    c1: p[0],
+    c2: p[1],
+    c3: p[2],
+    graphic: r() < 0.75 ? 'factory' : pickOf(GRAPHICS, r),
+    rim: r() < 0.5 ? '#1b1b1e' : p[1],
+    num: RIVALS[i][1],
+    name: RIVALS[i][0].split(' ')[1],
+    exhaust: ['ti', 'black', 'polished'][i % 3],
+    plateBg: '#fff',
+    helmet: pickOf(HELMETS, r),
+    h1: q[1],
+    h2: q[0],
+    h3: q[2],
+    visor: q[0],
+    lens: ['#e8742c', '#2c7be8', '#3bbd6e', '#c0c4ca'][i % 4],
+    gog: q[2],
+    kit: r() < 0.5 ? 'factory' : pickOf(KITS, r),
+    j1: q[0],
+    j2: q[1],
+    j3: q[2],
+    p1: r() < 0.5 ? q[0] : '#1b1b1f',
+    p2: q[1],
+    b1: r() < 0.5 ? '#f2f2f0' : '#1b1b1f',
+    b2: q[0],
+    glove: q[1],
+    brace: r() < 0.6,
+    chest: r() < 0.3,
+  });
+}
+
+const noteOf = (b) => (BIKES[b].drive === 'e' ? 'e' : !!BIKES[b].twoStroke);
 
 class Game {
   constructor(el) {
-    this.set = Object.assign({ q: 2, vol: .7, mouse: true, sens: 1, rumble: true, dz: .1, cam: 0, shake: 1, units: 'mph' }, store.get('settings', {})); this.look = Object.assign({}, DEFAULT_LOOK, store.get('look', {})); { const o = this.look.setup || {}, n = this.look.setup = {}; for (const k in STOCK) if (o[k] !== undefined) n[k] = o[k]; } if (!this.look.v2) Object.assign(this.look, { v2: 1, graphic: 'factory', kit: 'factory' }); if (!BIKES[this.look.bike]) this.look.bike = '250'; if (!makesOf(this.look.bike).includes(this.look.make)) this.look.make = makesOf(this.look.bike)[0]; this.best = store.get('best', {});
-    const r = this.r = new THREE.WebGLRenderer({ canvas: el, antialias: true, powerPreference: 'high-performance' }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; this.cam = new THREE.PerspectiveCamera(62, 1, .08, 1100); this.pr = 1; this.ft = 16; this.input = new Input(); this.snd = new Sound(); this.applySettings(); this.mode = 'menu'; this.time = 0;
-    this.garage(); addEventListener('resize', () => this.size()); this.size(); el.addEventListener('webglcontextlost', e => e.preventDefault());
+    ((this.set = Object.assign(
+      { q: 1, vol: 0.7, motor: 1, rivals: 0.8, world: 1, mouse: !0, sens: 1, rumble: !0, dz: 0.1, cam: 0, shake: 1, units: 'mph' },
+      store.get('settings', {}),
+    )),
+      (this.look = Object.assign({}, DEFAULT_LOOK, store.get('look', {}))));
+    {
+      let o = this.look.setup || {},
+        n2 = (this.look.setup = {});
+      for (let k in STOCK) o[k] !== void 0 && (n2[k] = o[k]);
+    }
+    (this.look.v2 || Object.assign(this.look, { v2: 1, graphic: 'factory', kit: 'factory' }),
+      BIKES[this.look.bike] || (this.look.bike = '250'),
+      makesOf(this.look.bike).includes(this.look.make) || (this.look.make = makesOf(this.look.bike)[0]),
+      (this.best = store.get('best', {})));
+    let r = (this.r = new THREE.WebGLRenderer({ canvas: el, antialias: !1, powerPreference: 'high-performance' })),
+      n = r.getContext(),
+      i = n.getExtension('WEBGL_debug_renderer_info'),
+      s = i ? String(n.getParameter(i.UNMASKED_RENDERER_WEBGL)) : '';
+    this.software = /swiftshader|llvmpipe|software|basic render|warp/i.test(s);
+    let THREE2 = /GeForce RTX|Radeon RX [6-9]\d{3}|Apple M\d+ (?:Pro|Max|Ultra)/i.test(s),
+      r2 = this.software ? 'softwareQuality' : 'gpuQuality';
+    if (
+      ((!(this.set.renderVersion >= 2) || (this.set.wasSoftware != null && this.set.wasSoftware !== this.software)) &&
+        (this.set.q = this.set[r2] ?? (this.software ? 0 : THREE2 ? 2 : 1)),
+      (this.set.renderVersion = 2),
+      (this.set.wasSoftware = this.software),
+      location.protocol === 'file:' && new URLSearchParams(location.search).has('window'))
+    ) {
+      let A = s.match(/GeForce [A-Z]+ \d+(?: Ti)?|Radeon RX \d+\w*/i);
+      document.title = 'Full Throttle MX · ' + (this.software ? 'Software rendering' : A?.[0] || 'GPU');
+    }
+    ((r.toneMapping = THREE.ACESFilmicToneMapping),
+      (r.toneMappingExposure = 1),
+      (r.shadowMap.enabled = !0),
+      (r.shadowMap.type = THREE.PCFSoftShadowMap),
+      (this.cam = new THREE.PerspectiveCamera(62, 1, 0.08, 1100)),
+      (this.pr = 1),
+      (this.ft = 16),
+      (this.input = new Input()),
+      (this.snd = new Sound()),
+      this.applySettings(),
+      (this.mode = 'menu'),
+      (this.time = 0),
+      (this.lens = new Lens(r)),
+      this.garage(),
+      addEventListener('resize', () => this.size()),
+      this.size(),
+      el.addEventListener('webglcontextlost', (e) => e.preventDefault()));
   }
-  applySettings() { const s = this.set, i = this.input; i.mouse = s.mouse; i.sens = s.sens; i.rumbleOn = s.rumble; i.dz = s.dz; Object.assign(i.keys, store.get('keys', {})); Object.assign(i.pads, store.get('pads', {})); this.snd.volume(s.vol); store.set('settings', s); }
-  size() { const w = innerWidth, h = innerHeight; this.maxPR = Math.min(devicePixelRatio || 1, [1, 1.25, 2][this.set.q]); this.r.setPixelRatio(this.maxPR * this.pr); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.updateProjectionMatrix(); this.garView(); if (this.dust) for (const d of [this.dust, this.clod]) d.mat.uniforms.h.value = h * this.maxPR * this.pr * .8; }
-  garView() { const w = innerWidth, h = innerHeight; if (this.mode === 'menu' || this.mode === 'garage') { w > 900 ? this.cam.setViewOffset(w, h, -w * (this.goff ?? .17), 0, w, h) : this.cam.setViewOffset(w, h, 0, h * .2, w, h); } else this.cam.clearViewOffset(); }
-  /* ── workshop scene behind the menus ── */
+  applySettings() {
+    let s = this.set,
+      i = this.input;
+    ((i.mouse = s.mouse),
+      (i.sens = s.sens),
+      (i.rumbleOn = s.rumble),
+      (i.dz = s.dz),
+      Object.assign(i.keys, store.get('keys', {})),
+      Object.assign(i.pads, store.get('pads', {})),
+      this.quality !== s.q &&
+        ((s[this.software ? 'softwareQuality' : 'gpuQuality'] = s.q),
+        (this.quality = s.q),
+        (this.pr = 1),
+        (this.sampleTime = 0),
+        (this.frames = 0),
+        (this.headroom = 0),
+        (this.r.shadowMap.enabled = s.q > 0),
+        (this.r.shadowMap.type = s.q === 2 ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap),
+        (this.r.shadowMap.needsUpdate = !0)),
+      this.snd.volume(s.vol, s),
+      store.set('settings', s));
+  }
+  size() {
+    let w = Math.max(innerWidth, 1),
+      h = Math.max(innerHeight, 1),
+      n = this.software ? [108e4, 1658880, 2304e3] : [1658880, 2304e3, 4194304];
+    this.maxPR = Math.min(devicePixelRatio || 1, Math.sqrt(n[this.set.q] / (w * h)));
+    let i = this.maxPR * this.pr;
+    this.r.setDrawingBufferSize(w, h, i);
+    let s = document.getElementById('renderSize');
+    if ((s && (s.textContent = this.renderSize()), (this.cam.aspect = w / h), this.cam.updateProjectionMatrix(), this.garView(), this.dust))
+      for (let d of [this.dust, this.clod]) d.mat.uniforms.h.value = h * i * 0.8;
+    this.still = !1;
+  }
+  tuneTextures(t) {
+    this.software &&
+      t.traverse((e) => {
+        let n = e.material?.map;
+        n?.anisotropy > 1 && ((n.anisotropy = 1), (n.needsUpdate = !0));
+      });
+  }
+  renderSize() {
+    let t = this.r.getContext();
+    return (this.software ? 'Software' : 'GPU') + ' · ' + t.drawingBufferWidth + ' × ' + t.drawingBufferHeight;
+  }
+  pace(t) {
+    if (this.set.q === 2 || document.hidden || this.photo || this.paused || ((this.sampleTime += t), this.frames++, this.sampleTime < 1.2)) return;
+    let e = this.sampleTime / this.frames;
+    ((this.sampleTime = 0), (this.frames = 0));
+    let n = this.pr;
+    (e > (this.software ? 0.037 : 0.024)
+      ? ((this.pr = Math.max(0.9, this.pr - 0.05)), (this.headroom = 0))
+      : e < (this.software ? 0.027 : 0.019)
+        ? ++this.headroom >= 2 && ((this.pr = Math.min(1, this.pr + 0.05)), (this.headroom = 0))
+        : (this.headroom = 0),
+      this.pr !== n && this.size());
+  }
+  garView() {
+    let w = innerWidth,
+      h = innerHeight;
+    this.mode === 'menu' || this.mode === 'garage'
+      ? this.gfocus === 'all'
+        ? this.cam.setViewOffset(w, h, w / h < 0.8 ? 0 : -w * 0.168, w / h < 0.8 ? h * 0.07 : 0, w, h)
+        : w > 900
+          ? this.cam.setViewOffset(w, h, -w * (this.goff ?? 0.17), 0, w, h)
+          : this.cam.setViewOffset(w, h, 0, h * 0.2, w, h)
+      : this.cam.clearViewOffset();
+  }
   garage() {
-    const s = this.gs = new THREE.Scene(); s.background = C3('#101214'); const env = new THREE.Scene(); env.background = C3('#6d6f72'); const lit = (x, y, z, w, h, i) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: C3('#fff').multiplyScalar(i), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); env.add(m); }; lit(0, 6, 0, 7, 1.2, 4); lit(-6, 3, 3, 1.4, 5, 5); lit(6, 3, 2, 1.4, 5, 4); lit(0, 2, 7, 8, .8, 2); const fl = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: '#4a3b2f' })); fl.rotation.x = -Math.PI / 2; fl.position.y = -1; env.add(fl); const pm = new THREE.PMREMGenerator(this.r); s.environment = pm.fromScene(env, .03).texture; pm.dispose();
-    const k = new THREE.DirectionalLight('#fff6ea', 2.6); k.position.set(3.5, 6, 4); k.castShadow = true; k.shadow.mapSize.set(2048, 2048); Object.assign(k.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }); k.shadow.bias = -.0004; k.shadow.normalBias = .02; k.shadow.radius = 5; s.add(k, new THREE.HemisphereLight('#fff', '#8c7a68', .5));
-    const ct = tex(canvas(1024, 1024, (c, w, h) => { c.fillStyle = '#34363a'; c.fillRect(0, 0, w, h); const R = rng(2); for (let i = 0; i < 5000; i++) { c.fillStyle = `rgba(${R() < .5 ? '10,11,12' : '150,152,156'},${R() * .07})`; const q = R() * 26; c.beginPath(); c.ellipse(R() * w, R() * h, q, q * R(), R() * 3, 0, 7); c.fill(); } c.strokeStyle = 'rgba(8,9,10,.6)'; c.lineWidth = 3; for (const v of [0, 512]) { c.strokeRect(v, 0, 512, 512); c.strokeRect(v, 512, 512, 512); } })); ct.wrapS = ct.wrapT = THREE.RepeatWrapping; ct.repeat.set(5, 5); const f = new THREE.Mesh(new THREE.PlaneGeometry(24, 24), new THREE.MeshStandardMaterial({ map: ct, roughness: .5, metalness: .02 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; s.add(f);
-    this.wallC = canvas(2048, 1024, () => { }); this.wallT = tex(this.wallC); const w = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshStandardMaterial({ map: this.wallT, roughness: .9, envMapIntensity: .5 })); w.position.set(0, 3.2, -4.2); w.receiveShadow = true; s.add(w); s.fog = new THREE.Fog('#101214', 7, 17);
-    const mat = new THREE.Mesh(new THREE.BoxGeometry(1.5, .02, 3.1), new THREE.MeshStandardMaterial({ color: '#1b1a19', roughness: .9 })); mat.position.y = .01; mat.receiveShadow = true; s.add(mat); const T = this.table = new THREE.Group(); s.add(T); mat.removeFromParent(); T.add(mat); const st = new THREE.Mesh(bake([[box(.34, .03, .42, 0, .2, .02), '#c4152a'], [box(.4, .03, .5, 0, .035, .02), '#c4152a'], ...[[1, 1], [1, -1], [-1, 1], [-1, -1]].map(([a, b]) => [rod([a * .18, .04, .02 + b * .22], [a * .14, .2, .02 + b * .17], .016), '#c4152a'])]), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5 })); st.castShadow = true; T.add(st);
-    const tyre = wheelGeo(false), tm = new THREE.MeshStandardMaterial(ASSETS ? { color: '#161616', roughness: .95 } : { vertexColors: true, roughness: .95 }); for (const [x, y, z] of [[-3.1, .06, -3], [-3.05, .175, -3.02], [-3.12, .29, -2.98], [-3.1, .405, -3], [3.3, .06, -3.3], [3.32, .175, -3.3]]) { const m = new THREE.Mesh(ASSETS ? ASSETS.bike_lo.wr__tyre : tyre.tyre, tm); m.position.set(x, y, z); m.rotation.z = Math.PI / 2; m.castShadow = true; s.add(m); }
-    this.gy = -.62; this.gyV = .12; this.refit();
+    let s = (this.gs = new THREE.Scene());
+    s.background = C3('#101214');
+    let env = new THREE.Scene();
+    env.background = C3('#6d6f72');
+    let lit = (x, y, z, w2, h, i) => {
+      let m = new THREE.Mesh(
+        new THREE.PlaneGeometry(w2, h),
+        new THREE.MeshBasicMaterial({ color: C3('#fff').multiplyScalar(i), side: THREE.DoubleSide }),
+      );
+      (m.position.set(x, y, z), m.lookAt(0, 0, 0), env.add(m));
+    };
+    (lit(0, 6, 0, 7, 1.2, 4), lit(-6, 3, 3, 1.4, 5, 5), lit(6, 3, 2, 1.4, 5, 4), lit(0, 2, 7, 8, 0.8, 2));
+    let fl = new THREE.Mesh(new THREE.PlaneGeometry(30, 30), new THREE.MeshBasicMaterial({ color: '#4a3b2f' }));
+    if (((fl.rotation.x = -Math.PI / 2), (fl.position.y = -1), env.add(fl), !this.software)) {
+      let pm = new THREE.PMREMGenerator(this.r);
+      ((s.environment = pm.fromScene(env, 0.03).texture), pm.dispose());
+    }
+    let k = new THREE.DirectionalLight('#fff6ea', 2.6);
+    (k.position.set(3.5, 6, 4), (k.castShadow = !0));
+    let a = this.set.q === 2 ? 2048 : 1024;
+    (k.shadow.mapSize.set(a, a),
+      Object.assign(k.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3 }),
+      (k.shadow.bias = -4e-4),
+      (k.shadow.normalBias = 0.02),
+      (k.shadow.radius = 5),
+      s.add(k, new THREE.HemisphereLight('#fff', '#8c7a68', 0.5)),
+      (this.wallC = canvas(2048, 1024, () => {})),
+      (this.wallT = tex(this.wallC)));
+    let w = new THREE.Mesh(new THREE.PlaneGeometry(18, 9), new THREE.MeshStandardMaterial({ map: this.wallT, roughness: 0.9, envMapIntensity: 0.5 }));
+    (w.position.set(0, 3.2, -4.2), (w.receiveShadow = !0), s.add(w), (s.fog = new THREE.Fog('#101214', 7, 17)));
+    let T = (this.table = new THREE.Group());
+    (s.add(T), buildGarage(this));
+    let st = new THREE.Mesh(
+      bake([
+        [box(0.34, 0.03, 0.42, 0, 0.235, 0.02), '#c4152a'],
+        [box(0.4, 0.03, 0.5, 0, 0.035, 0.02), '#c4152a'],
+        ...[
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ].map(([a2, b]) => [rod([a2 * 0.18, 0.04, 0.02 + b * 0.22], [a2 * 0.14, 0.235, 0.02 + b * 0.17], 0.016), '#c4152a']),
+      ]),
+      new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.5 }),
+    );
+    ((st.castShadow = !0), T.add(st));
+    let tyre = wheelGeo(!1),
+      tm = new THREE.MeshStandardMaterial(ASSETS ? { color: '#161616', roughness: 0.95 } : { vertexColors: !0, roughness: 0.95 });
+    for (let [x, y, z] of [
+      [-3.1, 0.06, -3],
+      [-3.05, 0.175, -3.02],
+      [-3.12, 0.29, -2.98],
+      [-3.1, 0.405, -3],
+      [3.3, 0.06, -3.3],
+      [3.32, 0.175, -3.3],
+    ]) {
+      let m = new THREE.Mesh(ASSETS ? ASSETS.bike_lo.wr__tyre : tyre.tyre, tm);
+      (m.position.set(x, y, z), (m.rotation.z = Math.PI / 2), (m.castShadow = !0), s.add(m));
+    }
+    ((this.gy = -0.62), (this.gyV = 0.12), this.refit());
   }
-  refit() { // rebuild the player's bike and rider after a change in the garage
-    const L = this.look; if (this.gb) { this.gb.g.removeFromParent(); this.gb.dispose(); this.gr.g.removeFromParent(); this.gr.dispose(); } this.gb = new BikeModel(L); this.gr = new RiderModel(L); this.table.add(this.gb.g); this.gs.add(this.gr.g); this.gb.g.position.y = HB + .02 - .0;
-    const c = this.wallC.getContext('2d'), w = 2048, h = 1024; const wg = c.createLinearGradient(0, 0, 0, h); wg.addColorStop(0, '#15171a'); wg.addColorStop(1, '#24272b'); c.fillStyle = wg; c.fillRect(0, 0, w, h); c.fillStyle = 'rgba(255,255,255,.025)'; for (let x = 0; x < w; x += 128) c.fillRect(x, 0, 3, h); c.fillStyle = L.c1; c.fillRect(0, 838, w, 14); c.font = 'italic 900 330px "Barlow Condensed", Impact, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = '#2f3338'; c.fillText(L.num || '0', w * .605, 612); this.wallT.needsUpdate = true; store.set('look', L);
+  refit() {
+    let L = this.look;
+    (this.gb && (this.gb.g.removeFromParent(), this.gb.dispose(), this.gr.g.removeFromParent(), this.gr.dispose()),
+      (this.gb = new BikeModel(L, this.set.q === 0 ? 1 : 0)),
+      (this.gr = new RiderModel(L, this.set.q === 0 ? 1 : 0)),
+      this.table.add(this.gb.g),
+      this.gs.add(this.gr.g),
+      (this.gb.g.position.y = HB + 0.02 - 0),
+      garageWall(this, L),
+      this.tuneTextures(this.gs),
+      store.set('look', L));
   }
   drawGarage(dt) {
-    this.spin = (this.spin || 0) + dt; if (!this.dragging) this.gy += this.gyV * dt; const T = this.table; T.rotation.y = this.gy; const focus = this.gfocus || 'all'; const fs = this.fsim ||= { p: V3(), v: { x: 0, y: 0, z: 0 }, leanY: 0, lean: 0, crouch: 0, speed: 0, grounded: true, roll: 0, pitch: 0, delta: 0, load: 0, yaw: 0, r: 0, w: [{ c: .06, spin: 0 }, { c: .06, spin: 0 }], legpose: 1 }; fs.delta = Math.sin(this.spin * .5) * .08; fs.yaw = this.gy; fs.stand = true; fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(1.02, 0, .42); fs.syaw = this.onlyRider ? this.gy : -.30; T.visible = !this.onlyRider; this.gr.g.visible = this.onlyRider || !this.soloBike; T.updateMatrixWorld(true); this.gb.pose(fs); this.gr.pose(fs, this.gb.g.matrixWorld, Math.min(dt, .03));
-    const V = { all: [[.12, 1.2, 5.0], [.12, .86, 0]], bike: [[0, 1.05, 3.9], [0, .72, 0]], bikeC: [[0, .98, 4.0], [0, .60, 0]], bikeF: [[0, .75, 2.7], [0, .58, 0]], head: [[0, 1.85, 1.75], [0, 1.66, 0]], kit: [[0, 1.4, 3], [0, 1.15, 0]], man: [[0, 1.05, 4.1], [0, .88, 0]], mhead: [[0, 1.68, 1.75], [0, 1.6, 0]], mtop: [[0, 1.35, 2.35], [0, 1.2, 0]], mglove: [[0, 1.25, 1.7], [0, 1.18, 0]], mboot: [[0, .55, 1.9], [0, .28, 0]] }[focus], a = Math.min(1, dt * 4), nar = innerWidth < 900 ? 1.5 : 1; (this.gc ||= V3(0, 1.3, 6)).lerp(_a.set(V[0][0], V[0][1], V[0][2] * nar), a); (this.gt ||= V3(0, 1, 0)).lerp(_b.set(...V[1]), a); this.cam.position.copy(this.gc); this.cam.fov += (38 - this.cam.fov) * a; this.cam.updateProjectionMatrix(); this.cam.lookAt(this.gt); this.r.toneMappingExposure = 1.02; if (!this.hide3d) { this.r.render(this.gs, this.cam); this.ui?.labels(); }
+    ((this.spin = (this.spin || 0) + dt), this.dragging || (this.gy += this.gyV * dt));
+    let T = this.table;
+    T.rotation.y = this.gy;
+    let focus = this.gfocus || 'all',
+      fs = (this.fsim ||= {
+        p: V3(),
+        v: { x: 0, y: 0, z: 0 },
+        leanY: 0,
+        lean: 0,
+        crouch: 0,
+        speed: 0,
+        grounded: !0,
+        roll: 0,
+        pitch: 0,
+        delta: 0,
+        load: 0,
+        yaw: 0,
+        r: 0,
+        w: [
+          { c: 0.06, spin: 0 },
+          { c: 0.06, spin: 0 },
+        ],
+        legpose: 1,
+      });
+    ((fs.delta = Math.sin(this.spin * 0.5) * 0.08),
+      (fs.yaw = this.gy),
+      (fs.stand = !0),
+      (fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(1.12, 0, 0.3)),
+      (fs.syaw = this.onlyRider ? this.gy : -0.3),
+      (this.footShadow.visible = !this.soloBike || this.onlyRider),
+      (this.footShadow.position.x = this.onlyRider ? 0 : 1.12),
+      (this.footShadow.position.z = this.onlyRider ? 0 : 0.3),
+      (T.visible = !this.onlyRider),
+      (this.gr.g.visible = this.onlyRider || !this.soloBike),
+      T.updateMatrixWorld(!0),
+      this.gb.pose(fs, dt),
+      this.gr.pose(fs, this.gb.g.matrixWorld, Math.min(dt, 0.03)));
+    let V = {
+        all: [
+          [0.22, 0.94, 3.96],
+          [0.22, 0.876, 0],
+        ],
+        bike: [
+          [0, 1.05, 3.9],
+          [0, 0.72, 0],
+        ],
+        bikeC: [
+          [0, 0.98, 4],
+          [0, 0.6, 0],
+        ],
+        bikeF: [
+          [0, 0.75, 2.7],
+          [0, 0.58, 0],
+        ],
+        head: [
+          [0, 1.85, 1.75],
+          [0, 1.66, 0],
+        ],
+        kit: [
+          [0, 1.4, 3],
+          [0, 1.15, 0],
+        ],
+        man: [
+          [0, 1.05, 4.1],
+          [0, 0.88, 0],
+        ],
+        mhead: [
+          [0, 1.68, 1.75],
+          [0, 1.6, 0],
+        ],
+        mtop: [
+          [0, 1.35, 2.35],
+          [0, 1.2, 0],
+        ],
+        mglove: [
+          [0, 1.25, 1.7],
+          [0, 1.18, 0],
+        ],
+        mboot: [
+          [0, 0.55, 1.9],
+          [0, 0.28, 0],
+        ],
+      }[focus],
+      a = Math.min(1, dt * 4),
+      nar = focus === 'all' ? Math.max(1, ((innerWidth / innerHeight < 0.8 ? 1.13 : 1.72) * innerHeight) / innerWidth) : innerWidth < 900 ? 1.5 : 1;
+    ((this.gc ||= V3(V[0][0], V[0][1], V[0][2] * nar)).lerp(_a.set(V[0][0], V[0][1], V[0][2] * nar), a),
+      (this.gt ||= V3(...V[1])).lerp(_b.set(...V[1]), a),
+      this.cam.position.copy(this.gc),
+      (this.cam.fov = 38),
+      this.cam.updateProjectionMatrix(),
+      this.cam.lookAt(this.gt),
+      (this.r.toneMappingExposure = 1.02),
+      this.hide3d || (this.lens.draw(this, this.gs, this.cam, this.cam.position.distanceTo(this.gt), 6.5), this.ui?.labels()));
   }
-  /* ── start an event ── */
   async startRace(o) {
-    this.endRace(); this.o = o; this.mode = 'load'; await new Promise(r => setTimeout(r, 40)); const t = this.t = new Track(o.track, o.layout, o.seed); this.scene = new THREE.Scene(); const w = this.w = new World(t, o.rain, this.set.q, this.r); this.scene.add(w.g); this.scene.fog = w.fog; this.scene.environment = w.env; this.scene.environmentIntensity = w.night ? .8 : .6;
-    this.clod = new Puffs(this.scene, 2600, true); this.dust = new Puffs(this.scene, 700, false); this.marks = new TyreMarks(this.scene); this.cD = C3(w.L.dA).lerp(C3(w.L.dB), .3).multiplyScalar(.8); this.cL = C3(w.L.dB).lerp(C3('#fff'), .3);
-    this.clock0 = null; this.R = []; const n = o.net ? 0 : o.mode === 'race' || o.mode === 'champ' ? o.n : 0, cls = this.look.bike, slots = o.net ? Math.max(o.grid.length, 1) : n + 1, gap = Math.min(2.1, (t.W[0] * 2 - 2.4) / slots), order = [...Array(slots).keys()], r = rng((Date.now() / 1000 | 0) + 7), mine = o.net ? Math.max(0, o.grid.findIndex(x => x.id === o.me)) : Math.floor(slots * .4); order.splice(order.indexOf(mine), 1);
-    const mk = (L, name, u, ai) => { const s = new Sim(t, specOf(L), L.setup, ai ? 2 : o.assist, o.rain); s.auto = ai || o.auto; if (!ai) s.mu *= [1.06, 1.18, 1.32][o.assist]; // the player gets grip in hand, so a late turn-in can still be saved
-      s.place(t.len - 1.15, u); const q = { s, L, name, num: L.num, m: new BikeModel(L, ai || this.set.q === 0 ? 1 : 0), rd: new RiderModel(L, ai || this.set.q === 0 ? 1 : 0), dist: -1.15, ls: t.len - 1.15, lap: 0, lapT0: 0, laps: [], fin: 0, crT: 0, goodS: 0, ghost: 0, I: newInput(), ai: ai ? new AI(s, clamp(o.skill + (r() - .5) * .22, -.6, 1.15), 1 + Math.floor(r() * 1e6)) : null, k: 1, spl: [] }; this.scene.add(q.m.g, q.rd.g); this.R.push(q); return q; };
-    this.me = mk(this.look, this.look.name || 'You', (mine - (slots - 1) / 2) * gap, false); for (let i = 0; i < n; i++) mk(rivalLook(i, cls), RIVALS[i][0], (order[i] - (slots - 1) / 2) * gap, true); this.me.id = o.net ? o.me : 0;
-    if (o.net) o.grid.forEach((x, i) => { if (x.id === o.me) return; const L = x.bot === undefined ? x.look : rivalLook(x.bot % RIVALS.length, o.cls), hosted = this.net?.host && x.bot !== undefined, q = mk(L, x.bot === undefined ? x.name : RIVALS[x.bot % RIVALS.length][0], (i - (slots - 1) / 2) * gap, true); q.id = x.id; q.short = x.bot === undefined ? x.name : RIVALS[x.bot % RIVALS.length][0].split(' ')[1]; if (!hosted) { q.ai = null; q.net = true; q.seen = performance.now(); } if (x.bot === undefined) { q.tag = nameTag(x.name, L.c1); this.scene.add(q.tag); } });
-    this.T = -4.2 - r() * 1.2; this.running = false; this.done = false; this.msg = []; this.holes = false; this.phase = 'grid'; this.air = 0; this.sh = 0; this.style = 0; this.camP = null; this.ghostRec = []; this.gh = null; const gk = this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.2`; if (o.layout === 'mix') delete this.best[gk]; this.bestLap = this.best[gk]?.t || null; this.bestSpl = this.best[gk]?.spl || null;
-    if (o.mode === 'time' && this.best[gk]?.g) { this.gh = this.best[gk].g; const m = this.ghM = new BikeModel(Object.assign({}, this.look, { c1: '#ffffff', c2: '#cfd8e6', c3: '#9fb0c8', graphic: 'plain' }), 1); for (const k of Object.values(m.mats)) { k.transparent = true; k.opacity = .28; k.depthWrite = false; } m.g.traverse(q => q.castShadow = false); m.g.visible = false; this.scene.add(m.g); }
-    if (o.mode === 'free' || o.mode === 'time') { this.T = -2.2; } if (o.net) this.T = -9; this.mode = 'race'; this.input.game = true; this.snd.start(); this.size(); for (const q of this.R) this.place(q, .016); this.r.compile(this.scene, this.cam);
-  }
-  endRace() { if (!this.w) return; for (const q of this.R) { q.m.dispose(); q.rd.dispose(); if (q.tag) { q.tag.material.map.dispose(); q.tag.material.dispose(); } } this.ghM?.dispose(); this.ghM = null; this.w.dispose(); for (const x of [this.clod, this.dust]) { x.geo.dispose(); x.mat.dispose(); } this.marks.g.dispose(); this.w = null; this.scene = null; this.me = null; this.R = []; this.input.game = false; this.snd.quiet(); }
-  say(t, sub = '', big = false) { this.ui?.toast(t, sub, big); }
-  /* ── one frame of racing ── */
-  update(dt) {
-    const { t, me } = this, I = me.I; this.input.read(I, dt, !me.s.grounded); if (this.paused) Object.assign(I, newInput()); // online the race carries on behind the menu
-    { // steering eases in and out like a rider's body: slow start, quicker middle, soft finish. Rookie help stays outside this so it can still react
-      const Z = this.ease ||= { x: 0, v: 0 }, back = Math.abs(I.steer) < Math.abs(Z.x) - .05 || I.steer * Z.x < 0, w = lerp(12, 4, this.set.ease ?? .7) * (back ? 1.45 : 1), n = Math.max(1, Math.ceil(dt * 240)), h = dt / n; for (let i = 0; i < n; i++) { Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h; Z.x += Z.v * h; } I.raw = I.steer = clamp(Z.x, -1, 1); } if (this.input.pressed('cam')) { this.set.cam = (this.set.cam + 1) % 4; this.camP = null; store.set('settings', this.set); } if (this.T > 1 && (this.input.pressed('reset') || (me.s.crashed && me.crA > .6 && (this.input.pressed('pre') || this.clicked)))) this.respawn(me, true); this.clicked = false;
-    const T0 = this.T; if (this.o.net) { const c = this.net?.T; if (c != null) { this.T = c; this.clock0 = performance.now() - c * 1000; } else if (this.clock0 != null) this.T = (performance.now() - this.clock0) / 1000; } else this.T += dt; if (T0 < 0) { if (this.T >= 0) { this.running = true; this.snd.hit(900, .25, .5, 'highpass', 160); this.input.rumble(.6, .4, 160); this.say(this.o.mode === 'race' || this.o.mode === 'champ' ? 'Gate drop' : 'Go', '', true); this.w.cheer = 1; setTimeout(() => this.w && (this.w.cheer = .25), 3500); } else for (const c of [-3, -2, -1]) if (T0 < c && this.T >= c && (this.o.mode === 'time' || this.o.mode === 'free')) this.snd.beep(440); }
-    this.w.setGate(clamp(this.T * 7, 0, 1)); const sims = this.R.filter(q => !q.gone).map(q => q.s), sub = Math.max(1, Math.ceil(dt * 240)), h = dt / sub;
-    if (this.o.assist === 2 && !me.ai && this.T > .3 && !t.def.open) this.guide(I, me.s);
-    for (const q of this.R) {
-      const s = q.s; if (q.net) { if (this.T > 1) q.gone = !this.net || performance.now() - q.seen > 7000; if (this.net && !q.gone) this.net.drive(q, dt); if (s.crashed) { if (!q.bk) this.events(q); this.tumble(q, dt); } s.ev.length = 0; continue; }
-      if (s.crashed) { if (!q.bk) this.events(q); this.tumble(q, dt); q.crT -= dt; if (q.crT <= 0) this.respawn(q); continue; }
-      if (q.ai || q.auto) { (q.ai).think(dt, sims, this.T); if (q.fin) { q.ai.k = .3; } if (q.ai.stuck > 3.5) { this.respawn(q, true); continue; } }
-      const N = q.ai && q !== me ? Math.max(1, Math.ceil(dt * 150)) : sub, hh = dt / N; const cl = q.I2 = q.ai ? q.ai.I : I; const keep = cl.clutch; if (this.T < 0) cl.clutch = 1;
-      for (let i = 0; i < N; i++) { s.step(hh, cl); if (this.T < 0) { s.v.x = s.v.z = 0; s.r = 0; s.steerV *= .9; } if (s.crashed) break; } cl.clutch = keep; q.ghost = Math.max(0, q.ghost - dt); this.obstacles(q, dt); this.events(q); this.progress(q);
+    (this.endRace(), (this.o = o), (this.mode = 'load'), await new Promise((r2) => setTimeout(r2, 40)));
+    let t = (this.t = new Track(o.track, o.layout, o.seed));
+    this.scene = new THREE.Scene();
+    let w = (this.w = new World(t, o.rain, this.set.q, this.r, this.software));
+    (this.scene.add(w.g),
+      (this.scene.fog = w.fog),
+      (this.scene.environment = w.env),
+      (this.scene.environmentIntensity = w.night ? 0.8 : 0.6),
+      (this.clod = new Puffs(this.scene, 2600, !0)),
+      (this.dust = new Puffs(this.scene, 700, !1)),
+      (this.marks = new TyreMarks(this.scene)),
+      (this.cD = C3(w.L.dA).lerp(C3(w.L.dB), 0.3).multiplyScalar(0.8)),
+      (this.cL = C3(w.L.dB).lerp(C3('#fff0dc'), w.night ? 0.22 : 0.14)),
+      (this.clock0 = null),
+      (this.R = []));
+    let n = o.net ? 0 : o.mode === 'race' || o.mode === 'champ' ? o.n : 0,
+      cls = this.look.bike,
+      slots = o.net ? Math.max(o.grid.length, 1) : n + 1,
+      gap = Math.min(2.1, (t.W[0] * 2 - 2.4) / slots),
+      order = [...Array(slots).keys()],
+      r = rng(((Date.now() / 1e3) | 0) + 7),
+      mine = o.net
+        ? Math.max(
+            0,
+            o.grid.findIndex((x) => x.id === o.me),
+          )
+        : Math.floor(slots * 0.4);
+    order.splice(order.indexOf(mine), 1);
+    let mk = (L, name, u, ai) => {
+      let s = new Sim(t, specOf(L), L.setup, ai ? 2 : o.assist, o.rain);
+      ((s.auto = ai || o.auto), ai || (s.mu *= [1.06, 1.18, 1.32][o.assist]), s.place(t.len - 1.15, u));
+      let q = {
+        s,
+        L,
+        name,
+        num: L.num,
+        m: new BikeModel(L, ai || this.set.q < 2 ? 1 : 0),
+        rd: new RiderModel(L, ai || this.set.q === 0 ? 1 : 0),
+        dist: -1.15,
+        ls: t.len - 1.15,
+        lap: 0,
+        lapT0: 0,
+        laps: [],
+        fin: 0,
+        crT: 0,
+        goodS: 0,
+        ghost: 0,
+        I: newInput(),
+        ai: ai ? new AI(s, clamp(o.skill + (r() - 0.5) * 0.22, -0.6, 1.15), 1 + Math.floor(r() * 1e6)) : null,
+        k: 1,
+        spl: [],
+      };
+      return (
+        trimForQuality(q, this.set.q, this.software),
+        this.set.q > 0 && (!ai || this.set.q === 2) && addMud(q, w),
+        contactShadows(q, w),
+        this.scene.add(q.m.g, q.rd.g),
+        this.R.push(q),
+        q
+      );
+    };
+    this.me = mk(this.look, this.look.name || 'You', (mine - (slots - 1) / 2) * gap, !1);
+    for (let i = 0; i < n; i++) mk(rivalLook(i, cls), RIVALS[i][0], (order[i] - (slots - 1) / 2) * gap, !0);
+    (this.tuneTextures(this.scene),
+      (this.me.id = o.net ? o.me : 0),
+      o.net &&
+        o.grid.forEach((x, i) => {
+          if (x.id === o.me) return;
+          let L = x.bot === void 0 ? x.look : rivalLook(x.bot % RIVALS.length, o.cls),
+            hosted = this.net?.host && x.bot !== void 0,
+            q = mk(L, x.bot === void 0 ? x.name : RIVALS[x.bot % RIVALS.length][0], (i - (slots - 1) / 2) * gap, !0);
+          ((q.id = x.id),
+            (q.short = x.bot === void 0 ? x.name : RIVALS[x.bot % RIVALS.length][0].split(' ')[1]),
+            hosted || ((q.ai = null), (q.net = !0), (q.seen = performance.now())),
+            x.bot === void 0 && ((q.tag = nameTag(x.name, L.c1)), this.scene.add(q.tag)));
+        }),
+      (this.T = -4.2 - r() * 1.2),
+      (this.running = !1),
+      (this.done = !1),
+      (this.msg = []),
+      (this.holes = !1),
+      (this.phase = 'grid'),
+      (this.impact = 0),
+      (this.air = 0),
+      (this.sh = 0),
+      (this.style = 0),
+      (this.combo = 0),
+      (this.comboUntil = 0),
+      (this.cheerUntil = 0),
+      (this.camP = null),
+      (this.ghostRec = []),
+      (this.gh = null));
+    let gk = (this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.2`);
+    if (
+      (o.layout === 'mix' && delete this.best[gk],
+      (this.bestLap = this.best[gk]?.t || null),
+      (this.bestSpl = this.best[gk]?.spl || null),
+      o.mode === 'time' && this.best[gk]?.g)
+    ) {
+      this.gh = this.best[gk].g;
+      let m = (this.ghM = new BikeModel(Object.assign({}, this.look, { c1: '#ffffff', c2: '#cfd8e6', c3: '#9fb0c8', graphic: 'plain' }), 1));
+      for (let k of Object.values(m.mats)) ((k.transparent = !0), (k.opacity = 0.28), (k.depthWrite = !1));
+      (m.g.traverse((q) => (q.castShadow = !1)), (m.g.visible = !1), this.scene.add(m.g));
     }
-    if (this.T > 0) this.contacts(); this.lost(dt); this.rank(); this.effects(dt); for (const q of this.R) this.place(q, dt); this.ghostStep(dt); this.clod.update(dt, t); this.dust.update(dt, t); this.marks.update(); this.net?.tick(); this.camera(dt); this.w.update(dt, this.cam, me.s.p); this.sound();
+    ((o.mode === 'free' || o.mode === 'time') && (this.T = -2.2),
+      (this.still = !1),
+      (this.headroom = 0),
+      (this.sampleTime = 0),
+      (this.frames = 0),
+      (this.pr = 1),
+      o.net && (this.T = -9),
+      (this.mode = 'race'),
+      (this.input.game = !0),
+      this.snd.start(),
+      this.size());
+    for (let q of this.R) this.place(q, 0.016);
+    (this.camera(0), this.w.update(0, this.cam, this.me.s.p), this.render());
   }
-  /* Rookie help: leans toward the line you are on and eases off before a turn taken far too fast. You can always overrule it. */
+  endRace() {
+    if (this.w) {
+      for (let q of this.R) (q.m.dispose(), q.rd.dispose(), q.tag && (q.tag.material.map.dispose(), q.tag.material.dispose()));
+      (this.ghM?.dispose(), (this.ghM = null), this.w.dispose());
+      for (let x of [this.clod, this.dust]) (x.geo.dispose(), x.mat.dispose());
+      (this.marks.g.dispose(),
+        this.marks.mat.map.dispose(),
+        this.marks.mat.dispose(),
+        (this.w = null),
+        (this.scene = null),
+        (this.me = null),
+        (this.R = []),
+        (this.input.game = !1),
+        this.snd.quiet());
+    }
+  }
+  say(t, sub = '', big = !1) {
+    this.ui?.toast(t, sub, big);
+  }
+  update(dt) {
+    let { t, me } = this,
+      I = me.I;
+    (this.input.read(I, dt, !me.s.grounded), this.paused && Object.assign(I, newInput()));
+    {
+      let Z = (this.ease ||= { x: 0, v: 0 }),
+        back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
+        w = lerp(12, 4, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
+        n = Math.max(1, Math.ceil(dt * 240)),
+        h2 = dt / n;
+      for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));
+      I.raw = I.steer = clamp(Z.x, -1, 1);
+    }
+    (this.input.pressed('cam') && ((this.set.cam = (this.set.cam + 1) % 4), (this.camP = null), store.set('settings', this.set)),
+      this.T > 1 &&
+        (this.input.pressed('reset') || (me.s.crashed && me.crA > 0.6 && (this.input.pressed('pre') || this.clicked))) &&
+        this.respawn(me, !0),
+      (this.clicked = !1));
+    let T0 = this.T;
+    if (this.o.net) {
+      let c = this.net?.T;
+      c != null
+        ? ((this.T = c), (this.clock0 = performance.now() - c * 1e3))
+        : this.clock0 != null && (this.T = (performance.now() - this.clock0) / 1e3);
+    } else this.T += dt;
+    if (T0 < 0)
+      if (this.T >= 0)
+        ((this.running = !0),
+          this.snd.gate(this.o.mode === 'race' || this.o.mode === 'champ'),
+          this.input.rumble(0.6, 0.4, 160),
+          this.say(this.o.mode === 'race' || this.o.mode === 'champ' ? 'Gate drop' : 'Go', '', !0),
+          (this.w.cheer = 1),
+          (this.cheerUntil = this.T + 3.5));
+      else for (let c of [-3, -2, -1]) T0 < c && this.T >= c && (this.o.mode === 'time' || this.o.mode === 'free') && this.snd.beep(440);
+    (this.cheerUntil && this.T > this.cheerUntil && this.phase !== 'done' && ((this.w.cheer = 0.25), (this.cheerUntil = 0)),
+      this.w.setGate(clamp(this.T * 7, 0, 1)));
+    let sims = this.R.filter((q) => !q.gone).map((q) => q.s),
+      sub = Math.max(1, Math.ceil(dt * 240)),
+      h = dt / sub;
+    this.o.assist === 2 && !me.ai && this.T > 0.3 && !t.def.open && this.guide(I, me.s);
+    for (let q of this.R) {
+      let s = q.s;
+      if (q.net) {
+        (this.T > 1 && (q.gone = !this.net || performance.now() - q.seen > 7e3),
+          this.net && !q.gone && this.net.drive(q, dt),
+          s.crashed && (q.bk || this.events(q), this.tumble(q, dt)),
+          (s.ev.length = 0));
+        continue;
+      }
+      if (s.crashed) {
+        (q.bk || this.events(q), this.tumble(q, dt), (q.crT -= dt), q.crT <= 0 && this.respawn(q));
+        continue;
+      }
+      if ((q.ai || q.auto) && (q.ai.think(dt, sims, this.T), q.fin && (q.ai.k = 0.3), q.ai.stuck > 3.5)) {
+        this.respawn(q, !0);
+        continue;
+      }
+      let N = q.ai && q !== me ? Math.max(1, Math.ceil(dt * 150)) : sub,
+        hh = dt / N,
+        cl = (q.I2 = q.ai ? q.ai.I : I),
+        keep = cl.clutch;
+      this.T < 0 && (cl.clutch = 1);
+      for (let i = 0; i < N && (s.step(hh, cl), this.T < 0 && ((s.v.x = s.v.z = 0), (s.r = 0), (s.steerV *= 0.9)), !s.crashed); i++);
+      ((cl.clutch = keep), (q.ghost = Math.max(0, q.ghost - dt)), this.obstacles(q, dt), this.events(q), this.progress(q));
+    }
+    (this.T > 0 && this.contacts(), this.lost(dt), this.rank(), this.effects(dt));
+    for (let q of this.R) this.place(q, dt);
+    (this.ghostStep(dt),
+      this.clod.update(dt, t),
+      this.dust.update(dt, t),
+      this.marks.update(),
+      this.net?.tick(),
+      this.camera(dt),
+      this.clearChaseView(this.cam),
+      this.w.update(dt, this.cam, me.s.p),
+      this.sound());
+  }
   guide(I, s) {
-    const t = this.t, L = s.loc; if (L.s < 0 || !s.grounded || s.crashed) return; const sp = Math.hypot(s.v.x, s.v.z); if (sp < 3) return; const k = t.K[t.ix(L.s + 4 + sp * .4)], turn = smooth(.015, .05, Math.abs(k)), w = L.w, Ld = lerp(6 + sp * .8, 3.6 + sp * .36, turn), far = t.K[t.ix(L.s + 5 + sp * .75)], bk = Math.abs(far) > Math.abs(k) ? far : k, bend = smooth(.018, .05, Math.abs(bk)), inn = L.u * Math.sign(bk) / w + I.steer * Math.sign(bk) * .45; if (bend < .1) this.ln = 0; else if (!this.ln || Math.abs(I.steer) > .5 && Math.abs(L.u) < w * .4 && turn < .5) this.ln = inn < .02 ? 1 : 2; // help follows whichever berm you head for
-    const LN = t.line(bk, w, this.ln === 1), u = lerp(clamp(L.u + I.steer * 1.6, -w * .65, w * .65), clamp(LN.u + I.steer * .8, -w * .8, w * .8), bend * .85), o = t.at(L.s + Ld, u, this.go ||= {}), dx = o.x - s.p.x, dz = o.z - s.p.z, e = wrapPi(Math.atan2(dx, dz) - Math.atan2(s.v.x, s.v.z)); if (Math.abs(e) > 1.5) return;
-    const ideal = clamp(-2 * sp * Math.sin(e) / Math.hypot(dx, dz) / Math.max(.3, s.rmax), -1, 1); const ty = t.yaw[t.ix(L.s)], vu = -(s.v.x * Math.cos(ty) - s.v.z * Math.sin(ty)), wide = clamp((Math.abs(L.u + vu * .55) / w - .85) / .5, 0, 1) * (vu * L.u > 0 ? 1 : 0), mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * .85); if (wide > .2) I.thr *= 1 - wide * .6; // about to run off the edge: the help steps in I.steer = clamp(lerp(ideal * .8, I.steer + ideal * .2, mine), -1, 1); // the moment you steer, you are in charge
-    const v = Math.min(t.V[t.ix(L.s + 2 + sp * .12)], t.V[t.ix(L.s + 3 + sp * .35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend), over = sp / v - .94; if (over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > .025) { I.thr *= clamp(1 - over * 7, 0, 1); I.fb = Math.max(I.fb, clamp(over * 3.4, 0, .8)); I.rb = Math.max(I.rb, clamp(over * 2, 0, .4)); } else if (sp / t.V[t.ix(L.s + 1)] > 1.09 && t.jumps.some(j => L.s > j.s - 30 && L.s < j.lip)) I.thr *= .12; else if (Math.abs(ideal) > .85 && sp > 8) I.thr *= .6; // easing off before a jump that would throw you past the landing
+    let t = this.t,
+      L = s.loc;
+    if (L.s < 0 || !s.grounded || s.crashed) return;
+    let sp = Math.hypot(s.v.x, s.v.z);
+    if (sp < 3) return;
+    let k = t.K[t.ix(L.s + 4 + sp * 0.4)],
+      turn = smooth(0.015, 0.05, Math.abs(k)),
+      w = L.w,
+      Ld = lerp(6 + sp * 0.8, 3.6 + sp * 0.36, turn),
+      far = t.K[t.ix(L.s + 5 + sp * 0.75)],
+      bk = Math.abs(far) > Math.abs(k) ? far : k,
+      bend = smooth(0.018, 0.05, Math.abs(bk)),
+      inn = (L.u * Math.sign(bk)) / w + I.steer * Math.sign(bk) * 0.45;
+    bend < 0.1 ? (this.ln = 0) : (!this.ln || (Math.abs(I.steer) > 0.5 && Math.abs(L.u) < w * 0.4 && turn < 0.5)) && (this.ln = inn < 0.02 ? 1 : 2);
+    let LN = t.line(bk, w, this.ln === 1),
+      u = lerp(clamp(L.u + I.steer * 1.6, -w * 0.65, w * 0.65), clamp(LN.u + I.steer * 0.8, -w * 0.8, w * 0.8), bend * 0.85),
+      o = t.at(L.s + Ld, u, (this.go ||= {})),
+      dx = o.x - s.p.x,
+      dz = o.z - s.p.z,
+      e = wrapPi(Math.atan2(dx, dz) - Math.atan2(s.v.x, s.v.z));
+    if (Math.abs(e) > 1.5) return;
+    let ideal = clamp((-2 * sp * Math.sin(e)) / Math.hypot(dx, dz) / Math.max(0.3, s.rmax), -1, 1),
+      ty = t.yaw[t.ix(L.s)],
+      vu = -(s.v.x * Math.cos(ty) - s.v.z * Math.sin(ty)),
+      wide = clamp((Math.abs(L.u + vu * 0.55) / w - 0.85) / 0.5, 0, 1) * (vu * L.u > 0 ? 1 : 0),
+      mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * 0.85);
+    wide > 0.2 && (I.thr *= 1 - wide * 0.6);
+    let v = Math.min(t.V[t.ix(L.s + 2 + sp * 0.12)], t.V[t.ix(L.s + 3 + sp * 0.35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend),
+      over = sp / v - 0.94;
+    over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > 0.025
+      ? ((I.thr *= clamp(1 - over * 7, 0, 1)), (I.fb = Math.max(I.fb, clamp(over * 3.4, 0, 0.8))), (I.rb = Math.max(I.rb, clamp(over * 2, 0, 0.4))))
+      : sp / t.V[t.ix(L.s + 1)] > 1.09 && t.jumps.some((j) => L.s > j.s - 30 && L.s < j.lip)
+        ? (I.thr *= 0.12)
+        : Math.abs(ideal) > 0.85 && sp > 8 && (I.thr *= 0.6);
   }
   progress(q) {
-    const s = q.s, t = this.t, L = s.loc; if (t.def.open && s.grounded && s.speed > 3 && Math.abs(s.roll) < .5 && (this.T - (q.safeT || -9)) > .8) { q.safeT = this.T; q.safe2 = q.safe; q.safe = { x: s.p.x, z: s.p.z, y: t.h(s.p.x, s.p.z), yaw: s.yaw }; } if (L.s < 0) return; let d = L.s - q.ls; if (d < -t.len / 2) d += t.len; if (d > t.len / 2) d -= t.len; if (Math.abs(d) < 40) { q.dist += d; q.ls = L.s; if (s.grounded && Math.abs(L.u) < L.w && s.speed > 2) q.goodS = L.s; } else if (t.def.open) { if (Math.abs(L.u) < L.w) q.ls = L.s; } else if (Math.abs(L.u) < L.w) { q.cut = (q.cut || 0) + 1; if (q.cut > 20) { q.cut = 0; if (q === this.me) this.say('Track limits', 'Back to where you left it'); this.respawn(q, true); } return; } q.cut = 0;
-    const lap = Math.floor(q.dist / t.len); const third = Math.floor((q.dist / t.len - lap) * 3); if (q === this.me && this.T > 0) { if (third > (q.third ?? 0) && lap === q.lap) { const st = this.T - q.lapT0; q.spl[third] = st; if (this.bestSpl?.[third]) { const df = st - this.bestSpl[third]; this.say((df < 0 ? '−' : '+') + Math.abs(df).toFixed(2), df < 0 ? 'Ahead of your best' : 'Behind your best'); } } q.third = third; }
-    if (lap > q.lap) { q.lap = lap; const lt = this.T - q.lapT0; q.lapT0 = this.T; q.laps.push(lt); q.third = 0; if (q === this.me) { const pb = !this.bestLap || lt < this.bestLap; if (pb) { this.bestLap = lt; this.bestSpl = q.spl.slice(); this.best[this.gk] = { t: lt, spl: this.bestSpl, g: this.ghostRec }; this.gh = this.ghostRec; if (this.o.layout !== 'mix') store.set('best', this.best); } this.say(fmt(lt), pb ? 'New personal best' : `Lap ${lap}`, true); this.snd.beep(880, .2); this.ghostRec = []; q.spl = []; }
-      if (!q.fin && (this.o.mode === 'race' || this.o.mode === 'champ') && lap >= this.o.laps) { q.fin = this.T; q.pos = this.R.filter(x => x.fin).length; if (q === this.me) { this.net?.status('done'); this.w.cheer = 1; this.phase = 'done'; this.doneT = 3.4; q.ai = new AI(q.s, .3, 3); q.s.auto = true; q.s.assist = 2; this.say(['Winner', '2nd place', '3rd place'][q.pos - 1] || `Finished ${q.pos}th`, `${fmt(this.T)} race time`, true); for (let i = 0; i < 160; i++) { const o = this.t.at(5, (Math.random() - .5) * 16, {}); this.dust.add(o.x, o.y + 6, o.z, (Math.random() - .5) * 9, 3 + Math.random() * 4, (Math.random() - .5) * 9, .05, 2.6, C3(['#d7182a', '#f2c500', '#ffffff', '#1a5fd0'][i % 4])); } } } }
-    if (!this.holes && q.dist > this.t.straights[0][1] + 24 && this.R.length > 1) { this.holes = true; if (q === this.me) this.say('Holeshot!', 'First out of turn one', true); }
+    let s = q.s,
+      t = this.t,
+      L = s.loc;
+    if (
+      (t.def.open &&
+        s.grounded &&
+        s.speed > 3 &&
+        Math.abs(s.roll) < 0.5 &&
+        this.T - (q.safeT || -9) > 0.8 &&
+        ((q.safeT = this.T), (q.safe2 = q.safe), (q.safe = { x: s.p.x, z: s.p.z, y: t.h(s.p.x, s.p.z), yaw: s.yaw })),
+      L.s < 0)
+    )
+      return;
+    let d = L.s - q.ls;
+    if ((d < -t.len / 2 && (d += t.len), d > t.len / 2 && (d -= t.len), Math.abs(d) < 40))
+      ((q.dist += d), (q.ls = L.s), s.grounded && Math.abs(L.u) < L.w && s.speed > 2 && (q.goodS = L.s));
+    else if (t.def.open) Math.abs(L.u) < L.w && (q.ls = L.s);
+    else if (Math.abs(L.u) < L.w) {
+      ((q.cut = (q.cut || 0) + 1),
+        q.cut > 20 && ((q.cut = 0), q === this.me && this.say('Track limits', 'Back to where you left it'), this.respawn(q, !0)));
+      return;
+    }
+    q.cut = 0;
+    let lap = Math.floor(q.dist / t.len),
+      third = Math.floor((q.dist / t.len - lap) * 3);
+    if (q === this.me && this.T > 0) {
+      if (third > (q.third ?? 0) && lap === q.lap) {
+        let st = this.T - q.lapT0;
+        if (((q.spl[third] = st), this.bestSpl?.[third])) {
+          let df = st - this.bestSpl[third];
+          this.say((df < 0 ? '−' : '+') + Math.abs(df).toFixed(2), df < 0 ? 'Ahead of your best' : 'Behind your best');
+        }
+      }
+      q.third = third;
+    }
+    if (lap > q.lap) {
+      q.lap = lap;
+      let lt = this.T - q.lapT0;
+      if (((q.lapT0 = this.T), q.laps.push(lt), (q.third = 0), q === this.me)) {
+        let pb = !this.bestLap || lt < this.bestLap;
+        (pb &&
+          ((this.bestLap = lt),
+          (this.bestSpl = q.spl.slice()),
+          (this.best[this.gk] = { t: lt, spl: this.bestSpl, g: this.ghostRec }),
+          (this.gh = this.ghostRec),
+          this.o.layout !== 'mix' && store.set('best', this.best)),
+          this.say(fmt(lt), pb ? 'New personal best' : `Lap ${lap}`, !0),
+          this.snd.beep(880, 0.2),
+          (this.ghostRec = []),
+          (q.spl = []));
+      }
+      if (
+        !q.fin &&
+        (this.o.mode === 'race' || this.o.mode === 'champ') &&
+        lap >= this.o.laps &&
+        ((q.fin = this.T), (q.pos = this.R.filter((x) => x.fin).length), q === this.me)
+      ) {
+        (this.net?.status('done'),
+          (this.w.cheer = 1),
+          this.snd.shot('cheer', 0.54, 0.96, 0, 0, this.snd.world),
+          (this.phase = 'done'),
+          (this.doneT = 3.4),
+          (q.ai = new AI(q.s, 0.3, 3)),
+          (q.s.auto = !0),
+          (q.s.assist = 2),
+          this.say(['Winner', '2nd place', '3rd place'][q.pos - 1] || `Finished ${q.pos}th`, `${fmt(this.T)} race time`, !0));
+        for (let i = 0; i < 160; i++) {
+          let o = this.t.at(5, (Math.random() - 0.5) * 16, {});
+          this.dust.add(
+            o.x,
+            o.y + 6,
+            o.z,
+            (Math.random() - 0.5) * 9,
+            3 + Math.random() * 4,
+            (Math.random() - 0.5) * 9,
+            0.05,
+            2.6,
+            C3(['#d7182a', '#f2c500', '#ffffff', '#1a5fd0'][i % 4]),
+          );
+        }
+      }
+    }
+    !this.holes &&
+      q.dist > this.t.straights[0][1] + 24 &&
+      this.R.length > 1 &&
+      ((this.holes = !0), q === this.me && this.say('Holeshot!', 'First out of turn one', !0));
   }
-  /* reminds you about the reset button after a few seconds out in the scenery */
-  lost(dt) { const s = this.me.s, L = s.loc; this.offT = !this.t.def.open && !s.crashed && s.grounded && (L.s < 0 || Math.abs(L.u) > L.w + 9) ? (this.offT || 0) + dt : 0; if (this.offT > 2.5) { this.offT = -6; this.say('Off the track', `Press ${this.input.label('reset')} to get back on`); } }
-  rank() { const a = this.R.filter(q => !q.gone || q.fin).sort((a, b) => a.fin && b.fin ? a.fin - b.fin : a.fin ? -1 : b.fin ? 1 : b.dist - a.dist); a.forEach((q, i) => q.rank = i + 1); this.order = a; }
+  lost(dt) {
+    let s = this.me.s,
+      L = s.loc;
+    ((this.offT = !this.t.def.open && !s.crashed && s.grounded && (L.s < 0 || Math.abs(L.u) > L.w + 9) ? (this.offT || 0) + dt : 0),
+      this.offT > 2.5 && ((this.offT = -6), this.say('Off the track', `Press ${this.input.label('reset')} to get back on`)));
+  }
+  rank() {
+    let a = this.R.filter((q) => !q.gone || q.fin).sort((a2, b) => (a2.fin && b.fin ? a2.fin - b.fin : a2.fin ? -1 : b.fin ? 1 : b.dist - a2.dist));
+    (a.forEach((q, i) => (q.rank = i + 1)), (this.order = a));
+  }
   obstacles(q, dt) {
-    const s = q.s, p = s.p, L = s.loc;
-    if (this.w.night && L.s >= 0 && Math.abs(L.u) > L.w + 1.7 && Math.abs(L.u) < L.w + 4.4 && p.y - this.t.h(p.x, p.z) < 5) { // padded lane barriers in the stadium
-      const y = this.t.yaw[this.t.ix(L.s)], sd = Math.sign(L.u), nx = -Math.cos(y) * sd, nz = Math.sin(y) * sd, vn = s.v.x * nx + s.v.z * nz, o = Math.min(.25, Math.abs(L.u) - L.w - 1.7); p.x -= nx * o; p.z -= nz * o;
-      if (vn > 0) { if (vn > [6, 8, 10][s.assist]) s.crash('Into the barrier', .8); s.v.x -= nx * vn * 1.3; s.v.z -= nz * vn * 1.3; if (vn > 1) { s.v.x *= .93; s.v.z *= .93; if (q === this.me) { this.snd.hit(350, .18, clamp(vn * .08, .1, .5)); this.input.rumble(.5, .4, 110); } } }
-    } if (s.loc.s >= 0 && Math.abs(s.loc.u) < s.loc.w + .3) return; for (const o of this.w.obst) { const dx = p.x - o.x, dz = p.z - o.z, r = o.r + .35, d2 = dx * dx + dz * dz; if (d2 > r * r || p.y - this.t.h(o.x, o.z) > (o.soft ? 1.5 : 5)) continue; const d = Math.sqrt(d2) || .01, nx = dx / d, nz = dz / d, vn = s.v.x * nx + s.v.z * nz; p.x = o.x + nx * r; p.z = o.z + nz * r; if (vn < 0) { if (-vn > (o.soft ? [7, 11, 18] : [4, 7, 11])[s.assist]) s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1); s.v.x -= nx * vn * 1.25; s.v.z -= nz * vn * 1.25; if (q === this.me) { this.snd.hit(300, .2, .4); this.input.rumble(.7, .4, 120); } } } const X = this.t.def.size[0] / 2 - 2.5, Z = this.t.def.size[1] / 2 - 2.5; if (Math.abs(p.x) > X || Math.abs(p.z) > Z) this.respawn(q, true); }
-  contacts() { const R = this.R; for (let i = 0; i < R.length; i++) for (let j = i + 1; j < R.length; j++) { const A = R[i], B = R[j], a = A.s, b = B.s; if (a.crashed || b.crashed || A.ghost || B.ghost || A.gone || B.gone || (A.net && B.net)) continue; const dx = b.p.x - a.p.x, dz = b.p.z - a.p.z; if (dx * dx + dz * dz > 5 || Math.abs(a.p.y - b.p.y) > 1.3) continue; const f = Math.sin(a.yaw), g = Math.cos(a.yaw), lo = dx * f + dz * g, la = dx * g - dz * f, e = (lo / 1.95) ** 2 + (la / .72) ** 2; if (e >= 1) continue; const l = Math.hypot(lo / 3.8, la / .52) || 1, nl = lo / 3.8 / l, na = la / .52 / l, nx = nl * f + na * g, nz = nl * g - na * f, m = Math.hypot(nx, nz) || 1, ux = nx / m, uz = nz / m, pen = (1 - Math.sqrt(e)) * .42; a.p.x -= ux * pen; a.p.z -= uz * pen; b.p.x += ux * pen; b.p.z += uz * pen; const rv = (b.v.x - a.v.x) * ux + (b.v.z - a.v.z) * uz; if (rv < 0) { const k = rv * .6; a.v.x += ux * k; a.v.z += uz * k; b.v.x -= ux * k; b.v.z -= uz * k; a.pr += na * rv * .35; b.pr -= na * rv * .35; if (A === this.me || B === this.me) { this.snd.hit(500, .15, clamp(-rv * .08, .05, .5)); this.input.rumble(-rv * .12, .4, 110); if (-rv > 9 && this.o.assist < 2) { const z = Math.abs(lo) > 1.2 ? (lo > 0 ? A : B) : a.speed > b.speed ? B : A; if (!z.net) z.s.crash('Contact', .7); } } } } }
-  events(q) {
-    const s = q.s, me = q === this.me; for (const e of s.ev) {
-      if (e.t === 'land') { const k = clamp(e.v / 9, 0, 1); this.puff(s, 4 + k * 16, k); if (me) { this.sh = Math.max(this.sh, k * .5); this.snd.hit(160 + k * 120, .22, .12 + k * .55, 'lowpass', 70); this.input.rumble(k, k * .5, 120 + k * 160); if (!s.crashed && !q.fin) { const w = e.whip; if (w > .55) { const pt = Math.round(w * 90); this.style += pt * 10; this.say(w > 1.05 ? 'Huge whip' : 'Whip', `${pt}° · +${pt * 10} style`); } else if (e.air > 1 && e.v < 4.2 && Math.abs(e.rel) < .3) { this.style += 150; this.say('Butter landing', `${e.dist.toFixed(0)} m · +150 style`); } else if (e.v > 10) this.say('Cased it', 'Carry more speed off the lip'); } } }
-      if (e.t === 'jump' && me && e.pop && e.tl > .5) this.say('Preload', 'Extra lift'); if (e.t === 'scrub' && me) { this.style += 200; this.say('Scrub', 'Low and fast · +200 style'); } if (e.t === 'shift' && me) this.snd.hit(1800, .05, .1, 'bandpass'); if (e.t === 'bottom' && me) { this.sh = Math.max(this.sh, .5); this.snd.hit(240, .25, .5, 'lowpass', 55); }
-      if (e.t === 'crash') { q.crT = q === this.me ? 9 : 3; q.crA = 0; q.hitT = 0; q.why = e.why; const f = V3(Math.sin(s.yaw), 0, Math.cos(s.yaw)), r = V3(-f.z, 0, f.x), sp = s.speed; const w = r.clone().multiplyScalar(/Nose|bars|flat|short|out hard/i.test(e.why) ? -4 : /Looped/.test(e.why) ? 3 : -.5).addScaledVector(f, clamp(s.roll * 4, -4, 4)); const thrown = /Nose|bars|short|Bottomed|Hit|barrier/i.test(e.why); q.rd.startRag({ x: s.v.x * (thrown ? 1.08 : .95), y: s.v.y + (thrown ? 2.6 : 1.2), z: s.v.z * (thrown ? 1.08 : .95) }, w.clone().multiplyScalar(thrown ? 1.15 : .7).add(f.clone().multiplyScalar((Math.random() - .5) * 3))); const M = q.m.g; q.bk = { p: M.position.clone(), q: M.quaternion.clone(), v: V3(s.v.x * .8, s.v.y + 1, s.v.z * .8), w: w.multiplyScalar(1.1).add(V3(0, (Math.random() - .5) * 3, 0)) }; this.puff(s, 26, 1); if (me) { this.sh = 1; this.snd.hit(420, .5, .8, 'lowpass', 60); this.input.rumble(1, 1, 420); this.say(e.why, '', true); this.ui?.crash(true); } }
-    } s.ev.length = 0;
+    let s = q.s,
+      p = s.p,
+      L = s.loc;
+    if (this.w.night && L.s >= 0 && Math.abs(L.u) > L.w + 1.7 && Math.abs(L.u) < L.w + 4.4 && p.y - this.t.h(p.x, p.z) < 5) {
+      let y = this.t.yaw[this.t.ix(L.s)],
+        sd = Math.sign(L.u),
+        nx = -Math.cos(y) * sd,
+        nz = Math.sin(y) * sd,
+        vn = s.v.x * nx + s.v.z * nz,
+        o = Math.min(0.25, Math.abs(L.u) - L.w - 1.7);
+      ((p.x -= nx * o),
+        (p.z -= nz * o),
+        vn > 0 &&
+          (vn > [6, 8, 10][s.assist] && s.crash('Into the barrier', 0.8),
+          (s.v.x -= nx * vn * 1.3),
+          (s.v.z -= nz * vn * 1.3),
+          vn > 1 &&
+            ((s.v.x *= 0.93), (s.v.z *= 0.93), q === this.me && (this.snd.impact(clamp(vn * 0.12, 0.1, 0.9)), this.input.rumble(0.5, 0.4, 110)))));
+    }
+    if (s.loc.s >= 0 && Math.abs(s.loc.u) < s.loc.w + 0.3) return;
+    for (let o of this.w.obst) {
+      let dx = p.x - o.x,
+        dz = p.z - o.z,
+        r = o.r + 0.35,
+        d2 = dx * dx + dz * dz;
+      if (d2 > r * r || p.y - this.t.h(o.x, o.z) > (o.soft ? 1.5 : 5)) continue;
+      let d = Math.sqrt(d2) || 0.01,
+        nx = dx / d,
+        nz = dz / d,
+        vn = s.v.x * nx + s.v.z * nz;
+      ((p.x = o.x + nx * r),
+        (p.z = o.z + nz * r),
+        vn < 0 &&
+          (-vn > (o.soft ? [7, 11, 18] : [4, 7, 11])[s.assist] && s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1),
+          (s.v.x -= nx * vn * 1.25),
+          (s.v.z -= nz * vn * 1.25),
+          q === this.me && (this.snd.impact(0.65), this.input.rumble(0.7, 0.4, 120))));
+    }
+    let X = this.t.def.size[0] / 2 - 2.5,
+      Z = this.t.def.size[1] / 2 - 2.5;
+    (Math.abs(p.x) > X || Math.abs(p.z) > Z) && this.respawn(q, !0);
   }
-  tumble(q, dt) { const b = q.bk, t = this.t, n = Math.max(1, Math.round(dt * 180)), h = dt / n, pts = this.bpts ||= [[0, -.98, .73], [0, -.64, 1.06], [0, -.98, -.74], [0, -.64, -1.06], [.4, .22, .3], [-.4, .22, .3], [0, .1, -.9], [.22, -.5, 0], [-.22, -.5, 0], [0, .1, .1]].map(p => V3(...p)); for (let i = 0; i < n; i++) { b.v.y -= 9.81 * h; for (const p of pts) { const r = _a.copy(p).applyQuaternion(b.q), x = b.p.x + r.x, y = b.p.y + r.y, z = b.p.z + r.z, pen = t.h(x, z) - y; if (pen <= 0) continue; const v = _b.crossVectors(b.w, r).add(b.v), J = V3(-v.x * 1.1, clamp(pen * 160 - v.y * 5, 0, 60), -v.z * 1.1).multiplyScalar(h * 1.6); b.v.add(J); b.w.add(_c.crossVectors(r, J).multiplyScalar(3.4)); if (Math.random() < .08) this.puff({ p: { x, y: y + HB, z }, v: b.v, yaw: 0 }, 1, .3); } b.w.multiplyScalar(1 - h * .8); b.p.addScaledVector(b.v, h); const w = b.w.length(); if (w > .001) b.q.premultiply(_q.setFromAxisAngle(_c.copy(b.w).multiplyScalar(1 / w), w * h)).normalize(); } q.m.g.position.copy(b.p); q.m.g.quaternion.copy(b.q); const im = q.rd.rag(dt, t); q.crA += dt; q.hitT -= dt; if (im > 2.2 && q.hitT < 0) { q.hitT = .16; const p = q.rd.j.pel, k = clamp(im / 9, .15, 1); this.puff({ p: { x: p.x, y: p.y, z: p.z }, v: { x: 0, y: 0, z: 0 } }, 5 + k * 12, k * .8); if (q === this.me) { this.snd.hit(230 + k * 150, .2, .15 + k * .5, 'lowpass', 62); this.input.rumble(k, k * .6, 110); this.sh = Math.max(this.sh, k * .6); } } }
-  respawn(q, soft) { if (q === this.me && this.ease) this.ease.x = this.ease.v = 0; if (this.t.def.open && q.safe) { const s = q.s, o = q.safe2 || q.safe; s.placeAt(o, 6); q.ghost = 2; q.bk = null; s.ev.length = 0; q.rd.legL = q.rd.legR = 0; q.rd.pv = undefined; this.camP = null; this.input.thr = 0; this.ui?.crash(false); return; } const s = q.s, st = Math.max(0, q.goodS); let at = st - 1; for (const j of this.t.jumps) if (at > j.s - 18 && at < j.end) at = j.end + 1; // remount past the jump: there is no run-up left to clear it
-    const d = at - q.ls, L = this.t.len; q.dist += ((d + L * 1.5) % L) - L / 2; q.ls = ((at % L) + L) % L; s.place(q.ls, 0, Math.min(9, this.t.V[this.t.ix(at)] * .7)); q.ghost = 2; q.bk = null; s.ev.length = 0; q.goodS = q.ls; if (q.ai) q.ai.stuck = 0; q.rd.legL = q.rd.legR = 0; q.rd.pv = undefined; if (q === this.me) { this.camP = null; this.input.thr = 0; this.ln = 0; this.ui?.crash(false); } }
-  puff(s, n, k) { const p = s.p, gy = this.t.h(p.x, p.z), D = SOILS[this.t.def.soil].dust * (this.o.rain ? .1 : 1); for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, r = Math.random() * .5; this.clod.add(p.x + Math.cos(a) * r, gy + .1, p.z + Math.sin(a) * r, s.v.x * .35 + Math.cos(a) * 2.4 * k, 1 + Math.random() * 3 * k, s.v.z * .35 + Math.sin(a) * 2.4 * k, .03 + Math.random() * .05, 1.4, this.cD); if (i % 2 && Math.random() < D) this.dust.add(p.x + Math.cos(a) * r, gy + .15, p.z + Math.sin(a) * r, s.v.x * .2 + Math.cos(a) * 1.6, .5 + Math.random(), s.v.z * .2 + Math.sin(a) * 1.6, .4, 1.3, this.cL, .24); } }
-  effects(dt) {
-    const D = SOILS[this.t.def.soil].dust * (this.o.rain ? .05 : 1), wet = this.o.rain, cp = this.cam.position; for (const q of this.R) { const s = q.s; if (s.crashed || q.gone) { this.marks.lift(q); continue; } const w = s.w[1], f = s.w[0], far = (s.p.x - cp.x) ** 2 + (s.p.z - cp.z) ** 2 > 6400; if (w.on) this.marks.mark(q, w.cx, w.cz, s.yaw, this.t, .055); else this.marks.lift(q); if (f.on) this.marks.mark(f, f.cx, f.cz, s.yaw + s.delta, this.t, .045); else this.marks.lift(f); if (far) continue;
-      if (w.on && this.T > 0) { const sl = w.slip * clamp(Math.abs(w.om) * .05, 0, 1.4) + Math.abs(w.side) * .5, F = clamp(sl * 2.2, 0, 1.7) * clamp(w.N / 900, .3, 1.6), sp = s.speed, sy = Math.sin(s.yaw), cy = Math.cos(s.yaw); const dig = this.T > 0 ? (s.load || 0) * smooth(1, 5, sp) * (1 - smooth(20, 30, sp)) : 0; let big = (dig * 60 + F * 60) * dt * (this.t.def.soil === 'clay' ? .6 : 1); while (big > 0 && (big > 1 || Math.random() < big)) { big--; const k = 3 + Math.random() * 6, sd = (Math.random() - .5) * 1.6 - w.side * 4; this.clod.add(w.cx - sy * .2, w.cy + .1, w.cz - cy * .2, s.v.x * .45 - sy * k + cy * sd, 2.2 + Math.random() * 4.6, s.v.z * .45 - cy * k - sy * sd, .035 + Math.random() ** 2 * .10, 1.7, this.cD); } let n = F * 190 * dt; while (n > 0 && (n > 1 || Math.random() < n)) { n--; const k = 2.5 + Math.random() * 7 * Math.min(1.3, F + .3), sd = (Math.random() - .5) * 2.6 - w.side * 5; this.clod.add(w.cx, w.cy + .06, w.cz, s.v.x * .35 - sy * k + cy * sd, 1.6 + Math.random() * 4.4 * Math.min(1.2, F + .25), s.v.z * .35 - cy * k - sy * sd, .018 + Math.random() * Math.random() * .075, 1.6, this.cD); } if (Math.random() < (F * 22 + sp * .7) * D * dt * 1.3) this.dust.add(w.cx, w.cy + .2, w.cz, s.v.x * .22 + (Math.random() - .5) * 1.4, .5 + Math.random() * .9, s.v.z * .22 + (Math.random() - .5) * 1.4, .38 + F * .3, 1.5 + Math.random() * .9, this.cL, .13 + F * .1); if (wet && Math.random() < sp * dt * 3) this.clod.add(f.cx, f.cy + .05, f.cz, s.v.x * .5 + (Math.random() - .5) * 4, 1 + Math.random() * 2, s.v.z * .5 + (Math.random() - .5) * 4, .02, .7, this.cL); }
+  contacts() {
+    let R = this.R;
+    for (let i = 0; i < R.length; i++)
+      for (let j = i + 1; j < R.length; j++) {
+        let A = R[i],
+          B = R[j],
+          a = A.s,
+          b = B.s;
+        if (a.crashed || b.crashed || A.ghost || B.ghost || A.gone || B.gone || (A.net && B.net)) continue;
+        let dx = b.p.x - a.p.x,
+          dz = b.p.z - a.p.z;
+        if (dx * dx + dz * dz > 5 || Math.abs(a.p.y - b.p.y) > 1.3) continue;
+        let f = Math.sin(a.yaw),
+          g = Math.cos(a.yaw),
+          lo = dx * f + dz * g,
+          la = dx * g - dz * f,
+          e = (lo / 1.95) ** 2 + (la / 0.72) ** 2;
+        if (e >= 1) continue;
+        let l = Math.hypot(lo / 3.8, la / 0.52) || 1,
+          nl = lo / 3.8 / l,
+          na = la / 0.52 / l,
+          nx = nl * f + na * g,
+          nz = nl * g - na * f,
+          m = Math.hypot(nx, nz) || 1,
+          ux = nx / m,
+          uz = nz / m,
+          pen = (1 - Math.sqrt(e)) * 0.42;
+        ((a.p.x -= ux * pen), (a.p.z -= uz * pen), (b.p.x += ux * pen), (b.p.z += uz * pen));
+        let rv = (b.v.x - a.v.x) * ux + (b.v.z - a.v.z) * uz;
+        if (rv < 0) {
+          let k = rv * 0.6;
+          if (
+            ((a.v.x += ux * k),
+            (a.v.z += uz * k),
+            (b.v.x -= ux * k),
+            (b.v.z -= uz * k),
+            (a.pr += na * rv * 0.35),
+            (b.pr -= na * rv * 0.35),
+            (A === this.me || B === this.me) &&
+              (this.snd.impact(clamp(-rv * 0.14, 0.12, 0.82)), this.input.rumble(-rv * 0.12, 0.4, 110), -rv > 9 && this.o.assist < 2))
+          ) {
+            let z = Math.abs(lo) > 1.2 ? (lo > 0 ? A : B) : a.speed > b.speed ? B : A;
+            z.net || z.s.crash('Contact', 0.7);
+          }
+        }
+      }
+  }
+  trick(t, e, n) {
+    ((this.combo = this.T < this.comboUntil ? Math.min(this.combo + 1, 5) : 1), (this.comboUntil = this.T + 7));
+    let i = n * this.combo;
+    ((this.style += i),
+      this.say(t, e + ' · +' + i + ' style' + (this.combo > 1 ? '  ×' + this.combo + ' chain' : '')),
+      this.input.rumble(0.18, 0.28, 80),
+      (this.w.cheer = 1),
+      (this.cheerUntil = this.T + 1.6));
+  }
+  events(q) {
+    let s = q.s,
+      me = q === this.me;
+    for (let e of s.ev) {
+      if (e.t === 'land') {
+        let k = clamp(e.v / 9, 0, 1);
+        if (
+          (this.puff(s, 4 + k * 16, k),
+          me &&
+            ((this.sh = Math.max(this.sh, k * 0.5)),
+            (this.impact = clamp(k * e.air, 0, 1)),
+            this.snd.landing(k, this.o.rain),
+            this.input.rumble(k, k * 0.5, 120 + k * 160),
+            !s.crashed && !q.fin))
+        ) {
+          let a = Math.round(e.dist) + ' m';
+          if (e.whip > 0.55) {
+            let pt = Math.round(e.whip * 90);
+            this.trick(e.whip > 1.05 ? 'Huge whip' : 'Whip', a + ' · ' + e.air.toFixed(2) + ' s', pt * 10);
+          } else
+            e.air > 0.68 && e.v < 4.2 && Math.abs(e.rel) < 0.3
+              ? this.trick('Butter landing', a, 150)
+              : e.v > 10
+                ? ((this.comboUntil = 0), this.say('Cased it', 'Carry more speed off the lip'))
+                : e.air > 0.8 && e.dist > 10 && e.v < 8 && this.trick('Big air', a + ' · ' + e.air.toFixed(2) + ' s', Math.round(e.dist) * 5);
+        }
+      }
+      if (
+        (e.t === 'jump' && me && e.pop && e.tl > 0.5 && this.say('Preload', 'Extra lift'),
+        e.t === 'scrub' && me && this.trick('Scrub', 'Low and fast', 200),
+        e.t === 'shift' && me && this.snd.shift(e.d > 0),
+        e.t === 'bottom' && me && ((this.sh = Math.max(this.sh, 0.5)), this.snd.impact(0.76)),
+        e.t === 'crash')
+      ) {
+        ((q.shadow.visible = !1), (q.crT = q === this.me ? 9 : 3), (q.crA = 0), (q.hitT = 0), (q.why = e.why));
+        let f = V3(Math.sin(s.yaw), 0, Math.cos(s.yaw)),
+          r = V3(-f.z, 0, f.x),
+          sp = s.speed,
+          w = r
+            .clone()
+            .multiplyScalar(/Nose|bars|flat|short|out hard/i.test(e.why) ? -4 : /Looped/.test(e.why) ? 3 : -0.5)
+            .addScaledVector(f, clamp(s.roll * 4, -4, 4)),
+          thrown = /Nose|bars|short|Bottomed|Hit|barrier/i.test(e.why);
+        q.rd.startRag(
+          { x: s.v.x * (thrown ? 1.08 : 0.95), y: s.v.y + (thrown ? 2.6 : 1.2), z: s.v.z * (thrown ? 1.08 : 0.95) },
+          w
+            .clone()
+            .multiplyScalar(thrown ? 1.15 : 0.7)
+            .add(f.clone().multiplyScalar((Math.random() - 0.5) * 3)),
+        );
+        let M = q.m.g;
+        ((q.bk = {
+          p: M.position.clone(),
+          q: M.quaternion.clone(),
+          v: V3(s.v.x * 0.8, s.v.y + 1, s.v.z * 0.8),
+          w: w.multiplyScalar(1.1).add(V3(0, (Math.random() - 0.5) * 3, 0)),
+        }),
+          this.puff(s, 26, 1),
+          me &&
+            ((this.comboUntil = 0),
+            (this.sh = 1),
+            this.snd.impact(1, !0),
+            this.input.rumble(1, 1, 420),
+            this.say(e.why, '', !0),
+            this.ui?.crash(!0)));
+      }
+    }
+    s.ev.length = 0;
+  }
+  tumble(q, dt) {
+    let b = q.bk,
+      t = this.t,
+      n = Math.max(1, Math.round(dt * 180)),
+      h = dt / n,
+      pts = (this.bpts ||= [
+        [0, -0.98, 0.73],
+        [0, -0.64, 1.06],
+        [0, -0.98, -0.74],
+        [0, -0.64, -1.06],
+        [0.4, 0.22, 0.3],
+        [-0.4, 0.22, 0.3],
+        [0, 0.1, -0.9],
+        [0.22, -0.5, 0],
+        [-0.22, -0.5, 0],
+        [0, 0.1, 0.1],
+      ].map((p) => V3(...p)));
+    for (let i = 0; i < n; i++) {
+      b.v.y -= 9.81 * h;
+      for (let p of pts) {
+        let r = _a.copy(p).applyQuaternion(b.q),
+          x = b.p.x + r.x,
+          y = b.p.y + r.y,
+          z = b.p.z + r.z,
+          pen = t.h(x, z) - y;
+        if (pen <= 0) continue;
+        let v = _b.crossVectors(b.w, r).add(b.v),
+          J = V3(-v.x * 1.1, clamp(pen * 160 - v.y * 5, 0, 60), -v.z * 1.1).multiplyScalar(h * 1.6);
+        (b.v.add(J),
+          b.w.add(_c.crossVectors(r, J).multiplyScalar(3.4)),
+          Math.random() < 0.08 && this.puff({ p: { x, y: y + HB, z }, v: b.v, yaw: 0 }, 1, 0.3));
+      }
+      (b.w.multiplyScalar(1 - h * 0.8), b.p.addScaledVector(b.v, h));
+      let w = b.w.length();
+      w > 1e-3 && b.q.premultiply(_q.setFromAxisAngle(_c.copy(b.w).multiplyScalar(1 / w), w * h)).normalize();
+    }
+    (q.m.g.position.copy(b.p), q.m.g.quaternion.copy(b.q));
+    let im = q.rd.rag(dt, t);
+    if (((q.crA += dt), (q.hitT -= dt), im > 2.2 && q.hitT < 0)) {
+      q.hitT = 0.16;
+      let p = q.rd.j.pel,
+        k = clamp(im / 9, 0.15, 1);
+      (this.puff({ p: { x: p.x, y: p.y, z: p.z }, v: { x: 0, y: 0, z: 0 } }, 5 + k * 12, k * 0.8),
+        q === this.me && (this.snd.impact(k), this.input.rumble(k, k * 0.6, 110), (this.sh = Math.max(this.sh, k * 0.6))));
     }
   }
-  place(q, dt) { const s = q.s, M = q.m.g; if (q.tag) { const o = s.crashed ? q.rd.j.pel : s.p, d = this.cam.position.distanceTo(o); q.tag.visible = !q.gone && d > 5 && d < 170; q.tag.position.set(o.x, o.y + 1.35 + d * .012, o.z); } if (q.gone) { M.visible = q.rd.g.visible = false; return; } if (s.crashed) { M.visible = q.rd.g.visible = true; return; } q.k += ((s.grounded ? 1 : 0) - q.k) * Math.min(1, dt * (s.grounded ? 12 : 5)); const h = (HB - (s.w[0].c + s.w[1].c) / 2 - .05) * q.k; M.quaternion.setFromAxisAngle(_a.set(0, 1, 0), s.yaw).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -s.pitch)); const U = _b.set(0, 1, 0).applyQuaternion(M.quaternion); M.position.set(s.p.x, s.p.y, s.p.z).addScaledVector(U, -h); M.quaternion.multiply(_q.setFromAxisAngle(_a.set(0, 0, 1), s.roll)); U.set(0, 1, 0).applyQuaternion(M.quaternion); M.position.addScaledVector(U, h); M.updateMatrixWorld(true); q.m.pose(s); q.rd.pose(s, M.matrixWorld, Math.min(dt, .033)); const b = q.blink = q.ghost > 0 && this.T > 1 ? Math.floor(q.ghost * 9) % 2 : 0; const near = q !== this.me && M.position.distanceToSquared(this.cam.position) < 4.4; M.visible = q.rd.g.visible = !b && !near; }
-  ghostStep(dt) { const s = this.me.s, T = this.T - this.me.lapT0; if (this.T < 0) return; if (this.ghostRec.length < 2600 && T >= this.ghostRec.length * .1) this.ghostRec.push([s.p.x, s.p.y, s.p.z, s.yaw, s.pitch, s.roll].map(v => Math.round(v * 100) / 100)); const g = this.gh, m = this.ghM; if (!m || !g) return; const i = Math.floor(T / .1), a = g[i], b = g[i + 1]; m.g.visible = !!b; if (!b) return; const f = T / .1 - i; m.g.position.set(lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)); m.g.rotation.set(-lerp(a[4], b[4], f), a[3] + wrapPi(b[3] - a[3]) * f, lerp(a[5], b[5], f), 'YXZ'); }
+  respawn(q, soft) {
+    if ((q === this.me && (this.comboUntil = 0), q === this.me && this.ease && (this.ease.x = this.ease.v = 0), this.t.def.open && q.safe)) {
+      let s2 = q.s,
+        o = q.safe2 || q.safe;
+      (s2.placeAt(o, 6),
+        (q.ghost = 2),
+        (q.bk = null),
+        (s2.ev.length = 0),
+        (q.rd.legL = q.rd.legR = 0),
+        (q.rd.pv = void 0),
+        (this.camP = null),
+        (this.input.thr = 0),
+        this.ui?.crash(!1));
+      return;
+    }
+    let s = q.s,
+      at = Math.max(0, q.goodS) - 1;
+    for (let j of this.t.jumps) at > j.s - 18 && at < j.end && (at = j.end + 1);
+    let d = at - q.ls,
+      L = this.t.len;
+    ((q.dist += ((d + L * 1.5) % L) - L / 2),
+      (q.ls = ((at % L) + L) % L),
+      s.place(q.ls, 0, Math.min(9, this.t.V[this.t.ix(at)] * 0.7)),
+      (q.ghost = 2),
+      (q.bk = null),
+      (s.ev.length = 0),
+      (q.goodS = q.ls),
+      q.ai && (q.ai.stuck = 0),
+      (q.rd.legL = q.rd.legR = 0),
+      (q.rd.pv = void 0),
+      q === this.me && ((this.camP = null), (this.input.thr = 0), (this.ln = 0), this.ui?.crash(!1)));
+  }
+  puff(s, n, k) {
+    let p = s.p,
+      gy = this.t.h(p.x, p.z),
+      D = SOILS[this.t.def.soil].dust * (this.o.rain ? 0.1 : 1);
+    for (let i = 0; i < n; i++) {
+      let a = Math.random() * 6.28,
+        r = Math.random() * 0.5;
+      (this.clod.add(
+        p.x + Math.cos(a) * r,
+        gy + 0.1,
+        p.z + Math.sin(a) * r,
+        s.v.x * 0.35 + Math.cos(a) * 2.4 * k,
+        1 + Math.random() * 3 * k,
+        s.v.z * 0.35 + Math.sin(a) * 2.4 * k,
+        0.03 + Math.random() * 0.05,
+        1.4,
+        this.cD,
+      ),
+        i % 2 &&
+          Math.random() < D &&
+          this.dust.add(
+            p.x + Math.cos(a) * r,
+            gy + 0.15,
+            p.z + Math.sin(a) * r,
+            s.v.x * 0.2 + Math.cos(a) * 1.6,
+            0.5 + Math.random(),
+            s.v.z * 0.2 + Math.sin(a) * 1.6,
+            0.4,
+            1.3,
+            this.cL,
+            0.24,
+          ));
+    }
+  }
+  effects(dt) {
+    let D = SOILS[this.t.def.soil].dust * (this.o.rain ? 0.05 : 1),
+      wet = this.o.rain,
+      cp = this.cam.position;
+    for (let q of this.R) {
+      let s = q.s;
+      if (s.crashed || q.gone) {
+        this.marks.lift(q);
+        continue;
+      }
+      let w = s.w[1],
+        f = s.w[0],
+        far = (s.p.x - cp.x) ** 2 + (s.p.z - cp.z) ** 2 > 6400;
+      if (
+        (w.on ? this.marks.mark(q, w.cx, w.cz, s.yaw, this.t, 0.055) : this.marks.lift(q),
+        f.on ? this.marks.mark(f, f.cx, f.cz, s.yaw + s.delta, this.t, 0.045) : this.marks.lift(f),
+        !far && w.on && this.T > 0)
+      ) {
+        let sl = w.slip * clamp(Math.abs(w.om) * 0.05, 0, 1.4) + Math.abs(w.side) * 0.65,
+          sp = s.speed,
+          sy = Math.sin(s.yaw),
+          cy = Math.cos(s.yaw),
+          big = (s.load || 0) * smooth(0.7, 5, sp) * (1 - smooth(23, 32, sp)),
+          g = clamp(sl * 2.4 + 0.42 * big + 0.15 * smooth(3, 15, sp), 0, 1.65) * clamp(w.N / 900, 0.3, 1.36),
+          m = this.set.q === 0 ? 0.52 : 1,
+          d = (q === this.me ? 315 : 200) * g * m * (this.t.def.soil === 'clay' ? 0.83 : 1);
+        for (let x = 0, big2 = d * dt + Math.random(); x < Math.floor(big2); x++) {
+          let E = Math.random() < 0.24,
+            sd = (Math.random() - 0.5) * (1.8 + g) - w.side * 5,
+            k = 2.4 + Math.random() * 6 + g * 1.5,
+            S = (E ? 2.6 : 1) + Math.random() * (1.9 + 1.5 * g),
+            M = (E ? 0.027 : 8e-3) + Math.random() ** 2 * (E ? 0.054 : 0.026);
+          this.clod.add(
+            w.cx - sy * 0.18,
+            w.cy + 0.085,
+            w.cz - cy * 0.18,
+            s.v.x * 0.48 - sy * k + cy * sd,
+            S,
+            s.v.z * 0.48 - cy * k - sy * sd,
+            M,
+            1.25,
+            this.cD,
+          );
+        }
+        let n = (g * 58 + sp * 1.4) * D * m;
+        for (let x = 0, n2 = n * dt + Math.random(); x < Math.floor(n2); x++) {
+          let E = (Math.random() - 0.5) * 2.85 - w.side * 3;
+          this.dust.add(
+            w.cx - sy * 0.26,
+            w.cy + 0.18,
+            w.cz - cy * 0.26,
+            s.v.x * 0.34 + cy * E - sy * 2,
+            0.47 + Math.random() * (1.3 + g),
+            s.v.z * 0.34 - sy * E - cy * 2,
+            0.46 + g * 0.34,
+            1.1 + Math.random() * 0.87,
+            this.cL,
+            0.17 + 0.17 * g,
+          );
+        }
+        wet &&
+          f.on &&
+          Math.random() < sp * dt * 3 &&
+          this.clod.add(
+            f.cx,
+            f.cy + 0.05,
+            f.cz,
+            s.v.x * 0.5 + (Math.random() - 0.5) * 4,
+            1 + Math.random() * 2,
+            s.v.z * 0.5 + (Math.random() - 0.5) * 4,
+            0.024,
+            0.7,
+            this.cL,
+          );
+      }
+    }
+  }
+  place(q, dt) {
+    let s = q.s,
+      M = q.m.g;
+    if ((q.shadow.follow(), q.mud && s.grounded && !s.crashed)) {
+      let A = this.o.rain ? 53e-4 : this.t.def.env === 'coast' ? 38e-5 : 115e-5;
+      q.mud.value = Math.min(this.o.rain ? 0.98 : 0.72, q.mud.value + dt * s.speed * A * (1 + Math.min(1, Math.abs(s.w[1].slip || 0))));
+    }
+    if (q.tag) {
+      let o = s.crashed ? q.rd.j.pel : s.p,
+        d = this.cam.position.distanceTo(o);
+      ((q.tag.visible = !q.gone && d > 5 && d < 170), q.tag.position.set(o.x, o.y + 1.35 + d * 0.012, o.z));
+    }
+    if (q.gone) {
+      M.visible = q.rd.g.visible = q.shadow.visible = !1;
+      return;
+    }
+    if (s.crashed) {
+      M.visible = q.rd.g.visible = !0;
+      return;
+    }
+    q.k += ((s.grounded ? 1 : 0) - q.k) * Math.min(1, dt * (s.grounded ? 12 : 5));
+    let h = (HB - (s.w[0].c + s.w[1].c) / 2 - 0.05) * q.k;
+    M.quaternion.setFromAxisAngle(_a.set(0, 1, 0), s.yaw).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -s.pitch));
+    let U = _b.set(0, 1, 0).applyQuaternion(M.quaternion);
+    (M.position.set(s.p.x, s.p.y, s.p.z).addScaledVector(U, -h),
+      M.quaternion.multiply(_q.setFromAxisAngle(_a.set(0, 0, 1), s.roll)),
+      U.set(0, 1, 0).applyQuaternion(M.quaternion),
+      M.position.addScaledVector(U, h),
+      M.updateMatrixWorld(!0),
+      q.m.pose(s, dt),
+      q.rd.pose(s, M.matrixWorld, Math.min(dt, 0.033)));
+    let b = (q.blink = q.ghost > 0 && this.T > 1 ? Math.floor(q.ghost * 9) % 2 : 0);
+    M.visible = q.rd.g.visible = !b;
+  }
+  clearChaseView(M, near = !1) {
+    let n = this.me.m.g.position,
+      i = M.position,
+      s = n.x - i.x,
+      a = n.z - i.z,
+      o = s * s + a * a,
+      A = !near && this.set.cam !== 3 && !this.me.s.crashed && o > 1;
+    for (let l of this.R) {
+      if (l === this.me) continue;
+      let c = l.m.g.position,
+        h = c.x - i.x,
+        f = c.z - i.z,
+        u = (h * s + f * a) / Math.max(0.01, o),
+        p = 0.54 + 0.23 * u + (l.occluding ? 0.11 : 0),
+        g = A && u > 0 && u < 0.96 && (h * a - f * s) ** 2 < p * p * o && Math.abs(lerp(i.y, n.y + 0.24, u) - c.y - 0.32) < 1.15;
+      l.occluding = g || c.distanceToSquared(i) < (A ? 3.2 : 0.41);
+      let m = !l.occluding && (!l.blink || l.s.crashed);
+      ((l.m.g.visible = l.rd.g.visible = m), (l.shadow.visible = m && l.shadow.onGround));
+    }
+  }
+  ghostStep(dt) {
+    let s = this.me.s,
+      T = this.T - this.me.lapT0;
+    if (this.T < 0) return;
+    this.ghostRec.length < 2600 &&
+      T >= this.ghostRec.length * 0.1 &&
+      this.ghostRec.push([s.p.x, s.p.y, s.p.z, s.yaw, s.pitch, s.roll].map((v) => Math.round(v * 100) / 100));
+    let g = this.gh,
+      m = this.ghM;
+    if (!m || !g) return;
+    let i = Math.floor(T / 0.1),
+      a = g[i],
+      b = g[i + 1];
+    if (((m.g.visible = !!b), !b)) return;
+    let f = T / 0.1 - i;
+    (m.g.position.set(lerp(a[0], b[0], f), lerp(a[1], b[1], f), lerp(a[2], b[2], f)),
+      m.g.rotation.set(-lerp(a[4], b[4], f), a[3] + wrapPi(b[3] - a[3]) * f, lerp(a[5], b[5], f), 'YXZ'));
+  }
   camera(dt) {
-    const q = this.me, s = q.s, c = this.cam, t = this.t, v = s.v, sp = s.speed, mode = this.set.cam, look = this.input.k[this.input.keys.look] || (this.input.P?.b[this.input.pads.look] > .5); const tgt = s.crashed ? q.rd.j.pel : _d.set(s.p.x, s.p.y, s.p.z); this.r.toneMappingExposure = this.w.night ? 1.4 : .95; this.sh = Math.max(0, this.sh - dt * 2.4); const sk = this.sh * this.sh * .22 * this.set.shake;
-    let head = sp > 2.5 && !s.crashed ? Math.atan2(v.x, v.z) : s.yaw; if (this.cy === undefined || !this.camP) this.cy = head; this.cy += wrapPi(head - this.cy) * (1 - Math.exp(-dt * (s.grounded ? 4 : 2.4))); const hd = this.cy + (look ? Math.PI : 0); q.rd.mHead.visible = true; if (q.rd.mNeck) q.rd.mNeck.visible = true; if (q.rd.mChest) q.rd.mChest.visible = true; if (q.rd.mBody) q.rd.mBody.visible = true; q.rd.fp = false; if (q.rd.armCut) q.rd.armCut.value = 9; if (q.rd.mBrace) q.rd.mBrace.visible = true;
-    if (mode === 3 && !s.crashed) { // the rider's eyes: bolted to the bike, so every lean, whip and landing moves the view
-      const R = q.rd, M = q.m.g; R.mHead.visible = false; if (R.mNeck) R.mNeck.visible = false; if (R.mChest) R.mChest.visible = false; if (R.mBody) R.mBody.visible = false; R.fp = true; if (R.armCut) R.armCut.value = .52; if (R.mBrace) R.mBrace.visible = false; const Q = this.fq ||= new THREE.Quaternion(), air = this.fa = (this.fa || 0) + ((s.grounded ? 0 : 1) - (this.fa || 0)) * Math.min(1, dt * 4), into = this.fi = (this.fi || 0) + (clamp(s.r * .26 - s.steerV * .06, -.4, .4) * (1 - air * .6) - (this.fi || 0)) * Math.min(1, dt * 3.5);
-      _a.set(-s.roll * .04 + s.lean * .08, .60 - s.crouch * .06, -.10 + s.leanY * .09).applyQuaternion(M.quaternion).add(M.position); c.position.copy(_a); c.position.y = Math.max(c.position.y, t.h(c.position.x, c.position.z) + .4);
-      _q.setFromEuler((this.fe ||= new THREE.Euler()).set(s.pitch * lerp(.62, .8, air) - .40, s.yaw + Math.PI + (look ? Math.PI : 0) + into, -s.roll * lerp(.32, .5, air), 'YXZ')); if (!this.camP) Q.copy(_q); Q.slerp(_q, 1 - Math.exp(-dt * 13)); c.quaternion.copy(Q); this.camP = c.position.clone(); }
-    else { const [D, H, A, fv] = [[4.5, 1.55, 3.2, 60], [3.1, 1.1, 3.4, 68], [7.2, 3, 2.6, 52], [4.5, 1.55, 3.2, 60]][mode], d = D + clamp(sp * .025, 0, .7); const w = _a.set(tgt.x - Math.sin(hd) * d, tgt.y + H, tgt.z - Math.cos(hd) * d); const pk = clamp(v.y * .055, -.55, .5); w.y -= pk * d * .55; w.y = Math.max(w.y, t.h(w.x, w.z) + .75); if (!this.camP) this.camP = w.clone(); const k = 1 - Math.exp(-dt * (s.crashed ? 2.5 : 16)), ky = 1 - Math.exp(-dt * (s.crashed ? 2.5 : 8)); this.camP.x += (w.x - this.camP.x) * k; this.camP.z += (w.z - this.camP.z) * k; this.camP.y += (w.y - this.camP.y) * ky; if (look) this.camP.copy(w); this.camP.y = Math.max(this.camP.y, t.h(this.camP.x, this.camP.z) + .5); c.position.copy(this.camP); this.cl ||= V3(); const l = _b.set(tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1), tgt.y + (s.crashed ? .1 : .35), tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1)); c.up.set(0, 1, 0); c.lookAt(l); c.rotateZ(clamp(-s.roll * .09, -.09, .09) * (s.crashed ? 0 : 1)); }
-    if (sk) { c.position.x += (Math.random() - .5) * sk; c.position.y += (Math.random() - .5) * sk; c.rotateZ((Math.random() - .5) * sk * .2); } const F = (mode === 3 ? 76 : mode === 1 ? 68 : mode === 2 ? 52 : 60) + (this.set.fov || 0) + clamp(sp * .5, 0, 14); c.fov += (F - c.fov) * Math.min(1, dt * 4); c.updateProjectionMatrix();
+    let q = this.me,
+      s = q.s,
+      c = this.cam,
+      t = this.t,
+      v = s.v,
+      sp = s.speed,
+      mode = this.set.cam,
+      look = this.input.k[this.input.keys.look] || this.input.P?.b[this.input.pads.look] > 0.5,
+      tgt = s.crashed ? q.rd.j.pel : _d.set(s.p.x, s.p.y, s.p.z);
+    ((this.r.toneMappingExposure = this.w.night ? 0.89 : 0.95), (this.sh = Math.max(0, this.sh - dt * 2.4)));
+    let sk = this.sh * this.sh * 0.22 * this.set.shake,
+      head = sp > 2.5 && !s.crashed ? Math.atan2(v.x, v.z) : s.yaw;
+    ((this.cy === void 0 || !this.camP) && (this.cy = head), (this.cy += wrapPi(head - this.cy) * (1 - Math.exp(-dt * (s.grounded ? 4 : 2.4)))));
+    let hd = this.cy + (look ? Math.PI : 0);
+    if (
+      ((q.rd.mHead.visible = !0),
+      q.rd.mNeck && (q.rd.mNeck.visible = !0),
+      q.rd.mChest && (q.rd.mChest.visible = !0),
+      q.rd.mBody && (q.rd.mBody.visible = !0),
+      (q.rd.fp = !1),
+      q.rd.armCut && (q.rd.armCut.value = 9),
+      q.rd.mBrace && (q.rd.mBrace.visible = !0),
+      mode === 3 && !s.crashed)
+    ) {
+      let R = q.rd,
+        M = q.m.g;
+      ((R.mHead.visible = !1),
+        R.mNeck && (R.mNeck.visible = !1),
+        R.mChest && (R.mChest.visible = !1),
+        R.mBody && (R.mBody.visible = !1),
+        (R.fp = !0),
+        R.armCut && (R.armCut.value = 0.52),
+        R.mBrace && (R.mBrace.visible = !1));
+      let Q = (this.fq ||= new THREE.Quaternion()),
+        air = (this.fa = (this.fa || 0) + ((s.grounded ? 0 : 1) - (this.fa || 0)) * Math.min(1, dt * 4)),
+        into = (this.fi =
+          (this.fi || 0) + (clamp(s.r * 0.26 - s.steerV * 0.06, -0.4, 0.4) * (1 - air * 0.6) - (this.fi || 0)) * Math.min(1, dt * 3.5));
+      (_a
+        .set(-s.roll * 0.04 + s.lean * 0.08, 0.6 - s.crouch * 0.06, -0.1 + s.leanY * 0.09)
+        .applyQuaternion(M.quaternion)
+        .add(M.position),
+        c.position.copy(_a),
+        (c.position.y = Math.max(c.position.y, t.h(c.position.x, c.position.z) + 0.4)),
+        _q.setFromEuler(
+          (this.fe ||= new THREE.Euler()).set(
+            s.pitch * lerp(0.62, 0.8, air) - 0.4,
+            s.yaw + Math.PI + (look ? Math.PI : 0) + into,
+            -s.roll * lerp(0.32, 0.5, air),
+            'YXZ',
+          ),
+        ),
+        this.camP || Q.copy(_q),
+        Q.slerp(_q, 1 - Math.exp(-dt * 13)),
+        c.quaternion.copy(Q),
+        (this.camP = c.position.clone()));
+    } else {
+      let [D, H, A, fv] = [
+          [4.06, 1.26, 2.14, 54],
+          [2.88, 0.99, 2.6, 66],
+          [7.2, 3, 2.6, 52],
+          [4.5, 1.55, 3.2, 60],
+        ][mode],
+        d = D + clamp(sp * 0.012, 0, 0.39),
+        w = _a.set(tgt.x - Math.sin(hd) * d, tgt.y + H, tgt.z - Math.cos(hd) * d),
+        pk = clamp(v.y * 0.055, -0.55, 0.5);
+      ((w.y -= pk * d * 0.55), (w.y = Math.max(w.y, t.h(w.x, w.z) + 0.75)), this.camP || (this.camP = w.clone()));
+      let k = 1 - Math.exp(-dt * (s.crashed ? 2.5 : 16)),
+        ky = 1 - Math.exp(-dt * (s.crashed ? 2.5 : 8));
+      ((this.camP.x += (w.x - this.camP.x) * k),
+        (this.camP.z += (w.z - this.camP.z) * k),
+        (this.camP.y += (w.y - this.camP.y) * ky),
+        look && this.camP.copy(w),
+        (this.camP.y = Math.max(this.camP.y, t.h(this.camP.x, this.camP.z) + 0.5)),
+        c.position.copy(this.camP),
+        (this.cl ||= V3()));
+      let l = _b.set(
+        tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1),
+        tgt.y + (s.crashed ? 0.1 : 0.27),
+        tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1),
+      );
+      (c.up.set(0, 1, 0), c.lookAt(l), c.rotateZ(clamp(-s.roll * 0.09, -0.09, 0.09) * (s.crashed ? 0 : 1)));
+    }
+    if (this.impact > 0) {
+      let g = this.impact * this.set.shake;
+      ((c.position.y -= 0.085 * g), c.rotateX(-0.014 * g), (this.impact = Math.max(0, this.impact - dt * 4)));
+    }
+    sk && ((c.position.x += (Math.random() - 0.5) * sk), (c.position.y += (Math.random() - 0.5) * sk), c.rotateZ((Math.random() - 0.5) * sk * 0.2));
+    let F =
+      (mode === 3 ? 76 : mode === 1 ? 66 : mode === 2 ? 52 : 54) + (this.set.fov || 0) + clamp(sp * 0.35, 0, 11) + this.impact * this.set.shake * 3.2;
+    ((c.fov += (F - c.fov) * Math.min(1, dt * 4)), c.updateProjectionMatrix());
   }
   sound() {
-    const S = this.snd; if (!S.c) return; const me = this.me, s = me.s, cp = this.cam.position, two = noteOf(me.L.bike), near = this.R.filter(q => q !== me && !q.gone).map(q => [Math.hypot(q.s.p.x - cp.x, q.s.p.y - cp.y, q.s.p.z - cp.z), q]).sort((a, b) => a[0] - b[0]).slice(0, 3);
-    S.setEngine(0, two, s.crashed ? 1500 : s.rpm, s.crashed ? 0 : s.load, .62, 0, 1, s.limiter && !s.crashed); this.cam.getWorldDirection(_a); near.forEach(([d, q], i) => { const x = (q.s.p.x - cp.x) * -_a.z + (q.s.p.z - cp.z) * _a.x, rv = ((q.s.v.x - s.v.x) * (q.s.p.x - cp.x) + (q.s.v.z - s.v.z) * (q.s.p.z - cp.z)) / (d || 1); S.setEngine(i + 1, noteOf(q.L.bike), q.s.crashed ? 1500 : q.s.rpm, q.s.crashed ? 0 : q.s.load, .5 / (1 + d * d * .018), x / (d + 1), 1 - rv / 340, q.s.limiter); }); for (let i = near.length; i < 3; i++) if (S.v[i + 1]?.src) S.v[i + 1].g.gain.setTargetAtTime(0, S.c.currentTime, .1);
-    const sp = s.speed; S.set(S.wind, clamp(sp * sp * .00028, 0, .22), 300 + sp * 26); S.set(S.dirt, s.grounded && !s.crashed ? clamp(sp * .006 + s.w[1].slip * .16 + Math.abs(s.w[1].side) * .25, 0, .28) : 0, 260 + sp * 14); S.set(S.crowd, (this.w.night ? .05 : .012) + (this.w.cheer > .5 ? .1 : 0)); S.set(S.rain, this.o.rain ? .035 : 0);
+    let S = this.snd;
+    if (!S.c) return;
+    S.ambience(this);
+    let me = this.me,
+      n = me.s,
+      cp = this.cam.position,
+      two = [0.71, 0.76, 0.56, 0.72][this.set.cam];
+    S.setEngine(
+      0,
+      noteOf(me.L.bike),
+      n.crashed ? n.spec.idle : n.rpm,
+      n.crashed ? 0 : n.load,
+      n.crashed ? 0.33 : two,
+      0,
+      1,
+      n.limiter && !n.crashed,
+      me.L.bike,
+    );
+    let a = this.R.filter((q) => q !== me && !q.gone)
+        .map((q) => [q.m.g.position.distanceTo(cp), q])
+        .filter(([cp2]) => cp2 < 60)
+        .sort((a2, b) => a2[0] - b[0])
+        .slice(0, 3),
+      o = S.v.slice(1);
+    for (let s of o) a.some(([, s2]) => s.rider === s2) || (s.rider = null);
+    this.cam.getWorldDirection(_a);
+    for (let [A, q] of a) {
+      let c = o.find((q22) => q22.rider === q) || o.find((d2) => !d2.rider);
+      c.rider = q;
+      let q2 = q.s,
+        f = q2.p.x - cp.x,
+        u = q2.p.z - cp.z,
+        x = (-f * _a.z + u * _a.x) / (A + 0.52),
+        rv = ((q2.v.x - n.v.x) * f + (q2.v.z - n.v.z) * u + (q2.v.y - n.v.y) * (q2.p.y - cp.y)) / (A + 0.1),
+        d = (0.41 / (1 + A * A * 0.031)) * (S.helmet ? 0.68 : 1);
+      S.setEngine(
+        S.v.indexOf(c),
+        noteOf(q.L.bike),
+        q2.crashed ? q2.spec.idle : q2.rpm,
+        q2.crashed ? 0 : q2.load,
+        d,
+        x,
+        343 / (343 + clamp(rv, -95, 95)),
+        q2.limiter,
+        q.L.bike,
+      );
+    }
+    for (let i of o) i.rider || S.glide(i.g.gain, 0, 0.07);
   }
-  render() { this.r.render(this.scene, this.cam); }
+  render() {
+    if (this.photo) return this.photo.draw();
+    this.lens.draw(this, this.scene, this.cam);
+  }
   frame(dt) {
-    this.time += dt; this.input.pad(); this.ui?.pad(dt);
-    if (this.mode === 'menu') this.drawGarage(dt); else if (this.mode === 'race' && (!this.paused || this.o.net)) { const d = Math.min(dt, 1 / 20); this.update(d); this.render(); this.ui?.hud(d); if (this.phase === 'done' && (this.doneT -= d) <= 0) { this.phase = 'over'; this.paused = false; this.ui.results(); } if (this.input.pressed('pause') && !this.paused && this.phase !== 'over') this.ui.pause(true); this.ft += (dt * 1000 - this.ft) * .04; this.adapt = (this.adapt || 0) + dt; if (this.adapt > 2.5) { this.adapt = 0; const o = this.pr; if (this.ft > 21) this.pr = Math.max(.5, this.pr - .12); else if (this.ft < 12.5) this.pr = Math.min(1, this.pr + .08); if (o !== this.pr) this.size(); } } else if (this.mode === 'race') this.render();
+    if (((this.time += dt), this.snd.demo && this.snd.garage(this), this.input.pad(), this.ui?.pad(dt), this.mode === 'menu'))
+      ((this.menuDt = (this.menuDt || 0) + dt),
+        !this.hide3d &&
+          (this.dragging || this.menuDt >= 1 / 36 || this.lastScreen !== this.ui?.scr) &&
+          (this.drawGarage(Math.min(0.08, this.menuDt)), (this.menuDt = 0), (this.lastScreen = this.ui?.scr)));
+    else if (this.mode === 'race' && (!this.paused || this.o.net)) {
+      this.still = !1;
+      let d = Math.min(dt, 0.085);
+      (this.update(d),
+        this.render(),
+        (this.hudTime = (this.hudTime || 0) + d),
+        this.hudTime >= 1 / 60 && (this.ui?.hud(this.hudTime), (this.hudTime = 0)),
+        this.phase === 'done' && (this.doneT -= d) <= 0 && ((this.phase = 'over'), (this.paused = !1), this.ui.results()),
+        this.input.pressed('pause') && !this.paused && this.phase !== 'over' && this.ui.pause(!0),
+        this.pace(dt));
+    } else this.mode === 'race' && (this.photo || !this.still) && (this.render(), (this.still = !this.photo));
     this.input.end();
   }
-  finalOrder() { // riders still on track are classified by where they are
-    const L = this.o.laps * this.t.len; return this.order.map((q, i) => ({ q, pos: i + 1, time: q.fin || null, est: q.fin ? null : this.T + (L - q.dist) / Math.max(5, q.dist / Math.max(this.T, 1)), best: q.net ? q.bestLap || Infinity : Math.min(...q.laps) }));
+  finalOrder() {
+    let L = this.o.laps * this.t.len;
+    return this.order.map((q, i) => ({
+      q,
+      pos: i + 1,
+      time: q.fin || null,
+      est: q.fin ? null : this.T + (L - q.dist) / Math.max(5, q.dist / Math.max(this.T, 1)),
+      best: q.net ? q.bestLap || 1 / 0 : Math.min(...q.laps),
+    }));
   }
 }

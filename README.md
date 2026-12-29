@@ -58,3 +58,11 @@ Pick **Race with friends** on the main menu, create a room, and send the invite 
 - Players connect straight to the host's browser (WebRTC). The free [PeerJS](https://peerjs.com) service helps them find each other. Because of that, players in a room can see each other's internet address, so share codes only with people you know.
 - The room lasts as long as the host keeps the game open.
 - Code: `src/75_net.js` (connection and race sync) and `src/82_rooms.js` (screens).
+
+## Graphics and sound
+
+The new look, sound and photo mode were made by a friend of the project and merged in from their build. Picture and sound sources are listed in [CREDITS.md](CREDITS.md), with licence texts in [LICENSES.txt](LICENSES.txt).
+
+- `assets/`: ground, rock and sky pictures, fonts, and the sound bank
+- `src/28_surfaces.js`: loads the pictures; `src/46_details.js`: extra bike and rider parts; `src/81_photo.js`: photo mode
+- That build only came as one squashed file, so this source was recovered from it. Some small helper variables have short names.

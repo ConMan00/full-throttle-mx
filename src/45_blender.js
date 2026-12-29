@@ -1,54 +1,422 @@
-/* ───────────────────────── BLENDER MODELS: loads bike and rider .glb files and dresses them in the player's colours ───────────────────────── */
-const REST = {"pel": [0, 1.235, -0.2], "neck": [0, 1.5834, 0.1587], "head": [0, 1.7484, 0.2287], "shL": [0.185, 1.5381, 0.112], "shR": [-0.185, 1.5381, 0.112], "elL": [0.425, 1.3669, 0.1226], "elR": [-0.425, 1.3669, 0.1226], "haL": [0.355, 1.119, 0.219], "haR": [-0.355, 1.119, 0.219], "hiL": [0.09, 1.215, -0.2], "hiR": [-0.09, 1.215, -0.2], "knL": [0.1872, 0.8984, 0.0742], "knR": [-0.1872, 0.8984, 0.0742], "ftL": [0.2, 0.5, -0.1], "ftR": [-0.2, 0.5, -0.1], "toL": [0.23, 0.465, 0.1], "toR": [-0.23, 0.465, 0.1]};
+/* Loads the Blender models and dresses them */
+
+const REST = {
+  pel: [0, 1.235, -0.2],
+  neck: [0, 1.5834, 0.1587],
+  head: [0, 1.7484, 0.2287],
+  shL: [0.185, 1.5381, 0.112],
+  shR: [-0.185, 1.5381, 0.112],
+  elL: [0.425, 1.3669, 0.1226],
+  elR: [-0.425, 1.3669, 0.1226],
+  haL: [0.355, 1.119, 0.219],
+  haR: [-0.355, 1.119, 0.219],
+  hiL: [0.09, 1.215, -0.2],
+  hiR: [-0.09, 1.215, -0.2],
+  knL: [0.1872, 0.8984, 0.0742],
+  knR: [-0.1872, 0.8984, 0.0742],
+  ftL: [0.2, 0.5, -0.1],
+  ftR: [-0.2, 0.5, -0.1],
+  toL: [0.23, 0.465, 0.1],
+  toR: [-0.23, 0.465, 0.1],
+};
+
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
+
 const MODEL_BYTES = 5857530;
+
 async function loadAssets(progress) {
-  const names = ['bike_hi', 'bike_lo', 'rider_hi', 'rider_lo'], L = new GLTFLoader(), out = {}; let data; const inl = document.getElementById('models'); // built into the page in the single-file version
-  if (inl) data = JSON.parse(inl.textContent); else { const r = await fetch('models.json'); if (!r.ok) throw new Error('models ' + r.status); if (r.body?.getReader) { const rd = r.body.getReader(), parts = []; let got = 0; for (; ;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; progress(Math.min(95, got / MODEL_BYTES * 100)); } data = JSON.parse(await new Blob(parts).text()); } else data = await r.json(); }
-  await Promise.all(names.map(async n => {
-    const raw = Uint8Array.from(atob(data[n]), c => c.charCodeAt(0)), buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
-    const g = await L.parseAsync(buf, ''), m = out[n] = {}; g.scene.traverse(o => { if (!o.isMesh) return; const mat = (o.material.name || '').replace(/\.?\d{3}$/, ''); let nm = o.name.replace(/_low.*$/, '').split('__')[0]; if (o.isSkinnedMesh) { nm = 'skin'; const map = o.skeleton.bones.map(b => BONES.indexOf(b.name)), a = o.geometry.attributes.skinIndex; for (let k = 0; k < a.count; k++) for (let q = 0; q < 4; q++) a.setComponent(k, q, Math.max(0, map[a.getComponent(k, q)])); const u = o.geometry.attributes.uv; for (let k = 0; k < u.count; k++) u.setY(k, mat === 'jersey' ? 1 - u.getY(k) : u.getY(k)); } o.geometry.shared = true; m[nm + '__' + mat] = o.geometry; });
-  }));
-  for (const n of ['bike_hi', 'bike_lo']) for (const k in out[n]) { if (k.endsWith('__liv')) out[n][k] = liveryUV(out[n][k]); if (k.endsWith('__plate')) { const g = out[n][k], p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i++) { u[i * 2] = (p.getX(i) + .125) / .25; u[i * 2 + 1] = (p.getY(i) + .053) / .28; if (g.attributes.normal.getZ(i) < .25) { u[i * 2] = .5; u[i * 2 + 1] = .03; } } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); } }
-  for (const n of ['rider_hi', 'rider_lo']) out[n].head__helmet = helmetUV(out[n].head__helmet); ASSETS = out;
+  let names = ['bike_hi', 'bike_lo', 'rider_hi', 'rider_lo'],
+    L = new GLTFLoader(),
+    out = {},
+    data,
+    inl = document.getElementById('models');
+  if (inl) data = JSON.parse(inl.textContent);
+  else {
+    let r = await fetch('models.json');
+    if (!r.ok) throw new Error('models ' + r.status);
+    if (r.body?.getReader) {
+      let rd = r.body.getReader(),
+        parts = [],
+        got = 0;
+      for (;;) {
+        let { done, value } = await rd.read();
+        if (done) break;
+        (parts.push(value), (got += value.length), progress(Math.min(95, (got / MODEL_BYTES) * 100)));
+      }
+      data = JSON.parse(await new Blob(parts).text());
+    } else data = await r.json();
+  }
+  await Promise.all(
+    names.map(async (n) => {
+      let raw = Uint8Array.from(atob(data[n]), (c) => c.charCodeAt(0)),
+        buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
+        g = await L.parseAsync(buf, ''),
+        m = (out[n] = {});
+      g.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        let mat = (o.material.name || '').replace(/\.?\d{3}$/, ''),
+          nm = o.name.replace(/_low.*$/, '').split('__')[0];
+        if (o.isSkinnedMesh) {
+          nm = 'skin';
+          let map = o.skeleton.bones.map((b) => BONES.indexOf(b.name)),
+            a = o.geometry.attributes.skinIndex;
+          for (let k = 0; k < a.count; k++) for (let q = 0; q < 4; q++) a.setComponent(k, q, Math.max(0, map[a.getComponent(k, q)]));
+          let u = o.geometry.attributes.uv;
+          for (let k = 0; k < u.count; k++) u.setY(k, mat === 'jersey' ? 1 - u.getY(k) : u.getY(k));
+        }
+        ((o.geometry.shared = !0), (m[nm + '__' + mat] = o.geometry));
+      });
+    }),
+  );
+  for (let n of ['bike_hi', 'bike_lo'])
+    for (let k in out[n])
+      if ((k.endsWith('__liv') && (out[n][k] = liveryUV(out[n][k])), k.endsWith('__plate'))) {
+        let g = out[n][k],
+          p = g.attributes.position,
+          u = new Float32Array(p.count * 2);
+        for (let i = 0; i < p.count; i++)
+          ((u[i * 2] = (p.getX(i) + 0.125) / 0.25),
+            (u[i * 2 + 1] = (p.getY(i) + 0.053) / 0.28),
+            g.attributes.normal.getZ(i) < 0.25 && ((u[i * 2] = 0.5), (u[i * 2 + 1] = 0.03)));
+        g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+      }
+  for (let n of ['bike_hi', 'bike_lo']) BIKE_DETAIL.wraps(out[n]);
+  for (let n of ['rider_hi', 'rider_lo']) out[n].head__helmet = helmetUV(out[n].head__helmet);
+  ASSETS = out;
 }
-function liveryUV(g) { g = g.toNonIndexed(); const p = g.attributes.position, turn = false, u = new Float32Array(p.count * 2); g.userData.turn = turn; for (let i = 0; i < p.count; i += 3) { const L = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0; for (let k = i; k < i + 3; k++) { const a = (p.getZ(k) - LZ0) / (LZ1 - LZ0); u[k * 2] = L ? 1 - a : a; u[k * 2 + 1] = (p.getY(k) - LY0) / (LY1 - LY0) * .5 + (L ? .5 : 0); } } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.shared = true; return g; }
-function helmetUV(g) { g = g.toNonIndexed(); const p = g.attributes.position, u = new Float32Array(p.count * 2); for (let i = 0; i < p.count; i += 3) { const a = [0, 1, 2].map(k => (Math.atan2(p.getX(i + k), p.getZ(i + k)) / 6.28318 + 1) % 1), hi = Math.max(...a); for (let k = 0; k < 3; k++) { u[(i + k) * 2] = hi - a[k] > .5 ? a[k] + 1 : a[k]; u[(i + k) * 2 + 1] = 1 - Math.acos(clamp(p.getY(i + k) / .152, -1, 1)) / 2.827; } } g.setAttribute('uv', new THREE.BufferAttribute(u, 2)); g.shared = true; return g; }
-/* merge parts that share a finish into one indexed mesh, colour stored per vertex */
+
+function liveryUV(g) {
+  g = g.toNonIndexed();
+  let p = g.attributes.position,
+    turn = !1,
+    u = new Float32Array(p.count * 2);
+  g.userData.turn = turn;
+  for (let i = 0; i < p.count; i += 3) {
+    let L = p.getX(i) + p.getX(i + 1) + p.getX(i + 2) >= 0;
+    for (let k = i; k < i + 3; k++) {
+      let a = (p.getZ(k) - LZ0) / (LZ1 - LZ0);
+      ((u[k * 2] = L ? 1 - a : a), (u[k * 2 + 1] = ((p.getY(k) - LY0) / (LY1 - LY0)) * 0.5 + (L ? 0.5 : 0)));
+    }
+  }
+  return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
+}
+
+function helmetUV(g) {
+  g = g.toNonIndexed();
+  let p = g.attributes.position,
+    u = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i += 3) {
+    let a = [0, 1, 2].map((k) => (Math.atan2(p.getX(i + k), p.getZ(i + k)) / 6.28318 + 1) % 1),
+      hi = Math.max(...a);
+    for (let k = 0; k < 3; k++)
+      ((u[(i + k) * 2] = hi - a[k] > 0.5 ? a[k] + 1 : a[k]), (u[(i + k) * 2 + 1] = 1 - Math.acos(clamp(p.getY(i + k) / 0.152, -1, 1)) / 2.827));
+  }
+  return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
+}
+
 function fuse(list) {
-  let n = 0, m = 0; for (const [g] of list) { n += g.attributes.position.count; m += g.index ? g.index.count : g.attributes.position.count; } const P = new Float32Array(n * 3), N = new Float32Array(n * 3), C = new Uint8Array(n * 3), I = new Uint32Array(m), k = new THREE.Color(); let o = 0, q = 0;
-  for (const [g, c] of list) { const a = g.attributes.position.count; P.set(g.attributes.position.array, o * 3); N.set(g.attributes.normal.array, o * 3); k.set(c); const R = Math.round(k.r * 255), G = Math.round(k.g * 255), B = Math.round(k.b * 255); for (let i = 0; i < a; i++) { C[(o + i) * 3] = R; C[(o + i) * 3 + 1] = G; C[(o + i) * 3 + 2] = B; } const ix = g.index; if (ix) for (let i = 0; i < ix.count; i++) I[q++] = ix.array[i] + o; else for (let i = 0; i < a; i++) I[q++] = i + o; o += a; }
-  const G = new THREE.BufferGeometry(); G.setAttribute('position', new THREE.BufferAttribute(P, 3)); G.setAttribute('normal', new THREE.BufferAttribute(N, 3)); G.setAttribute('color', new THREE.BufferAttribute(C, 3, true)); G.setIndex(new THREE.BufferAttribute(I, 1)); return G;
+  let n = 0,
+    m = 0;
+  for (let [g] of list) ((n += g.attributes.position.count), (m += g.index ? g.index.count : g.attributes.position.count));
+  let P = new Float32Array(n * 3),
+    N = new Float32Array(n * 3),
+    C = new Uint8Array(n * 3),
+    I = new Uint32Array(m),
+    k = new THREE.Color(),
+    o = 0,
+    q = 0;
+  for (let [g, c] of list) {
+    let a = g.attributes.position.count;
+    (P.set(g.attributes.position.array, o * 3), N.set(g.attributes.normal.array, o * 3), k.set(c));
+    let R = Math.round(k.r * 255),
+      G3 = Math.round(k.g * 255),
+      B = Math.round(k.b * 255);
+    for (let i = 0; i < a; i++) ((C[(o + i) * 3] = R), (C[(o + i) * 3 + 1] = G3), (C[(o + i) * 3 + 2] = B));
+    let ix = g.index;
+    if (ix) for (let i = 0; i < ix.count; i++) I[q++] = ix.array[i] + o;
+    else for (let i = 0; i < a; i++) I[q++] = i + o;
+    o += a;
+  }
+  let G2 = new THREE.BufferGeometry();
+  return (
+    G2.setAttribute('position', new THREE.BufferAttribute(P, 3)),
+    G2.setAttribute('normal', new THREE.BufferAttribute(N, 3)),
+    G2.setAttribute('color', new THREE.BufferAttribute(C, 3, !0)),
+    G2.setIndex(new THREE.BufferAttribute(I, 1)),
+    G2
+  );
 }
-const STEER = () => new THREE.Matrix4().makeTranslation(0, .95, .39).multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(.33, .61)));
+
+const plateMatrix = () => new THREE.Matrix4().makeTranslation(0, 0.95, 0.39).multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(0.33, 0.61)));
+
 BikeModel.prototype.buildGlb = function (L) {
-  const S = ASSETS[this.lod ? 'bike_lo' : 'bike_hi'], g = this.g; g.clear(); const std = o => this.lod ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial(Object.assign({ clearcoat: .28, clearcoatRoughness: .3 }, o));
-  const M = this.mats = { liv: std({ map: liveryTex(L), roughness: .46, side: THREE.DoubleSide }), metal: new THREE.MeshStandardMaterial({ vertexColors: true, metalness: .85, roughness: .33, side: THREE.DoubleSide }), dark: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .66, metalness: .04, side: THREE.DoubleSide }), rim: new THREE.MeshStandardMaterial({ color: L.rim, metalness: .6, roughness: .28, side: THREE.DoubleSide }), tyre: new THREE.MeshStandardMaterial({ color: '#161616', roughness: .95 }), plate: new THREE.MeshStandardMaterial({ map: plateTex(L), roughness: .4 }) };
-  const ex = { ti: ['#b7a894', '#a3a6ab', '#26282c'], black: ['#3a3a3c', '#1f1f21', '#8a8d92'], polished: ['#d9dce0', '#e2e5e8', '#55585d'] }[L.exhaust] || ['#b7a894', '#a3a6ab', '#26282c'];
-  const metal = { frame: L.frame, alu: '#c8ccd2', engine: '#7d8389', case: '#a9adb3', gold: '#c9a24e', steel: '#aeb2b8', exh0: ex[0], exh1: ex[1], exh2: ex[2], chain: '#8a7a48' }, dark = { black: '#17181a', rubber: '#0f0f10', seat: L.seat, c1: L.c1, c3: L.c3 };
-  const put = (into, names) => { const me = [], da = []; for (const n of names) for (const k in S) { const [q, m] = k.split('__'); if (q !== n) continue; if (metal[m]) me.push([S[k], metal[m]]); else if (dark[m]) da.push([S[k], dark[m]]); else { const o = new THREE.Mesh(S[k], M[m]); o.castShadow = o.receiveShadow = true; into.add(o); } } if (me.length) { const o = new THREE.Mesh(fuse(me), M.metal); o.castShadow = true; into.add(o); } if (da.length) { const o = new THREE.Mesh(fuse(da), M.dark); o.castShadow = true; into.add(o); } };
-  const body = this.body = new THREE.Group(); body.position.y = HY; g.add(body); const mk = MAKES[L.make] || MAKES.rk, bk = BIKES[L.bike] || BIKES['250'], W = bk.sm ? 'S' : ''; put(body, ['body', 's' + (bk.style || mk.style), ...(bk.drive === 'e' ? ['bodyE'] : bk.twoStroke ? ['body2'] : ['body4', mk.muf])]);
-  this.rake = Math.atan2(.33, .61); const st = this.steer = new THREE.Group(); st.position.set(0, .95, .39); st.rotation.x = -this.rake; body.add(st); const tn = this.turn = new THREE.Group(); st.add(tn); put(tn, ['turn']); const lo = this.lower = new THREE.Group(); tn.add(lo); put(lo, L.guards ? ['lower', 'guard'] : ['lower']); this.wf = new THREE.Group(); lo.add(this.wf); put(this.wf, ['wf' + W]);
-  const sw = this.swing = new THREE.Group(); sw.position.set(0, .46, -.14); body.add(sw); this.sl = Math.hypot(.6, .12); put(sw, ['swing']); this.wr = new THREE.Group(); this.wr.position.z = -this.sl; sw.add(this.wr); put(this.wr, ['wr' + W]); this.pose({ w: [{ c: .09, spin: 0 }, { c: .09, spin: 0 }], delta: 0 });
+  let S = ASSETS[this.lod ? 'bike_lo' : 'bike_hi'],
+    g = this.g;
+  g.clear();
+  let std = (o) =>
+      this.lod ? new THREE.MeshStandardMaterial(o) : new THREE.MeshPhysicalMaterial(Object.assign({ clearcoat: 0.64, clearcoatRoughness: 0.18 }, o)),
+    M = (this.mats = {
+      liv: std({ map: liveryTex(L, this.lod), roughness: 0.32, side: THREE.DoubleSide }),
+      metal: new THREE.MeshStandardMaterial({ vertexColors: !0, metalness: 0.85, roughness: 0.33, side: THREE.DoubleSide }),
+      dark: new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.66, metalness: 0.04, side: THREE.DoubleSide }),
+      rim: new THREE.MeshStandardMaterial({ color: L.rim, metalness: 0.6, roughness: 0.28, side: THREE.DoubleSide }),
+      tyre: new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.95 }),
+      plate: new THREE.MeshStandardMaterial({ map: plateTex(L, this.lod), roughness: 0.4 }),
+    }),
+    ex = { ti: ['#b7a894', '#a3a6ab', '#26282c'], black: ['#3a3a3c', '#1f1f21', '#8a8d92'], polished: ['#d9dce0', '#e2e5e8', '#55585d'] }[
+      L.exhaust
+    ] || ['#b7a894', '#a3a6ab', '#26282c'],
+    metal = {
+      frame: L.frame,
+      alu: '#c8ccd2',
+      engine: '#7d8389',
+      case: '#a9adb3',
+      gold: '#c9a24e',
+      steel: '#aeb2b8',
+      exh0: ex[0],
+      exh1: ex[1],
+      exh2: ex[2],
+      chain: '#8a7a48',
+    },
+    dark = { black: '#17181a', rubber: '#0f0f10', seat: L.seat, c1: L.c1, c3: L.c3 },
+    put = (into, names) => {
+      let me = [],
+        da = [];
+      for (let n of names)
+        for (let k in S) {
+          let [q, m] = k.split('__');
+          if (q === n)
+            if (metal[m]) me.push([S[k], metal[m]]);
+            else if (dark[m]) da.push([S[k], dark[m]]);
+            else {
+              let o = new THREE.Mesh(S[k], M[m]);
+              ((o.castShadow = o.receiveShadow = !0), into.add(o));
+            }
+        }
+      this.lod || BIKE_DETAIL.hardware(this, into, L, bk, mk, me, da);
+      for (let [da2, M2] of [
+        [me, M.metal],
+        [da, M.dark],
+      ]) {
+        if (!da2.length) continue;
+        let o = new THREE.Mesh(fuse(da2), M2);
+        ((o.castShadow = !0), into.add(o));
+      }
+    },
+    body = (this.body = new THREE.Group());
+  ((body.position.y = HY), g.add(body));
+  let mk = MAKES[L.make] || MAKES.rk,
+    bk = BIKES[L.bike] || BIKES[250],
+    W = bk.sm ? 'S' : '';
+  (put(body, ['body', 's' + (bk.style || mk.style), ...(bk.drive === 'e' ? ['bodyE'] : bk.twoStroke ? ['body2'] : ['body4', mk.muf])]),
+    (this.rake = Math.atan2(0.33, 0.61)));
+  let st = (this.steer = new THREE.Group());
+  (st.position.set(0, 0.95, 0.39), (st.rotation.x = -this.rake), body.add(st));
+  let tn = (this.turn = new THREE.Group());
+  (st.add(tn), put(tn, ['turn']));
+  let lo = (this.lower = new THREE.Group());
+  (tn.add(lo), put(lo, L.guards ? ['lower', 'guard'] : ['lower']), (this.wf = new THREE.Group()), lo.add(this.wf), put(this.wf, ['wf' + W]));
+  let sw = (this.swing = new THREE.Group());
+  (sw.position.set(0, 0.46, -0.14),
+    body.add(sw),
+    (this.sl = Math.hypot(0.6, 0.12)),
+    put(sw, ['swing']),
+    (this.wr = new THREE.Group()),
+    (this.wr.position.z = -this.sl),
+    sw.add(this.wr),
+    put(this.wr, ['wr' + W]),
+    this.lod || BIKE_DETAIL.surface(this),
+    this.pose({
+      w: [
+        { c: 0.09, spin: 0 },
+        { c: 0.09, spin: 0 },
+      ],
+      delta: 0,
+    }));
 };
-/* rider: one skinned body (jersey and pants) plus rigid helmet, boots, gloves and armour */
-const _x = V3(), _y = V3(), _z = V3();
-const segM = (a, b, z, m) => { _y.copy(b).sub(a).normalize(); _z.copy(z).addScaledVector(_y, -z.dot(_y)); if (_z.lengthSq() < 1e-6) _z.set(.01, .02, 1); _z.normalize(); _x.crossVectors(_y, _z); return m.makeBasis(_x, _y, _z).setPosition(a); };
+
+const _x = V3();
+
+const _y = V3();
+
+const _z = V3();
+
+const segM = (a, b, z, m) => (
+  _y.copy(b).sub(a).normalize(),
+  _z.copy(z).addScaledVector(_y, -z.dot(_y)),
+  _z.lengthSq() < 1e-6 && _z.set(0.01, 0.02, 1),
+  _z.normalize(),
+  _x.crossVectors(_y, _z),
+  m.makeBasis(_x, _y, _z).setPosition(a)
+);
+
 function boneMats(j, out) {
-  const side = V3().copy(j.shL).sub(j.shR).normalize(), up = V3().copy(j.neck).sub(j.pel).normalize(), fr = V3().crossVectors(side, up).normalize(), hs = V3().copy(j.hiL).sub(j.hiR).normalize(), km = V3().copy(j.knL).add(j.knR).multiplyScalar(.5).sub(j.pel).normalize(), hu = V3().copy(up).addScaledVector(km, -.35).normalize(), t = V3(), p = V3();
-  segM(j.pel, t.copy(j.pel).add(hu), V3().crossVectors(hs, hu), out[0]); segM(j.pel, j.neck, fr, out[1]); for (const [i, s] of [[0, 'L'], [1, 'R']]) { const sh = j['sh' + s], el = j['el' + s], ha = j['ha' + s], hi = j['hi' + s], kn = j['kn' + s], ft = j['ft' + s]; p.copy(el).sub(t.copy(sh).add(ha).multiplyScalar(.5)); segM(sh, el, p, out[2 + i]); segM(el, ha, p, out[4 + i]); p.copy(kn).sub(t.copy(hi).add(ft).multiplyScalar(.5)); segM(hi, kn, p, out[6 + i]); segM(kn, ft, p, out[8 + i]); } return { fr, up };
+  let side = V3().copy(j.shL).sub(j.shR).normalize(),
+    up = V3().copy(j.neck).sub(j.pel).normalize(),
+    fr = V3().crossVectors(side, up).normalize(),
+    hs = V3().copy(j.hiL).sub(j.hiR).normalize(),
+    km = V3().copy(j.knL).add(j.knR).multiplyScalar(0.5).sub(j.pel).normalize(),
+    hu = V3().copy(up).addScaledVector(km, -0.35).normalize(),
+    t = V3(),
+    p = V3();
+  (segM(j.pel, t.copy(j.pel).add(hu), V3().crossVectors(hs, hu), out[0]), segM(j.pel, j.neck, fr, out[1]));
+  for (let [i, s] of [
+    [0, 'L'],
+    [1, 'R'],
+  ]) {
+    let sh = j['sh' + s],
+      el = j['el' + s],
+      ha = j['ha' + s],
+      hi = j['hi' + s],
+      kn = j['kn' + s],
+      ft = j['ft' + s];
+    (p.copy(el).sub(t.copy(sh).add(ha).multiplyScalar(0.5)),
+      segM(sh, el, p, out[2 + i]),
+      segM(el, ha, p, out[4 + i]),
+      p.copy(kn).sub(t.copy(hi).add(ft).multiplyScalar(0.5)),
+      segM(hi, kn, p, out[6 + i]),
+      segM(kn, ft, p, out[8 + i]));
+  }
+  return { fr, up };
 }
+
 let RESTINV = null;
+
 RiderModel.prototype.buildGlb = function (L) {
-  const S = ASSETS[this.lod ? 'rider_lo' : 'rider_hi'], g = this.g; g.clear(); this.L = L; const cloth = t => { t.wrapS = THREE.RepeatWrapping; return new THREE.MeshStandardMaterial({ map: t, roughness: .86, side: THREE.DoubleSide }); }, ht = helmetTex(L); ht.wrapS = THREE.RepeatWrapping; const M = this.mats = { jersey: cloth(kitTex(L, 'torso')), sleeve: cloth(kitTex(L, 'arm')), pants: cloth(kitTex(L, 'pants')), hel: this.lod ? new THREE.MeshStandardMaterial({ map: ht, roughness: .22, side: THREE.DoubleSide }) : new THREE.MeshPhysicalMaterial({ map: ht, roughness: .3, clearcoat: 1, clearcoatRoughness: .06, side: THREE.DoubleSide }), hard: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .5, side: THREE.DoubleSide }), lens: new THREE.MeshStandardMaterial({ color: L.lens, roughness: .06, metalness: .9, side: THREE.DoubleSide }) };
-  if (!RESTINV) { const r = {}; for (const k in REST) r[k] = V3(...REST[k]); RESTINV = BONES.map(() => new THREE.Matrix4()); boneMats(r, RESTINV); RESTINV.forEach(m => m.invert()); }
-  const bones = BONES.map(() => new THREE.Bone()); this.skel = new THREE.Skeleton(bones, RESTINV.map(m => m.clone())); for (const m of ['jersey', 'sleeve', 'pants']) { const o = new THREE.SkinnedMesh(S['skin__' + m], M[m]); o.bind(this.skel, new THREE.Matrix4()); o.frustumCulled = false; o.castShadow = o.receiveShadow = true; g.add(o); if (m === 'jersey') this.mBody = o; if (m === 'sleeve') { const u = this.armCut = { value: 9 }; M[m].onBeforeCompile = q => { q.uniforms.ac = u; q.fragmentShader = 'uniform float ac;\n' + q.fragmentShader.replace('#include <map_fragment>', 'if (vMapUv.y > ac || (ac < 1. && length(vViewPosition) < .40)) discard;\n#include <map_fragment>'); }; } }
-  const col = { black: '#1a1b1d', bootA: L.b1, bootB: L.b2, bootC: mixHex(L.b1, '#000000', .5), glove: L.glove, gloveJ: L.j1, j2: L.j2, gog: L.gog, peak: L.visor }, part = (n, into = g) => { const l = []; for (const k in S) { const [q, m] = k.split('__'); if (q === n && col[m]) l.push([S[k], col[m]]); } const o = new THREE.Mesh(fuse(l), M.hard); o.castShadow = true; o.frustumCulled = false; into.add(o); return o; };
-  this.mBtL = part('bt'); this.mBtR = part('bt'); this.mFtL = part('ft'); this.mFtR = part('ft'); this.mHaL = part('haL'); this.mHaR = part('haR'); this.mNeck = part('neck'); this.mBrace = L.brace ? part('brace') : null; this.mChest = L.chest ? part('chest') : null;
-  const H = this.mHead = new THREE.Group(); g.add(H); part('head', H); for (const [k, m] of [['head__helmet', M.hel], ['head__lens', M.lens]]) { const o = new THREE.Mesh(S[k], m); o.castShadow = true; o.frustumCulled = false; H.add(o); }
+  let S = ASSETS[this.lod ? 'rider_lo' : 'rider_hi'],
+    g = this.g;
+  (g.clear(), (this.L = L));
+  let cloth = (t) => ((t.wrapS = THREE.RepeatWrapping), new THREE.MeshStandardMaterial({ map: t, roughness: 0.86, side: THREE.DoubleSide })),
+    ht = helmetTex(L, this.lod);
+  ht.wrapS = THREE.RepeatWrapping;
+  let M = (this.mats = {
+    jersey: cloth(kitTex(L, 'torso', this.lod)),
+    sleeve: cloth(kitTex(L, 'arm', this.lod)),
+    pants: cloth(kitTex(L, 'pants', this.lod)),
+    hel: this.lod
+      ? new THREE.MeshStandardMaterial({ map: ht, roughness: 0.22, side: THREE.DoubleSide })
+      : new THREE.MeshPhysicalMaterial({ map: ht, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide }),
+    hard: new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.5, side: THREE.DoubleSide }),
+    lens: new THREE.MeshStandardMaterial({ color: L.lens, roughness: 0.06, metalness: 0.9, side: THREE.DoubleSide }),
+  });
+  if (!RESTINV) {
+    let r = {};
+    for (let k in REST) r[k] = V3(...REST[k]);
+    ((RESTINV = BONES.map(() => new THREE.Matrix4())), boneMats(r, RESTINV), RESTINV.forEach((m) => m.invert()));
+  }
+  let bones = BONES.map(() => new THREE.Bone());
+  this.skel = new THREE.Skeleton(
+    bones,
+    RESTINV.map((m) => m.clone()),
+  );
+  for (let m of ['jersey', 'sleeve', 'pants']) {
+    let o = new THREE.SkinnedMesh(S['skin__' + m], M[m]);
+    if (
+      (o.bind(this.skel, new THREE.Matrix4()),
+      (o.frustumCulled = !1),
+      (o.castShadow = o.receiveShadow = !0),
+      g.add(o),
+      m === 'jersey' && (this.mBody = o),
+      m === 'sleeve')
+    ) {
+      let u = (this.armCut = { value: 9 });
+      M[m].onBeforeCompile = (q) => {
+        ((q.uniforms.ac = u),
+          (q.fragmentShader =
+            `uniform float ac;
+` +
+            q.fragmentShader.replace(
+              '#include <map_fragment>',
+              `if (vMapUv.y > ac || (ac < 1. && length(vViewPosition) < .40)) discard;
+#include <map_fragment>`,
+            )));
+      };
+    }
+  }
+  let col = {
+      black: '#1a1b1d',
+      bootA: L.b1,
+      bootB: L.b2,
+      bootC: mixHex(L.b1, '#000000', 0.5),
+      glove: L.glove,
+      gloveJ: L.j1,
+      j2: L.j2,
+      gog: L.gog,
+      peak: L.visor,
+    },
+    part = (n, into = g) => {
+      let l = [];
+      for (let k in S) {
+        let [q, m] = k.split('__');
+        q === n && col[m] && l.push([S[k], col[m]]);
+      }
+      let o = new THREE.Mesh(fuse(l), M.hard);
+      return ((o.castShadow = !0), (o.frustumCulled = !1), into.add(o), o);
+    };
+  ((this.mBtL = part('bt')),
+    (this.mBtR = part('bt')),
+    (this.mFtL = part('ft')),
+    (this.mFtR = part('ft')),
+    (this.mHaL = part('haL')),
+    (this.mHaR = part('haR')),
+    (this.mNeck = part('neck')),
+    (this.mBrace = L.brace ? part('brace') : null),
+    (this.mChest = L.chest ? part('chest') : null));
+  let H = (this.mHead = new THREE.Group());
+  (g.add(H), part('head', H));
+  for (let [k, m] of [
+    ['head__helmet', M.hel],
+    ['head__lens', M.lens],
+  ]) {
+    let o = new THREE.Mesh(S[k], m);
+    ((o.castShadow = !0), (o.frustumCulled = !1), H.add(o));
+  }
+  dressRider(this, L);
 };
+
 RiderModel.prototype.drawGlb = function (b) {
-  const j = this.j, { fr, up } = boneMats(j, this.skel.bones.map(q => q.matrixWorld)); for (const m of [this.mNeck, this.mBrace, this.mChest]) if (m) this.seg(m, j.pel, j.neck, fr);
-  for (const s of ['L', 'R']) { const el = V3().copy(j['el' + s]), ha = j['ha' + s], kn = j['kn' + s], ft = j['ft' + s], to = j['to' + s]; this.seg(this['mBt' + s], ft, kn, V3().copy(to).sub(ft)); const fd = V3().copy(to).sub(ft).normalize(), sd = V3().crossVectors(V3().copy(kn).sub(ft), fd).normalize(), uu = V3().crossVectors(fd, sd), F = this['mFt' + s]; _m.makeBasis(sd, uu, fd); F.quaternion.setFromRotationMatrix(_m); F.position.copy(ft); const hd = V3().copy(ha).sub(el).normalize().lerp(this.fd || fr, .55), he = V3().copy(ha).addScaledVector(hd, -.05); this.seg(this['mHa' + s], he, _d.copy(he).add(hd), this.up || up); }
-  const f = this.look || V3(); if (this.fd && b && !b.crashed) { const y = b.yaw + b.r * .28 * (b.grounded ? 1 : 0); f.set(Math.sin(y), clamp(b.v.y * .02 - .1, -.35, .2), Math.cos(y)).normalize(); } else f.copy(fr); this.look = f; const u = V3().copy(up).lerp(_d.set(0, 1, 0), .75).normalize(), r = V3().crossVectors(u, f).normalize(); u.crossVectors(f, r); _m.makeBasis(r, u, f); if (!isFinite(this.mHead.quaternion.x)) this.mHead.quaternion.identity(); this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), b && !b.crashed ? .35 : 1); this.mHead.position.copy(j.head);
+  let j = this.j,
+    { fr, up } = boneMats(
+      j,
+      this.skel.bones.map((q) => q.matrixWorld),
+    );
+  for (let m of [this.mNeck, this.mBrace, this.mChest]) m && this.seg(m, j.pel, j.neck, fr);
+  for (let s of ['L', 'R']) {
+    let el = V3().copy(j['el' + s]),
+      ha = j['ha' + s],
+      kn = j['kn' + s],
+      ft = j['ft' + s],
+      to = j['to' + s];
+    this.seg(this['mBt' + s], ft, kn, V3().copy(to).sub(ft));
+    let fd = V3().copy(to).sub(ft).normalize(),
+      sd = V3().crossVectors(V3().copy(kn).sub(ft), fd).normalize(),
+      uu = V3().crossVectors(fd, sd),
+      F = this['mFt' + s];
+    (_m.makeBasis(sd, uu, fd), F.quaternion.setFromRotationMatrix(_m), F.position.copy(ft));
+    let v = this['mHa' + s],
+      x = V3().copy(ha).sub(el).normalize(),
+      y = fr;
+    if (this.fd) {
+      let b2 = V3().subVectors(j.haL, j.haR).normalize();
+      (x.lerp(this.fd, 0.36), x.addScaledVector(b2, -x.dot(b2)).normalize(), (y = V3().crossVectors(x, b2)));
+    }
+    let he = V3().copy(ha).addScaledVector(x, -0.05);
+    (this.seg(v, he, _d.copy(he).add(x), y), this.cuffL && poseCuff(this, s, v, ha, el));
+  }
+  let f2 = !this.look,
+    f = (this.look ||= V3());
+  if (this.fd && b && !b.crashed) {
+    let y = b.yaw + clamp(b.r * 0.28, -0.63, 0.63) * (b.grounded ? 1 : 0);
+    f.set(Math.sin(y), clamp(b.v.y * 0.02 - 0.1, -0.35, 0.2), Math.cos(y)).normalize();
+  } else f.copy(fr);
+  let u = V3()
+      .copy(up)
+      .lerp(_d.set(0, 1, 0), 0.75)
+      .normalize(),
+    r = V3().crossVectors(u, f).normalize();
+  (u.crossVectors(f, r),
+    _m.makeBasis(r, u, f),
+    isFinite(this.mHead.quaternion.x) || this.mHead.quaternion.identity(),
+    this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), !f2 && b && !b.crashed ? 0.35 : 1),
+    this.mHead.position.copy(j.head));
 };
