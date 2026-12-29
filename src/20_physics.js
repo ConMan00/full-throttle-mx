@@ -409,8 +409,11 @@ const LEAD = 1.5;
 /* How the bike is ridden. There is one set of numbers for a person and one for the computer riders. A person gets no help:
    nothing steers, brakes, balances or lets off the throttle for them. The computer riders need a steady hand to follow a line. */
 const YOU = {
-  grip: 1.04, // how well the tyres bite
-  drive: 0.86, // and how much of that is left for speeding up: dirt gives way under the knobs
+  grip: 1.3, // how well the tyres bite
+  back2: 0.2, // rad the back end hangs out when the gas is on in a turn, which points the bike round it
+  stand: 0.74, // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
+  drive: 0.69, // and how much of that is left for speeding up: dirt gives way under the knobs
+  cut: 0.25, // share of the drive a leaned over tyre loses
   steer: 26, // how fast the bars follow the hands
   cast: 1.5, // front wheel trail: a real fork turns itself into a slide a little
   hip: 130, // Nm the rider can twist the bike with
@@ -753,12 +756,16 @@ class Sim {
             bank = -(n.x * Rx + n.z * Rz) * 0,
             aMax = (mu * 0.97 * Ncap) / m + Math.abs(n.x * Rx + n.z * Rz) * G * 0.9 + bank;
           this.aMax = aMax;
+          /* gas on while leaned over: the back steps out a little and helps the bike round */
+          let hang = -clamp(sg, -1, 1) * thr * R.back2 * smooth(0.25, 0.6, Math.abs(this.tilt)) * smooth(3, 7, sp2);
           let T =
             630 *
-              (-sg * this.rmax + (sp2 > 2 ? clamp(this.slide, -0.6, 0.6) * R.cast * (A ? 1 - Math.min(1, Math.abs(sg) * 1.25) : 1) : 0) - this.r) -
+              (-sg * this.rmax + (sp2 > 2 ? clamp(this.slide, -0.6, 0.6) * R.cast * (A ? 1 - Math.min(1, Math.abs(sg) * 1.25) : 1) : 0) +
+              (A ? 0 : hang * R.cast) -
+              this.r) -
             XR * (wr.Fs || 0);
-          /* asked for more than the front tyre has while leaned over: it pushes, and if it goes on it tucks under */
-          this.tuck = !A && sp2 > 5 && Math.abs(this.tilt) > 0.42 && w.N > 520 && Math.abs(T / XF) > lim * 1.12 ? this.tuck + dt : Math.max(0, this.tuck - dt * 2.5);
+          /* asked for more than the front tyre has while leaned over: it pushes. With the front brake on as well it soon tucks under */
+          this.tuck = !A && sp2 > 5 && Math.abs(this.tilt) > 0.42 && w.N > 520 && Math.abs(T / XF) > lim * lerp(1.7, 1.12, smooth(0.05, 0.3, I.fb)) ? this.tuck + dt : Math.max(0, this.tuck - dt * 2.5);
           ((Fs = clamp(T / XF, -lim, lim)),
             sp2 < 3 && (Fs = clamp(Fs, -m * sp2 * 9, m * sp2 * 9)),
             sp2 < 1.2 && (Fs = lerp(-vs * m * 4, Fs, sp2 / 1.2)),
@@ -774,9 +781,11 @@ class Sim {
             sy2 = vs / den / 0.17,
             s = Math.hypot(sx, sy2),
             f = s < 1 ? s * (2 - s) : 1 - 0.1 * smooth(1, 6, s),
-            q = s > 1e-4 ? f / s : 2;
-          ((Fl = muN * R.drive * sx * q), (Fs = -muN * sy2 * q));
-          let stiff = (RW * RW * muN * R.drive * q) / 0.21 / den,
+            q = s > 1e-4 ? f / s : 2,
+            // a leaned over tyre has less left to push forward with
+            dr = R.drive * (A ? 1 : 1 - R.cut * smooth(0.25, 0.8, Math.abs(this.tilt)));
+          ((Fl = muN * dr * sx * q), (Fs = -muN * sy2 * q));
+          let stiff = (RW * RW * muN * dr * q) / 0.21 / den,
             Tb = rbk * 330 * clamp(w.om * 0.4, -1, 1);
           ((w.om += (dt * (Tc * g - Tb - Fl * RW)) / (Jw + dt * stiff + dt * rbk * 330 * 0.4 * (Math.abs(w.om) < 2.5 ? 1 : 0))),
             (Fl -= roll),
@@ -903,7 +912,7 @@ class Sim {
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
       let lead = smooth(2, 6, sp2) * (1 - face),
         tgt = clamp(
-          lerp(eq * 1.05, A ? this.tilt * 0.82 + eq * 0.2 : this.tilt * 0.92 + eq * 0.08, lead) - this.lean * (A ? 0.07 : 0.1) * (1 - face) + this.setup * 0.3,
+          lerp(eq * 1.05, A ? this.tilt * 0.82 + eq * 0.2 : (this.tilt * 0.92 + eq * 0.08) * R.stand, lead) - this.lean * (A ? 0.07 : 0.1) * (1 - face) + this.setup * 0.3,
           -1.08,
           1.08,
         );
@@ -1023,10 +1032,10 @@ class Sim {
   leanTurn(dt, st, v, thr) {
     this.aS += ((this.aMax || this.mu * G) - this.aS) * Math.min(1, dt * 6);
     let hang = clamp(this.lean * Math.sign(st || this.tilt), -1, 1),
-      max = Math.atan((1.05 * this.aS) / G) * lerp(0.5, 1, smooth(2.5, 8, v)),
+      max = Math.atan((0.98 * this.aS) / G) * lerp(0.6, 1, smooth(2, 6, v)),
       want = clamp(st, -1, 1) * max,
       up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
-      w = lerp(14.5, 9, smooth(5, 26, v)) * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
+      w = lerp(22, 14, smooth(5, 26, v)) * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
     this.tiltV += (w * w * (want - this.tilt) - 1.8 * w * this.tiltV) * dt;
     this.tilt += this.tiltV * dt;
     let turn = (G * Math.tan(clamp(this.tilt, -1.15, 1.15))) / Math.max(v, 1.5) / Math.max(0.05, this.rmax);
