@@ -1,6 +1,6 @@
 /* Scenery: terrain, skies, trees, stadiums, barriers and the garage set */
 
-function terrainMat(r, t, e, n, i) {
+function terrainMat(r, t, e, n, i, real) {
   let s = new THREE.MeshStandardMaterial({ roughness: 0.9 }),
     a = { snow: 'snow', desert: 'rock', coast: 'sand', quarry: 'rock', stadium: 'mud' }[e] || 'meadow',
     o = e === 'coast' ? 'sand' : 'loam',
@@ -20,7 +20,7 @@ function terrainMat(r, t, e, n, i) {
       arena: e === 'stadium' ? 1 : 0,
     };
   return (
-    (s.defines = n ? { SOIL_RELIEF: 1 } : {}),
+    (s.defines = Object.assign({}, n && { SOIL_RELIEF: 1 }, real && { REAL: 1 })),
     (s.onBeforeCompile = (l) => {
       for (let [h, f] of Object.entries(A)) l.uniforms[h] = { value: f };
       let c = 'varying vec3 vM, vWp; varying float vNy, vR;';
@@ -55,6 +55,13 @@ function terrainMat(r, t, e, n, i) {
         vec3 clay = texture2D(tCrust,uvCrust).rgb;
         vec4 field = texture2D(tField,arena>.5 ? vec2(.5)+xz*vec2(1.,-1.)/288. : uvField);
         vec3 grass = field.rgb;
+        #ifdef REAL
+          // the same grass picture at two sizes and angles, and softer far away, so it never looks like tiles
+          float farAway = smoothstep(28.,150.,length(vViewPosition));
+          vec3 wide = texture2D(tField,mat2(.6,.8,-.8,.6)*xz*.041+broad.rg*.08).rgb;
+          vec3 calm = texture2D(tField,uvField*.13,3.).rgb;
+          grass = mix(mix(grass,wide,.28+.44*mid.g),mix(vec3(dot(calm,vec3(.33))),calm,.6),farAway*.86);
+        #endif
         float trk = smoothstep(.21,.78,vM.x+(mid.g-.5)*.6+(broad.b-.5)*.36);
         // vM.y follows the surveyed centreline around each berm. Two packed lines,
         // tender shoulders, and short wandering grooves, broken up by the churn layer.
@@ -74,6 +81,15 @@ function terrainMat(r, t, e, n, i) {
         dirt *= .77 + .45*mid.b;
         vec3 turf = mix(gA,gB,clamp(broad.b*1.25+mid.b*.6-.48,0.,1.))*pow(max(grass*2.,vec3(.02)),vec3(1.5));
         turf = mix(turf,mix(dA,gA,.36)*clay*1.8,1.-smoothstep(.68,.9,vNy));
+        #ifdef REAL
+          // dry, bleached patches in the grass, and pale loose soil where the track ends and nobody rides
+          vec3 dry = texture2D(tN,xz*.0043+.3).rgb;
+          turf = mix(turf,mix(gB,dB,.42)*(.55+grass*1.05),smoothstep(.47,.72,dry.b*.62+mid.b*.38)*.72);
+          float loose = 1.-smoothstep(.72,.995,vM.x+(mid.g-.5)*.1);
+          dirt = mix(dirt,dB*(.55+.85*stones*1.15)*(.86+.3*mid.b),loose*.72*(1.-wet*.6));
+          // the middle is watered and stays darker
+          dirt *= mix(1.,.8+.3*broad.r,(1.-loose)*.75);
+        #endif
         float edge = vM.x-20.;
         if(arena>.5) {
           trk=1.;
@@ -378,12 +394,12 @@ function bushGeo(R) {
 
 const LOOKS = {
   clover: {
-    dA: '#55301f',
-    dB: '#a0603c',
-    gA: '#3e5a19',
-    gB: '#839235',
-    fog: '#bcd3e6',
-    fogR: [75, 720],
+    dA: '#4b2f1d',
+    dB: '#a87a4e',
+    gA: '#44561f',
+    gB: '#7f8440',
+    fog: '#c6d5e0',
+    fogR: [110, 860],
     sun: '#fff1d6',
     sunI: 3.4,
     hemi: ['#a9caee', '#6d6a3c', 1],
@@ -543,7 +559,7 @@ class World {
       (s.shadow.bias = -4e-4),
       (s.shadow.normalBias = 0.018),
       this.g.add(s, s.target, new THREE.HemisphereLight(...L.hemi)),
-      (this.soft = { stadium: 2.6, desert: 3.4, coast: 3.4, quarry: 3.6 }[track.def.env] || 5.6),
+      (this.soft = { stadium: 2.6, desert: 3.4, coast: 3.4, quarry: 3.6 }[track.def.env] || (track.def.real ? 8.5 : 5.6)),
       this.terrain(),
       this.props(),
       rain && this.rainFx());
@@ -560,7 +576,7 @@ class World {
           c: { value: C3(L.low) },
           sd: { value: V3(...L.dir).normalize() },
           sc: { value: C3(L.sun) },
-          alpine: { value: ['meadow', 'forest', 'snow'].includes(this.t.def.env) ? 1 : 0 },
+          alpine: { value: ['meadow', 'forest', 'snow'].includes(this.t.def.env) && !this.t.def.real ? 1 : 0 },
           peaks: { value: SURF.alps },
           panorama: { value: SURF.sky },
           tN: { value: noiseTex() },
@@ -626,7 +642,7 @@ void main(){
   }
   terrain() {
     let t = this.t,
-      m = (this.mat = this.software ? dirtMaterial(this.L, this.rain, t.def.env) : terrainMat(this.L, this.rain, t.def.env, this.q, t.id)),
+      m = (this.mat = this.software ? dirtMaterial(this.L, this.rain, t.def.env) : terrainMat(this.L, this.rain, t.def.env, this.q, t.id, t.def.real)),
       nx = Math.floor((t.nx - 1) / CH),
       nz = Math.floor((t.nz - 1) / CH);
     ((this.chunks = /* @__PURE__ */ new Map()), (this.idx = {}));
@@ -743,7 +759,9 @@ void main(){
           q = 1 / Math.sqrt(1 + dx * dx + dz * dz),
           o = v * 3;
         ((P[o] = gi2 * CELL + t.x0), (P[o + 1] = H[k] - dy), (P[o + 2] = gj2 * CELL + t.z0), (N[o] = -dx * q), (N[o + 1] = q), (N[o + 2] = -dz * q));
-        let uu = t.U[k],
+        /* on real maps the dirt runs out wide in some places and stops short in others */
+        let soft = t.def.real ? 4 + 13 * smooth(0.3, 0.75, vnoise(P[o] * 0.024, P[o + 2] * 0.024, 91)) : this.soft,
+          uu = t.U[k],
           s = t.S[k],
           w = s < 0 ? 0 : t.W[t.ix(s)];
         if (
@@ -751,13 +769,14 @@ void main(){
             ? s < 0
               ? 1
               : 20 + w - Math.abs(uu)
-            : Math.max(s < 0 ? 0 : 1 - smooth(w + 0.2, w + this.soft, Math.abs(uu)), t.D ? t.D[k] : 0)),
+            : Math.max(s < 0 ? 0 : 1 - smooth(w + 0.2, w + soft, Math.abs(uu)), t.D ? t.D[k] : 0, t.P ? t.P[k] * 0.62 : 0)),
           (A[o + 1] = t.D && t.D[k] > 0.01 && Math.abs(uu) > w + 3 ? P[o] : uu),
           (A[o + 2] = t.wear[k]),
           s >= 0)
         ) {
           let b = t.bank[t.ix(s)];
           Q[v] = Math.abs(b) > 0.02 ? Math.abs(b) * t.tint((uu * Math.sign(b)) / w) : 0;
+          t.E && (Q[v] = clamp(Q[v] * 0.55 + t.E[k] * 6.5, -1, 0.7));
         }
         v++;
       },
@@ -837,6 +856,10 @@ void main(){
           run = 0;
           continue;
         }
+        if (t.def.real && !(s < 74 || s > t.len - 26) && !(outer && t.jumps.some((j) => j.gap > 17 && s > j.s - 4 && s < j.end - 4))) {
+          run = 0;
+          continue;
+        }
         if (!night && !(s < 62 || s > t.len - 40) && !t.jumps.some((j) => s > j.s - 6 && s < j.end - 2) && !(Math.abs(k) > 0.02 && outer)) {
           run = 0;
           continue;
@@ -875,12 +898,13 @@ void main(){
           let i = t.ix(s),
             k = t.K[i],
             outer = Math.sign(k) * -1 !== side;
-          if (Math.abs(k) < 0.035 || (outer && !night)) continue;
+          if (Math.abs(k) < (t.def.real ? 0.05 : 0.035) || (outer && !night)) continue;
           let o = t.at(s, side * (t.W[i] + (outer ? 1.95 : 1.1)), {});
           if (outer) {
             ((o.k = ((1.03 * 1.75) / 1.92) * (1 + Math.abs(k) * (t.W[i] + 1.95))), this.free(o.x, o.z, 0.5) && wall.push(o));
             continue;
           }
+          if (t.def.real && pos.length && Math.hypot(pos[pos.length - 1].x - o.x, pos[pos.length - 1].z - o.z) < 1.56) continue;
           this.free(o.x, o.z, 0.5) && pos.push(o);
         }
       let bm = tex(
@@ -971,8 +995,8 @@ void main(){
       (put(sh2, new THREE.MeshStandardMaterial({ color: 2303792 }), [...fl, ...big]),
         put(
           bake([
-            [new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), '#f3f0ea', M4(0, 0.45, 0)],
-            [new THREE.CylinderGeometry(0.034, 0.034, 0.16, 6), '#d7182a', M4(0, 0.8, 0)],
+            [new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), t.def.real ? '#f0bd12' : '#f3f0ea', M4(0, 0.45, 0)],
+            [new THREE.CylinderGeometry(0.034, 0.034, 0.16, 6), t.def.real ? '#fff3c4' : '#d7182a', M4(0, 0.8, 0)],
           ]),
           sh,
           st,
@@ -986,6 +1010,7 @@ void main(){
           let x = (R() - 0.5) * t.def.size[0] * 0.98,
             z = (R() - 0.5) * t.def.size[1] * 0.98;
           this.free(x, z, m) &&
+            !(t.P && t.P[t.cell(x, z)] > 0.05) &&
             (!sm || vnoise(x * 0.03, z * 0.03, 8) > sm) &&
             !this.keep.some((k) => Math.hypot(k[0] - x, k[1] - z) < k[2]) &&
             a.push([x, z]);
@@ -1026,7 +1051,7 @@ void main(){
       env === 'forest' || env === 'meadow' || env === 'snow')
     ) {
       let snow = env === 'snow',
-        lm = new THREE.MeshStandardMaterial({ map: leafTex(snow), alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide }),
+        lm = new THREE.MeshStandardMaterial({ map: leafTex(snow), alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide, color: t.def.real ? '#e3d3b4' : '#ffffff' }),
         hi = q > 1 ? 1 : 0.55,
         outer = (n) => {
           let a = [];
@@ -1043,7 +1068,8 @@ void main(){
         oak = pineGeo(R),
         far = [],
         low = (x, z) => t.nat(x, z);
-      (inst(pine, lm, scatter((env === 'forest' ? 900 : env === 'snow' ? 560 : 170) * hi, 9, env === 'meadow' ? 0.5 : 0.33), [0.7, 1.55], 0.3, 0.25),
+      if (t.def.real) woods(this, inst, scatter, outer, lm, hi, R);
+      else (inst(pine, lm, scatter((env === 'forest' ? 900 : env === 'snow' ? 560 : 170) * hi, 9, env === 'meadow' ? 0.5 : 0.33), [0.7, 1.55], 0.3, 0.25),
         env !== 'snow' && inst(oak, lm, scatter((env === 'forest' ? 110 : 210) * hi, 10, 0.42), [0.75, 1.5], 0.35, 0.2),
         inst(pine, lm, outer(560 * hi), [0.8, 1.7], 0, 1, !1, low),
         env === 'meadow' &&
@@ -1108,7 +1134,7 @@ void main(){
         let s = R() * t.len,
           sd = R() < 0.5 ? 1 : -1,
           o = t.at(s, sd * (t.W[t.ix(s)] + (env === 'meadow' ? 3.6 : 1.9) + R() * R() * 16), {});
-        this.free(o.x, o.z, 1.7) && list.push([o.x, o.z]);
+        this.free(o.x, o.z, 1.7) && !(t.P && t.P[t.cell(o.x, o.z)] > 0.2) && list.push([o.x, o.z]);
       }
       let gm = new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 1, side: THREE.DoubleSide, color: tim ? '#fff' : '#ffd9a0' });
       this.grass = gm;
@@ -1126,7 +1152,7 @@ void main(){
       }),
         inst(bake(bl), gm, list, [0.7, 1.9], 0, 0, !1));
     }
-    if (!night) {
+    if (!night && !t.def.real) {
       let [px, pz, py] = this.pit;
       ['#d7182a', '#1a5fd0', '#f2c500', '#111', '#0d7a4a'].forEach((c, i) => {
         let x = px + Math.sin(py) * (i - 2) * 13,
@@ -1294,6 +1320,7 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
     pr.push([new THREE.BoxGeometry(w * 2, 0.05, 0.05), '', M4(0, 0.55, 0)], [new THREE.BoxGeometry(w * 2, 0.05, 0.05), '', M4(0, 0.04, 0)]);
     let b = new THREE.Mesh(bake(pr, !1), m);
     ((b.castShadow = !0), bars.add(b), G2.add(bars));
+    if (t.def.real) return (this.g.add(G2), (this.gy = G2), realGate(this));
     let a = t.at(5, 0, {}),
       A = new THREE.Group(),
       W = t.W[t.ix(5)] + 2.6;
@@ -1442,7 +1469,8 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
       (s.position.set(X + 12, 32, 0), (s.rotation.y = -Math.PI / 2), this.g.add(s));
       let s2 = s.clone();
       ((s2.position.x *= -1), (s2.rotation.y = Math.PI / 2), this.g.add(s2), (this.pit = [0, 0, 0]));
-    } else {
+    } else if (t.def.real) raceDay(this, R, place);
+    else {
       for (let [s, sd, len] of [
         [36, 1, 46],
         [t.len * 0.5, 1, 26],
