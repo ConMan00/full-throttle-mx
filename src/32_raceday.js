@@ -163,7 +163,7 @@ function raceDay(w, R, place) {
     for (let sd of [1, -1]) {
       if (s - last < 210) continue;
       let len = 24,
-        o = t.at(s, sd * (t.W[t.ix(s)] + 9), {}),
+        o = t.at(s, sd * (t.W[t.ix(s)] + 14), {}),
         lo = 99,
         hi = -99,
         ok = Math.abs(t.K[t.ix(s)]) < 0.01;
@@ -212,8 +212,8 @@ function raceDay(w, R, place) {
       let i = t.ix(s),
         near = t.jumps.some((j) => j.gap > 14 && s > j.s - 12 && s < j.end + 12),
         zone = vnoise(s * 0.014, sd * 4.2 + 9, 61) + (near ? 0.2 : 0) + (s < 100 ? 0.2 : 0),
-        o = t.at(s, sd * (t.W[i] + 4.6), {}),
-        b = t.at(s, sd * (t.W[i] + 8.6), {});
+        o = t.at(s, sd * (t.W[i] + 7.6), {}),
+        b = t.at(s, sd * (t.W[i] + 11.6), {});
       if (zone < 0.5 || !inside(b.x, b.z) || !w.free(o.x, o.z, 3) || !w.free(b.x, b.z, 4) || w.keep.some((k) => Math.hypot(k[0] - o.x, k[1] - o.z) < k[2] - 4)) {
         flush();
         continue;
@@ -221,7 +221,7 @@ function raceDay(w, R, place) {
       run.push(o);
       if (zone > 0.62)
         for (let n = R() * (near ? 6 : 3.4); n > 0.7; n--) {
-          let p = t.at(s + (R() - 0.5) * 2.4, sd * (t.W[i] + 5.2 + R() ** 1.7 * 3.4), {});
+          let p = t.at(s + (R() - 0.5) * 2.4, sd * (t.W[i] + 8.2 + R() ** 1.7 * 3.6), {});
           crowd.push(spot(p.x, p.z, p.yaw + (sd > 0 ? Math.PI / 2 : -Math.PI / 2) + (R() - 0.5) * 0.9, pick(SHIRTS), 0.9 + R() * 0.16));
         }
     }
@@ -299,11 +299,11 @@ function raceDay(w, R, place) {
 
   /* a few event tents and vans in the open ground beside the track, where people watch from */
   let field = [];
-  for (let k = 0; k < 500 && field.length < 7; k++) {
+  for (let k = 0; k < 500 && field.length < 9; k++) {
     let x = (R() - 0.5) * (X * 2 - 40),
       z = (R() - 0.5) * (Z * 2 - 40),
       slope = Math.abs(t.h(x + 5, z) - t.h(x - 5, z)) + Math.abs(t.h(x, z + 5) - t.h(x, z - 5));
-    if (slope > 1.6 || !w.free(x, z, 11) || t.P[t.cell(x, z)] > 0.02 || field.some((p) => Math.hypot(p.x - x, p.z - z) < 60) || w.keep.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + 9)) continue;
+    if (slope > 1.6 || !w.free(x, z, 17) || t.P[t.cell(x, z)] > 0.02 || field.some((p) => Math.hypot(p.x - x, p.z - z) < 80) || w.keep.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + 9)) continue;
     field.push(spot(x, z, R() * 3, pick(['#1f6fd0', '#1f6fd0', '#d8dadb', '#c9252d'])));
     w.keep.push([x, z, 10]);
     w.obst.push({ x, z, r: 4 });
@@ -320,7 +320,7 @@ function raceDay(w, R, place) {
     people.map((p) => Object.assign({}, p, { c: pick(['#ffffff', '#c9b6a8', '#e9e0d8', '#8f8078']) })),
     170,
   );
-  farm(w, R, spot, paint);
+  ({ meadow: farm, snow: skiHill, desert: outpost })[t.def.env]?.(w, R, spot, paint);
 }
 
 /* the farm the track is built on */
@@ -465,6 +465,188 @@ function treeGeo(R, tall) {
   return cards(L, limbs);
 }
 
+/* the ski hill: a chairlift up to the summit, log cabins and a big lodge */
+function cabinShape(big) {
+  let p = [],
+    [x, y, z] = big ? [22, 6.4, 13] : [7, 2.9, 6],
+    logs = Math.round(y / 0.32),
+    a = 0.66,
+    half = z / 2 + (big ? 1.6 : 0.9);
+  for (let i = 0; i < logs; i++) p.push(slab(x + (i % 2) * 0.12, 0.31, z + (i % 2) * 0.12, 0, i * 0.32 - 0.4, 0, i % 2 ? '#6d4527' : '#7d5130'));
+  let top = y - 0.45,
+    rise = Math.tan(a) * (z / 2),
+    len = half / Math.cos(a);
+  for (let s of [1, -1]) {
+    let c = [top + rise - (Math.sin(a) * len) / 2, (s * half) / 2];
+    p.push([new THREE.BoxGeometry(x + 1.8, 0.2, len), '#4a3626', M4(0, c[0], c[1], s * a)], [new THREE.BoxGeometry(x + 1.7, big ? 0.7 : 0.45, len * 0.97), '#f4f8fc', M4(0, c[0] + (big ? 0.5 : 0.36), c[1], s * a)]);
+    let g = new THREE.BufferGeometry(),
+      e = (s * x) / 2,
+      tri = [e, top, s * (z / 2), e, top, -s * (z / 2), e, top + rise, 0];
+    g.setAttribute('position', new THREE.Float32BufferAttribute(tri, 3));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0.5, 1], 2));
+    p.push([g, '#7d5130']);
+  }
+  for (let k = -(big ? 4 : 1); k <= (big ? 4 : 1); k++)
+    for (let f = 0; f < (big ? 2 : 1); f++) for (let s of [1, -1]) p.push(slab(1.25, 1.3, 0.1, k * 2.3, 1.35 + f * 2.9, s * (z / 2 + 0.07), '#e9e2d2'), slab(1.05, 1.1, 0.12, k * 2.3, 1.35 + f * 2.9, s * (z / 2 + 0.08), '#e8b866'));
+  p.push(slab(big ? 1.8 : 0.9, y + rise + 1.6, 1.1, x * 0.3, (y + rise + 1.6) / 2 - 0.6, z * 0.12, '#77716a'));
+  big && p.push(slab(x + 4, 0.3, 4, 0, 0.5, z / 2 + 2, '#6a4a2e'));
+  return bake(p);
+}
+
+function skiHill(w, R, spot, paint) {
+  let t = w.t,
+    [ax, az, bx, bz] = t.def.lift,
+    L = Math.hypot(bx - ax, bz - az),
+    ry = Math.atan2(bx - ax, bz - az),
+    sx = Math.cos(ry),
+    sz = -Math.sin(ry),
+    on = (k) => [lerp(ax, bx, k), lerp(az, bz, k)],
+    tops = [],
+    kit = [],
+    cable = [],
+    seat = [],
+    n = Math.round(L / 36);
+  for (let i = 0; i <= n; i++) {
+    /* a pylon moves along the line until it stands clear of the track */
+    for (let d of [0, 5, -5, 10, -10, 15, -15]) {
+      let k = i / n + (i && i < n ? d / L : 0),
+        [x, z] = on(k);
+      if (i && i < n && !w.free(x, z, 5)) continue;
+      let y = t.h(x, z),
+        h = i && i < n ? 11 : 6.2;
+      kit.push(pole([x, y - 1.5, z], [x, y + h, z], i && i < n ? 0.3 : 0.42, '#5f6b73'), slab(6, 0.34, 0.5, x, y + h, z, '#5f6b73', ry));
+      for (let s of [1, -1]) kit.push(slab(0.4, 0.3, 2.4, x + sx * s * 2.6, y + h + 0.28, z + sz * s * 2.6, '#24282c', ry));
+      tops.push([x, y + h + 0.42, z]);
+      w.obst.push({ x, z, r: 0.7 });
+      w.keep.push([x, z, i && i < n ? 4 : 12]);
+      break;
+    }
+  }
+  for (let i = 1; i < tops.length; i++)
+    for (let s of [1, -1]) {
+      let [a, b] = [tops[i - 1], tops[i]].map((p) => [p[0] + sx * s * 2.6, p[1], p[2] + sz * s * 2.6]),
+        sag = (k) => [lerp(a[0], b[0], k), lerp(a[1], b[1], k) - 4 * k * (1 - k) * 0.9, lerp(a[2], b[2], k)];
+      for (let k = 0; k < 6; k++) cable.push(pole(sag(k / 6), sag((k + 1) / 6), 0.035, '#1c1f22'));
+      let m = Math.max(1, Math.round(Math.hypot(b[0] - a[0], b[2] - a[2]) / 13));
+      for (let k = 0; k < m; k++) {
+        let p = sag((k + 0.5) / m);
+        seat.push({ x: p[0], y: p[1], z: p[2], ry: ry + (s > 0 ? 0 : Math.PI), c: k % 2 ? '#d0312a' : '#2a62b8' });
+      }
+    }
+  for (let [k, e] of [[0, 1], [1, -1]]) {
+    let [x, z] = on(k),
+      y = t.h(x, z);
+    kit.push(slab(7.6, 3, 9, x, y + 7.6, z, '#b3382c', ry), slab(8, 0.5, 9.4, x, y + 9.3, z, '#f4f8fc', ry), slab(2.6, 2.6, 2.6, x + sx * 6.5, y + 1, z + sz * 6.5, '#7d5130', ry), slab(3, 0.4, 3, x + sx * 6.5, y + 2.5, z + sz * 6.5, '#f4f8fc', ry));
+    for (let q of [-3.2, 3.2]) for (let u of [-3.6, 3.6]) kit.push(pole([x + sx * q + Math.sin(ry) * u, y - 1, z + sz * q + Math.cos(ry) * u], [x + sx * q + Math.sin(ry) * u, y + 6.2, z + sz * q + Math.cos(ry) * u], 0.16, '#5f6b73'));
+    w.obst.push({ x, z, r: 4 });
+  }
+  let m = new THREE.Mesh(bake([...kit, ...cable]), paint);
+  m.castShadow = !0;
+  w.g.add(m);
+  many(w, bake([pole([0, 0, 0], [0, -2.1, 0], 0.035, '#3a4046'), slab(1.9, 0.09, 0.5, 0, -2.75, 0.1, '#ffffff'), slab(1.9, 0.62, 0.07, 0, -2.4, -0.16, '#ffffff'), pole([-0.95, -2.1, -0.1], [0.95, -2.1, -0.1], 0.03, '#3a4046'), pole([-0.95, -2.1, -0.1], [-0.95, -2.7, -0.1], 0.03, '#3a4046'), pole([0.95, -2.1, -0.1], [0.95, -2.7, -0.1], 0.03, '#3a4046')]), paint, seat, 420);
+  let huts = [];
+  for (let k = 0; k < 900 && huts.length < 6; k++) {
+    let x = (R() - 0.5) * (t.def.size[0] - 30),
+      z = (R() - 0.5) * (t.def.size[1] - 30),
+      ys = [[-5, -4], [5, -4], [5, 4], [-5, 4]].map(([a, b]) => t.h(x + a, z + b));
+    if (Math.max(...ys) - Math.min(...ys) > 2 || !w.free(x, z, 13) || t.P[t.cell(x, z)] > 0.02 || huts.some((p) => Math.hypot(p.x - x, p.z - z) < 45) || w.keep.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + 9)) continue;
+    huts.push(Object.assign(spot(x, z, R() * 6.28), { y: Math.min(...ys) + 0.35 }));
+    w.keep.push([x, z, 9]);
+    w.obst.push({ x, z, r: 4.2 });
+  }
+  many(w, cabinShape(!1), paint, huts, 480);
+  let X = -t.def.size[0] / 2 - 26,
+    lodge = new THREE.Mesh(cabinShape(!0), paint);
+  lodge.position.set(X, Math.min(t.nat(X - 8, -112), t.nat(X + 8, -88), t.nat(X, -100)) + 0.4, -100);
+  lodge.rotation.y = Math.PI / 2;
+  lodge.castShadow = !0;
+  w.g.add(lodge);
+  w.keep.push([X, -100, 20]);
+}
+
+/* the desert: a water tower, a wind pump and an old wooden shed */
+function outpost(w, R, spot, paint) {
+  let t = w.t,
+    find = (clear) => {
+      for (let k = 0; k < 900; k++) {
+        let x = (R() - 0.5) * (t.def.size[0] - 50),
+          z = (R() - 0.5) * (t.def.size[1] - 50),
+          d = Math.abs(t.h(x + 5, z) - t.h(x - 5, z)) + Math.abs(t.h(x, z + 5) - t.h(x, z - 5));
+        if (d > 1.3 || !w.free(x, z, clear) || t.P[t.cell(x, z)] > 0.02 || w.keep.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + clear - 3)) continue;
+        w.keep.push([x, z, clear - 2]);
+        return spot(x, z, R() * 6.28);
+      }
+    },
+    put = (geo, p, r) => {
+      if (!p) return;
+      let m = new THREE.Mesh(geo, paint);
+      m.position.set(p.x, p.y, p.z);
+      m.rotation.y = p.ry;
+      m.castShadow = !0;
+      w.g.add(m);
+      w.obst.push({ x: p.x, z: p.z, r });
+    },
+    tank = [[new THREE.CylinderGeometry(2.5, 2.5, 4, 18), '#8b5c3a', M4(0, 10.2, 0)], [new THREE.ConeGeometry(2.9, 1.5, 18), '#5d4a3c', M4(0, 12.95, 0)], slab(5.6, 0.24, 5.6, 0, 8.1, 0, '#5a3d28')];
+  for (let y of [8.9, 10.2, 11.5]) tank.push([new THREE.CylinderGeometry(2.54, 2.54, 0.12, 18), '#3a3431', M4(0, y, 0)]);
+  for (let [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) {
+    tank.push(pole([a * 2.7, -0.8, b * 2.7], [a * 1.9, 8.1, b * 1.9], 0.15, '#6a4a30'));
+    tank.push(pole([a * 2.5, 1.2, b * 2.5], [-b * 2.1, 5.6, a * 2.1], 0.06, '#4b3626'), pole([-b * 2.5, 1.2, a * 2.5], [a * 2.1, 5.6, b * 2.1], 0.06, '#4b3626'));
+  }
+  put(bake(tank), find(16), 3);
+  let pump = [[new THREE.CylinderGeometry(1.7, 1.7, 0.9, 16, 1, !1), '#7d8488', M4(4, 0.4, 0)]];
+  for (let [a, b] of [[1, 1], [1, -1], [-1, -1], [-1, 1]]) pump.push(pole([a * 1.3, -0.5, b * 1.3], [a * 0.12, 9.6, b * 0.12], 0.05, '#a9adae'));
+  for (let y = 1; y < 9; y += 1.6) {
+    let k = lerp(1.3, 0.12, (y + 0.5) / 10.1);
+    for (let [a, b, c, d] of [[1, 1, 1, -1], [1, -1, -1, -1], [-1, -1, -1, 1], [-1, 1, 1, 1]]) pump.push(pole([a * k, y, b * k], [c * k, y, d * k], 0.03, '#a9adae'));
+  }
+  for (let i = 0; i < 14; i++) pump.push([new THREE.BoxGeometry(0.42, 1.25, 0.03), i % 2 ? '#c6cacb' : '#a9adae', M4(0, 9.7, 0.55, 0, 0, (i / 14) * 6.283).multiply(M4(0, 0.95, 0, 0, 0.45))]);
+  pump.push(slab(0.05, 0.9, 1.6, 0, 9.7, -1.5, '#b3382c'), pole([0, 9.7, 0.55], [0, 9.7, -1.2], 0.05, '#7d8488'));
+  put(bake(pump), find(15), 1.8);
+  let shed = [];
+  for (let i = 0; i < 18; i++) for (let s of [1, -1]) shed.push(slab(0.46, 3.1 + (i % 3) * 0.05, 0.1, -4.3 + i * 0.5, 1.2, s * 2.6, ['#7a604a', '#8c705a', '#6b5442'][i % 3]));
+  for (let i = 0; i < 10; i++) for (let s of [1, -1]) shed.push(slab(0.1, 3.9, 0.5, s * 4.45, 1.5, -2.4 + i * 0.52, ['#8c705a', '#6b5442'][i % 2]));
+  for (let s of [1, -1]) shed.push([new THREE.BoxGeometry(9.8, 0.1, 3.4), '#8d5236', M4(0, 3.35, s * 1.45, s * 0.36)]);
+  shed.push(slab(2.4, 2.4, 0.14, 0, 0.9, 2.64, '#2b221c'));
+  put(bake(shed), find(17), 4.5);
+}
+
+/* sandstone: towers with bands of colour, and weathered boulders at their feet */
+function desertRocks(w, inst, scatter, vc, R) {
+  let bands = ['#b5613a', '#c9774a', '#a3502f', '#d08d5c', '#bb6a42', '#e0a878'],
+    tower = (H, r0, seed) => {
+      let P = [],
+        C = [],
+        I = [],
+        n = 18,
+        m = 22,
+        c = new THREE.Color();
+      for (let j = 0; j <= m; j++)
+        for (let i = 0; i <= n; i++) {
+          let k = j / m,
+            a = ((i % n) / n) * 6.283,
+            ledge = 0.82 + 0.3 * vnoise(k * 9, seed, 3) - 0.42 * k ** 1.6 + 0.75 * Math.max(0, 0.2 - k) * 4 * 0.5,
+            r = j === m ? 0 : r0 * ledge * (0.72 + 0.56 * vnoise(Math.cos(a) * 1.6 + 7, Math.sin(a) * 1.6 + k * 1.3 + seed, 5)) * (j === m - 1 ? 0.8 : 1);
+          P.push(Math.cos(a) * r, H * Math.min(1, k * (m / (m - 1))) - 1, Math.sin(a) * r);
+          c.set(bands[Math.floor(vnoise(k * 14 + 3, seed, 8) * 5.99)]).multiplyScalar(0.86 + 0.28 * vnoise(i * 0.9, j * 0.8, seed));
+          C.push(c.r, c.g, c.b);
+        }
+      for (let j = 0; j < m; j++)
+        for (let i = 0; i < n; i++) {
+          let a = j * (n + 1) + i,
+            b = a + n + 1;
+          I.push(a, b, a + 1, b, b + 1, a + 1);
+        }
+      let g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
+      g.setIndex(I);
+      g.computeVertexNormals();
+      return bake([[g]]);
+    };
+  for (let [H, r, n, clear, s] of [[15, 5.2, 7, 17, 2], [9, 3.4, 9, 13, 5], [4.2, 3, 26, 11, 9], [2, 1.7, 90, 8, 13]]) inst(tower(H, r, s), vc, scatter(n, clear), [0.75, 1.3], r * 0.95, 0.3);
+}
+
 function woods(w, inst, scatter, outer, lm, hi, R) {
   let t = w.t,
     low = (x, z) => t.nat(x, z),
@@ -474,11 +656,20 @@ function woods(w, inst, scatter, outer, lm, hi, R) {
     wide = treeGeo(R, !1),
     pine = coniferGeo(R),
     rim = (l) => l.filter(([x, z]) => Math.max(Math.abs(x) - X + 52, Math.abs(z) - Z + 40) > 0 || R() < 0.3);
-  inst(tall, lm, rim(scatter(430 * hi, 9, 0.5)), [0.85, 1.5], 0.28, 0.15);
-  inst(wide, lm, rim(scatter(300 * hi, 9, 0.46)), [0.8, 1.35], 0.28, 0.15);
-  inst(pine, lm, rim(scatter(150 * hi, 10, 0.56)), [0.8, 1.35], 0.3, 0.25);
+  if (t.def.env === 'snow') {
+    inst(pine, lm, scatter(620 * hi, 8, 0.42), [0.6, 1.5], 0.3, 0.25);
+    inst(pine, lm, scatter(160 * hi, 7.5), [0.25, 0.6], 0.2, 0.15);
+    inst(pine, lm, outer(1000 * hi), [0.8, 1.7], 0, 1, !1, low);
+    return inst(new THREE.DodecahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#8d9298', roughness: 0.95, flatShading: !0 }), scatter(110, 8), [0.4, 1.7], 0.7, 0.35);
+  }
+  /* a bigger piece of land gets more trees, and they stand well back from the track */
+  let area = (X * Z) / 50000,
+    room = 15;
+  inst(tall, lm, rim(scatter(330 * hi * area, room, 0.5)), [0.85, 1.5], 0.28, 0.15);
+  inst(wide, lm, rim(scatter(230 * hi * area, room, 0.46)), [0.8, 1.35], 0.28, 0.15);
+  inst(pine, lm, rim(scatter(110 * hi * area, room, 0.56)), [0.8, 1.35], 0.3, 0.25);
   inst(tall, lm, outer(620 * hi), [1, 1.7], 0, 0.8, !1, low);
   inst(wide, lm, outer(420 * hi), [1, 1.7], 0, 0.6, !1, low);
   inst(pine, lm, outer(260 * hi), [0.9, 1.6], 0, 1, !1, low);
-  inst(bushGeo(R), lm, scatter(330 * hi, 6.5, 0.45), [0.5, 1.4], 0, 0.1);
+  inst(bushGeo(R), lm, scatter(300 * hi * area, 10, 0.45), [0.5, 1.4], 0, 0.1);
 }

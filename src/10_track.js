@@ -266,7 +266,7 @@ const TRACKS = {
   },
   /* `real` maps are shaped like a real outdoor national: proper hills, a dirt track worn wide, ruts in the turns, braking bumps
      before them and choppy ground after them, banks along the edge and a race village. Size rules follow the FIM motocross
-     standards: a lap of 1.5 to 2 km, 80 to 120 m from the gate to the first turn with no jump in between, rolling waves 8 to 10 m
+     standards: 80 to 120 m from the gate to the first turn with no jump in between, rolling waves 8 to 10 m
      apart and no whoops. */
   clover: {
     env: 'meadow',
@@ -275,80 +275,70 @@ const TRACKS = {
     kind: 'National',
     blurb: 'Farmland national on a big hill. A steep climb, a long downhill, deep ruts and braking bumps you have to stand up for.',
     pts: [
-      [-170, -139, 18],
-      [17, -139, 17],
-      [21, -99, 15],
-      [-77, -103, 14],
-      [-73, -63, 14],
-      [54, -61, 20],
-      [104, -115, 17],
-      [184, -111, 19],
-      [186, 45, 18],
-      [122, 38, 14],
-      [111, -23, 14],
-      [54, -14, 15],
-      [56, 90, 16],
-      [153, 97, 14],
-      [150, 141, 15],
-      [-26, 139, 18],
-      [-31, 61, 15],
-      [-104, 73, 15],
-      [-111, 137, 15],
-      [-184, 132, 18],
-      [-181, 17, 16],
-      [-96, 10, 14],
-      [-97, -38, 14],
-      [-178, -45, 16],
+      [-275, -225, 24],
+      [40, -225, 26],
+      [46, -150, 22],
+      [-125, -152, 24],
+      [-120, -72, 24],
+      [85, -78, 30],
+      [165, -185, 26],
+      [290, -178, 30],
+      [295, 62, 30],
+      [92, 18, 26],
+      [80, 128, 26],
+      [240, 165, 24],
+      [225, 238, 26],
+      [-55, 230, 30],
+      [-78, 95, 28],
+      [-285, 122, 34],
+      [-222, -8, 40],
+      [-290, -112, 40],
     ],
-    size: [500, 400],
-    width: 5.6,
-    startAt: 24,
+    size: [700, 600],
+    width: 7.2,
+    startAt: 112,
     hills: 5,
     /* the big shapes of the land: x, z, height, how wide each way */
     land: [
-      [105, 92, 27, 86, 64],
-      [-152, 84, 13, 60, 62],
-      [196, -36, 6, 46, 50],
-      [-6, -22, -4, 60, 46],
-      [0, 235, 20, 260, 60],
+      [165, 145, 30, 130, 95],
+      [-225, 110, 14, 88, 85],
+      [292, -60, 7, 65, 72],
+      [-10, -40, -4, 92, 66],
+      [0, 350, 22, 380, 85],
     ],
-    blend: 10,
+    blend: 15,
     ang: 24,
     seed: 88,
     soil: 'meadow',
     laps: 2,
-    big: 1.2,
+    big: 1.4,
     /* flat ground beside the track: the race village and the car park */
     yards: [
-      [-60, -178, 270, 26, 'pits'],
-      [-222, 40, 30, 190, 'cars'],
+      [-90, -276, 360, 28, 'pits'],
+      [-332, 0, 30, 240, 'cars'],
     ],
     /* one line for each straight: '.14' is a run of 14 m, then what is built there */
     seq: [
       '',
-      '.13 B15',
-      '.22 T20 .10 V3',
-      '.9 Y3',
-      '.12 U13',
-      '.14 D17 .15 B22',
       '',
+      '.32 B20',
       '',
+      '.34 T23 .34 S',
+      '.26 V5',
+      '.17 U12',
+      '.24 D18 .32 B22',
+      '.30 S .30 D15',
       '',
-      '.30 S',
-      '.14 D15',
-      '.26 T23 .18 B18',
-      '.11 S',
+      '.34 B18',
       '',
+      '.40 T28 .46 B24',
+      '.20 D14',
+      '.30 U14',
       '',
-      '.11 S',
-      '.14 D18',
-      '.8 Y3',
-      '',
-      '.10 D11',
-      '.14 B17',
+      '.28 S',
+      '.22 Y3',
       '',
     ],
-    swells: [[1402, 1.7, 36]],
   },
   frost: {
     env: 'snow',
@@ -489,7 +479,7 @@ class Track {
   }
   hills(d, x, z) {
     let y = (fbm(x * 0.011 + 40, z * 0.011 + 40, d.seed, 3) - 0.5) * d.hills * 2 + (fbm(x * 0.06, z * 0.06, d.seed + 9, 2) - 0.5) * 0.7;
-    for (let [a, b, h, rx, rz] of d.land) y += h * Math.exp(-(((x - a) / rx) ** 2) - ((z - b) / rz) ** 2);
+    for (let [a, b, h, rx, rz, p = 1] of d.land) y += h * Math.exp(-((((x - a) / rx) ** 2 + ((z - b) / rz) ** 2) ** p));
     return y;
   }
   /* how much a spot belongs to one of the yards, 0 to 1 */
@@ -525,9 +515,10 @@ class Track {
       whoops = 0;
     return st.map(([a, e], si) => {
       let out = [],
-        s = si ? ri(sx ? 5 : 8, sx ? 9 : 18) : sx ? 60 : 84,
+        s = si ? ri(sx ? 5 : d.real ? 24 : 8, sx ? 9 : d.real ? 36 : 18) : sx ? 60 : 84,
         L = e - a;
-      if (L < 24) return out;
+      /* real maps: no jump before the first turn, and room to land and brake on the ground before every other one */
+      if (L < 24 || (d.real && !si)) return out;
       out.push('.' + s);
       for (let k = 0; k < 9; k++) {
         let room = L - s;
@@ -537,15 +528,15 @@ class Track {
             ['S', 11, sx ? 1.1 : 0.8],
             ['R' + ri(3, 5), 34, sx ? 1.2 : 0.5],
           ],
-          D = sx ? ri(8, 13) : ri(12, 19 * b);
+          D = sx ? ri(8, 13) : ri(12, d.real ? 20 : 19 * b);
         opt.push(['D' + D, 13 + D + 8, 2]);
         let Bt = sx ? ri(8, 15) : ri(13, 24 * b);
         opt.push(['B' + Bt, 14 + Bt + 9, 2]);
-        let T = sx ? ri(18, 25) : ri(20, 28 * b);
+        let T = sx ? ri(18, 25) : ri(20, d.real ? 25 : 28 * b);
         run > 14 && opt.push(['T' + T, 16 + T + 10, 2.4]);
         let Up = sx ? ri(8, 11) : ri(12, 18 * b);
-        (opt.push(['U' + Up, 14 + Up + 12, 1.4]), whoops < (sx ? 2 : 1) && room > 40 && opt.push(['W' + ri(8, 12), 42, sx ? 2 : 1]));
-        let fit = opt.filter((o) => o[1] < room - 4 && o[0][0] !== last);
+        (opt.push(['U' + Up, 14 + Up + 12, 1.4]), d.real ? opt.push(['V' + ri(3, 4), 38, 1], ['Y3', 28, 1]) : whoops < (sx ? 2 : 1) && room > 40 && opt.push(['W' + ri(8, 12), 42, sx ? 2 : 1]));
+        let fit = opt.filter((o) => o[1] < room - (d.real ? 30 : 4) && o[0][0] !== last);
         if (!fit.length) break;
         let w = R() * fit.reduce((q, o) => q + o[2], 0),
           p = fit[0];
@@ -555,7 +546,7 @@ class Track {
             break;
           }
         (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++);
-        let gap = ri(sx ? 5 : 11, sx ? 11 : 20);
+        let gap = ri(sx ? 5 : d.real ? 30 : 11, sx ? 11 : d.real ? 44 : 20);
         (out.push('.' + gap), (s += p[1] + gap));
       }
       return out;
@@ -677,7 +668,7 @@ class Track {
         if ((put(s, (x) => h * Math.pow(x / up, P), up), type === 'B')) put(lip, (x) => lerp(h, hl, x / gap), gap);
         else {
           /* real maps: the near side of the landing is a slope, not a wall, so a rider who comes up short gets a hard knock and rides on */
-          let back = d.real ? Math.min(7, gap * 0.36) : Math.min(3, gap * 0.3);
+          let back = d.real ? Math.min(12, gap * 0.43) : Math.min(3, gap * 0.3);
           if (
             (put(lip, (x) => h * Math.pow(1 - x / 2.2, 2) * (x < 2.2), 2.2),
             put(lip + gap - back, (x) => hl * (d.real ? Math.sin((Math.PI * x) / back / 2) : Math.pow(x / back, 1.4)), back),
@@ -781,8 +772,8 @@ class Track {
       g = Math.max(0, Math.cos((2 * Math.PI * (o + way)) / 1.85)) ** 1.6,
       deep = (0.35 + 0.65 * vnoise(s * 0.06, Math.round((o + way) / 1.85) * 3.1, 35)) * (0.03 * (1 - turn) + 0.115 * turn) * (1 - 0.8 * jump);
     y -= g * deep * inside;
-    /* loose soil thrown to the side builds a low bank along the edge */
-    y += 0.34 * Math.exp(-(((au - w - 0.75) / 0.62) ** 2)) * (0.35 + 0.65 * vnoise(s * 0.13, u > 0 ? 2 : 8, 36)) * (1 - turn) * (1 - jump);
+    /* loose soil thrown to the side builds a low bank along the edge. Snow gets ploughed into a higher one */
+    y += (this.def.env === 'snow' ? 0.62 : 0.34) * Math.exp(-(((au - w - 0.75) / 0.62) ** 2)) * (0.35 + 0.65 * vnoise(s * 0.13, u > 0 ? 2 : 8, 36)) * (1 - turn) * (1 - jump);
     return y;
   }
   field(d) {
@@ -803,7 +794,7 @@ class Track {
     d.real && (this.chew(), (this.E = new Float32Array(nx * nz)));
     d.yards && (this.P = new Float32Array(nx * nz));
     let best = new Float32Array(nx * nz).fill(1e9),
-      R = d.width + 16;
+      R = d.width + Math.max(16, d.blend + 6);
     for (let i = 0; i < N; i += 2) {
       let cx = this.X[i],
         cz = this.Z[i],

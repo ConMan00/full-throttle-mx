@@ -576,7 +576,7 @@ class World {
           c: { value: C3(L.low) },
           sd: { value: V3(...L.dir).normalize() },
           sc: { value: C3(L.sun) },
-          alpine: { value: ['meadow', 'forest', 'snow'].includes(this.t.def.env) && !this.t.def.real ? 1 : 0 },
+          alpine: { value: ['meadow', 'forest', 'snow'].includes(this.t.def.env) && (!this.t.def.real || this.t.def.env === 'snow') ? 1 : 0 },
           peaks: { value: SURF.alps },
           panorama: { value: SURF.sky },
           tN: { value: noiseTex() },
@@ -760,7 +760,7 @@ void main(){
           o = v * 3;
         ((P[o] = gi2 * CELL + t.x0), (P[o + 1] = H[k] - dy), (P[o + 2] = gj2 * CELL + t.z0), (N[o] = -dx * q), (N[o + 1] = q), (N[o + 2] = -dz * q));
         /* on real maps the dirt runs out wide in some places and stops short in others */
-        let soft = t.def.real ? 4 + 13 * smooth(0.3, 0.75, vnoise(P[o] * 0.024, P[o + 2] * 0.024, 91)) : this.soft,
+        let soft = t.def.real ? (t.def.env === 'snow' ? 1.6 : 4) + (t.def.env === 'snow' ? 5 : 13) * smooth(0.3, 0.75, vnoise(P[o] * 0.024, P[o + 2] * 0.024, 91)) : this.soft,
           uu = t.U[k],
           s = t.S[k],
           w = s < 0 ? 0 : t.W[t.ix(s)];
@@ -847,8 +847,9 @@ void main(){
       pick = 0;
     for (let side of [1, -1])
       for (let s = 0, run = 0; s < t.len - 6; s += 5) {
-        let w0 = t.W[t.ix(s)] + (night ? 2.45 : 3.1),
-          w1 = t.W[t.ix(s + 4.9)] + (night ? 2.45 : 3.1);
+        let side0 = night ? 2.45 : t.def.real ? 4.6 : 3.1,
+          w0 = t.W[t.ix(s)] + side0,
+          w1 = t.W[t.ix(s + 4.9)] + side0;
         (t.at(s, side * w0, o1), t.at(s + 4.9, side * w1, o2));
         let k = t.K[t.ix(s + 2.5)],
           outer = -Math.sign(k) * -1 === side;
@@ -995,7 +996,7 @@ void main(){
       (put(sh2, new THREE.MeshStandardMaterial({ color: 2303792 }), [...fl, ...big]),
         put(
           bake([
-            [new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), t.def.real ? '#f0bd12' : '#f3f0ea', M4(0, 0.45, 0)],
+            [new THREE.CylinderGeometry(0.03, 0.03, 0.95, 6), t.def.real ? (t.def.env === 'snow' ? '#f0501a' : '#f0bd12') : '#f3f0ea', M4(0, 0.45, 0)],
             [new THREE.CylinderGeometry(0.034, 0.034, 0.16, 6), t.def.real ? '#fff3c4' : '#d7182a', M4(0, 0.8, 0)],
           ]),
           sh,
@@ -1051,7 +1052,7 @@ void main(){
       env === 'forest' || env === 'meadow' || env === 'snow')
     ) {
       let snow = env === 'snow',
-        lm = new THREE.MeshStandardMaterial({ map: leafTex(snow), alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide, color: t.def.real ? '#e3d3b4' : '#ffffff' }),
+        lm = new THREE.MeshStandardMaterial({ map: leafTex(snow), alphaTest: 0.45, roughness: 0.9, side: THREE.DoubleSide, color: t.def.real && !snow ? '#e3d3b4' : '#ffffff' }),
         hi = q > 1 ? 1 : 0.55,
         outer = (n) => {
           let a = [];
@@ -1084,6 +1085,7 @@ void main(){
             0.2,
           ));
     } else if (env === 'desert') {
+      t.def.real && desertRocks(this, inst, scatter, vc, R);
       let arm = (x, s) => [
         [new THREE.CapsuleGeometry(0.15, 0.5, 3, 8), '#5b7044', M4(x * 0.55, 1.35, 0, 0, 0, Math.PI / 2)],
         [new THREE.CapsuleGeometry(0.15, s, 3, 8), '#5b7044', M4(x * 0.85, 1.4 + s / 2, 0)],
