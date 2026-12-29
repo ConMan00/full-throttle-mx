@@ -168,7 +168,7 @@ const TRACKS = {
       [-312, -110, 36],
     ],
     size: [760, 690],
-    width: 6.8,
+    width: 8,
     startAt: 90,
     hills: 8,
     land: [
@@ -180,7 +180,7 @@ const TRACKS = {
     blend: 14,
     ang: 23,
     seed: 27,
-    soil: 'meadow',
+    soil: 'desert',
     laps: 2,
     yards: [
       [-60, -324, 350, 28, 'pits'],
@@ -191,18 +191,18 @@ const TRACKS = {
       '',
       '',
       '',
-      '.36 L',
-      '.18 U',
+      '.30 L',
+      '.16 U',
       '',
       '',
-      '.18 S',
+      '.16 S',
       '',
-      '.36 D',
+      '.34 D',
+      '',
       '.20 B',
-      '.20 X',
       '',
-      '.20 R',
-      '.26 T',
+      '.18 R',
+      '.24 T',
       '',
     ],
   },
@@ -268,7 +268,7 @@ const TRACKS = {
       [-312, 202, 32],
     ],
     size: [760, 590],
-    width: 7.4,
+    width: 8,
     startAt: 95,
     hills: 6,
     land: [
@@ -293,16 +293,16 @@ const TRACKS = {
       '',
       '',
       '',
-      '.20 S',
-      '',
-      '.18 B',
-      '.18 R',
-      '',
-      '.36 L',
+      '.18 S',
       '',
       '',
-      '.30 U',
-      '.24 T',
+      '.16 D',
+      '',
+      '.32 L',
+      '',
+      '',
+      '.28 U',
+      '.20 T',
       '',
       '',
       '',
@@ -704,16 +704,16 @@ class Track {
         /* on real maps only the kind is dealt, the size comes from the run-up. At most two big ones a lap */
         if (d.real)
           opt = [
-            ['L', 60, bigs < 2 && L > 125 ? 5 : 0],
-            ['B', 46, 1.6],
-            ['D', 46, 1.8],
-            ['T', 50, 1.6],
-            ['U', 50, 1.3],
-            ['X', 58, 1.5],
-            ['S', 42, 1.2],
-            ['R', 52, 1.3],
+            ['L', 104, bigs < 2 ? 5 : 0],
+            ['B', 84, 1.6],
+            ['D', 82, 1.8],
+            ['T', 88, 1.6],
+            ['U', 86, 1.3],
+            ['X', 96, 1.5],
+            ['S', 78, 1.2],
+            ['R', 80, 1.3],
           ];
-        let fit = opt.filter((o) => o[1] < room - (d.real ? 24 : 4) && o[0][0] !== last);
+        let fit = opt.filter((o) => o[1] < room + (d.real ? 6 : -4) && o[0][0] !== last);
         if (!fit.length) break;
         let w = R() * fit.reduce((q, o) => q + o[2], 0),
           p = fit[0];
@@ -724,7 +724,7 @@ class Track {
           }
         (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++, last === 'L' && bigs++);
         let gap = ri(sx ? 5 : d.real ? 38 : 11, sx ? 11 : d.real ? 52 : 20);
-        (out.push('.' + gap), (s += p[1] + gap));
+        (out.push('.' + gap), (s += (d.real ? p[1] - 34 : p[1]) + gap));
       }
       return out;
     });
@@ -835,12 +835,12 @@ class Track {
       tan = Math.tan((d.ang * Math.PI) / 180),
       P = 1.7,
       face = (h) => (P * h) / tan,
-      /* Real maps: every jump is made to fit the speed of a rider who holds the gas all the way. Measured on a 250: it leaves a turn
-         at about 60 km/h and gains speed at this rate. The gap ends a little before the spot where that rider comes down */
-      from = [0, 280],
+      /* Real maps: every jump is made for full speed. A 250 that carries its speed through the turn and holds the gas open comes down
+         at the start of the landing, and a 450 further down the same slope. After it there is room to brake for the next turn */
+      from = [0, 305],
       climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
       /* going down helps a bike at full speed much less than going up costs it */
-      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 730)),
+      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 710)),
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
@@ -853,21 +853,21 @@ class Track {
          on: how far past the start of the landing the full gas rider comes down, k: ramp angles to try, steepest first */
       KIND = {
         /* the big one: a tabletop with a long landing slope */
-        L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.4 + 2.5, on: 10.5, far: 54, k: [1, 0.84] },
+        L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.6 + 4, on: 5, far: 62, k: [1, 0.84] },
         /* tabletop with a short, steep back side */
-        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 2.9 + 1.5, on: 7, far: 54, k: [1, 0.84, 0.7, 0.58] },
+        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 3.8 + 3, on: 3, far: 60, k: [1, 0.84, 0.7, 0.58] },
         /* open double: nothing in between */
-        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 3.6 + 2, on: 6, far: 30, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
+        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 4 + 3, on: 3, far: 34, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
         /* triple: open, with one or two smaller humps in the hole */
-        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 3.6 + 2, on: 6.5, far: 31, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
+        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 4 + 3, on: 4, far: 34, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
         /* step-up: onto a bank that stays high for a while and then runs out */
-        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 4, far: 27, k: [1, 0.84, 0.7, 0.58], back: 12 },
+        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 2, far: 30, k: [1, 0.84, 0.7, 0.58], back: 12 },
         /* step-down: off a raised deck to a low landing */
-        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 3, on: 11, far: 37, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
+        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 5, on: 9, far: 46, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
         /* single: one ramp, land on the flat */
-        S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 36, k: [0.5] },
+        S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 44, k: [0.5] },
         /* rhythm: four humps in a row. Full gas clears the second one, a slower rider takes them one by one */
-        R: { h: [1.3, 0], hl: [1.15, 0], dn: (y) => y * 4 + 1, on: 2, far: 28, k: [0.66, 0.56, 0.47], back: 6 },
+        R: { h: [1.3, 0], hl: [1.15, 0], dn: (y) => y * 4 + 1, on: 2, far: 34, k: [0.66, 0.56, 0.47], back: 6 },
       },
       fitted = (s, e, type, less) => {
         let K = KIND[type],
@@ -882,7 +882,7 @@ class Track {
             m = K.k.length > 1 ? lerp(1, k, 0.7) : 1,
             of = (g) => [(K.h[0] + K.h[1] * g) * m, (K.hl[0] + K.hl[1] * g) * m],
             best = 0;
-          for (let gap = 12; gap <= (type === 'B' || type === 'L' ? K.far : 60); gap += 0.5) {
+          for (let gap = 12; gap <= (type === 'B' || type === 'L' ? K.far : 66); gap += 0.5) {
             let [h, hl] = of(gap),
               lip = s0 + (P * h) / Math.tan(ang);
             if (need(lip, ang, hl * 0.6 - h - deck, gap + K.on, type) > held(lip)) break;
@@ -901,7 +901,8 @@ class Track {
             land = lip + gap,
             dn = K.dn(hl),
             end = land + (type === 'R' ? gap / 2 + 7 : dn);
-          if (end + (type === 'U' ? 12 : 30) > e) continue;
+          /* a fast rider lands about 10 m down the slope and needs 40 m more to slow down */
+          if (Math.max(end + 14, land + 50) > e) continue;
           if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
           put(s0, (x) => deck + h * Math.pow(x / up, P), up);
           if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
@@ -914,7 +915,7 @@ class Track {
           if (type === 'R') (hump(lip + gap / 2, 1.05, 10), hump(land + gap / 2, 0.8, 11));
           if (type === 'U') put(land, (x) => hl * (1 - smooth(13, 30, x)), 30);
           else if (hl) put(land, (x) => hl * Math.pow(1 - x / dn, 1.35), dn);
-          let fast = held(lip) * (type === 'R' || type === 'X' ? 0.87 : 0.95);
+          let fast = held(lip) * (type === 'R' || type === 'X' ? 0.84 : 0.93);
           from = [end + 2, fast * fast];
           this.jumps.push({ si, ti, s, lip, land, end, h: h + deck, gap, v: type === 'S' ? fast * 0.92 : need(lip, ang, hl - h - deck, gap + Math.min(4, K.on * 0.6), type), type });
           return end;
@@ -952,7 +953,7 @@ class Track {
     (seq.forEach((line, q) => {
       if (((si = q), !st[si])) return;
       let [s, e] = st[si];
-      for (si === 0 && (s = 0), from = [s, 280], s += 3, ti = 0; ti < line.length; ti++) {
+      for (si === 0 && (s = 0), from = [s, 305], s += 3, ti = 0; ti < line.length; ti++) {
         let tok = line[ti],
           c = tok[0],
           v = parseFloat(tok.slice(1)),
@@ -963,7 +964,11 @@ class Track {
         }
         let at = s;
         if (d.real && KIND[c]) {
-          s = fitted(at, e, c, Math.min(0, v || 0)) || s;
+          /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
+          let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? at : Math.max(st[si][0] + 13, at - 30),
+            done = 0;
+          for (let kind of [c, 'D', 'B', 'S']) for (let q = at; q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
+          s = done || s;
           continue;
         }
         if (c === 'D') {
