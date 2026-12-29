@@ -612,39 +612,49 @@ function outpost(w, R, spot, paint) {
 
 /* sandstone: towers with bands of colour, and weathered boulders at their feet */
 function desertRocks(w, inst, scatter, vc, R) {
-  let bands = ['#b5613a', '#c9774a', '#a3502f', '#d08d5c', '#bb6a42', '#e0a878'],
+  let bands = ['#a65c3a', '#b0683f', '#99502f', '#bd7a50', '#a9623c', '#c48a60'],
+    /* a blocky cliff with cracks down it, standing on a slope of its own rubble */
     tower = (H, r0, seed) => {
-      let P = [],
+      let n = 26,
+        m = 30,
+        ring = [],
+        P = [],
         C = [],
-        I = [],
-        n = 18,
-        m = 22,
-        c = new THREE.Color();
-      for (let j = 0; j <= m; j++)
-        for (let i = 0; i <= n; i++) {
-          let k = j / m,
-            a = ((i % n) / n) * 6.283,
-            ledge = 0.82 + 0.3 * vnoise(k * 9, seed, 3) - 0.42 * k ** 1.6 + 0.75 * Math.max(0, 0.2 - k) * 4 * 0.5,
-            r = j === m ? 0 : r0 * ledge * (0.72 + 0.56 * vnoise(Math.cos(a) * 1.6 + 7, Math.sin(a) * 1.6 + k * 1.3 + seed, 5)) * (j === m - 1 ? 0.8 : 1);
-          P.push(Math.cos(a) * r, H * Math.min(1, k * (m / (m - 1))) - 1, Math.sin(a) * r);
-          c.set(bands[Math.floor(vnoise(k * 14 + 3, seed, 8) * 5.99)]).multiplyScalar(0.86 + 0.28 * vnoise(i * 0.9, j * 0.8, seed));
-          C.push(c.r, c.g, c.b);
+        c = new THREE.Color(),
+        tall = H > 6;
+      for (let j = 0; j <= m; j++) {
+        let k = j / m,
+          foot = tall ? 0.3 : 0,
+          y = H * Math.min(1, k * (m / (m - 1))) - 1,
+          up = clamp((k - foot) / (1 - foot), 0, 1),
+          step = Math.floor(vnoise(Math.floor(k * 11), seed, 3) * 4) / 4,
+          base = k < foot ? 1.9 - 0.95 * (k / foot) ** 0.6 : (tall ? 0.95 - 0.2 * up : 1 - 0.45 * k * k) + 0.09 * (step - 0.5),
+          row = [];
+        for (let i = 0; i < n; i++) {
+          let a = (i / n) * 6.283,
+            sq = 1 / Math.max(Math.abs(Math.cos(a + seed)), Math.abs(Math.sin(a + seed)), 0.76),
+            crack = k < foot ? 0 : 0.2 * Math.max(0, vnoise(i * 0.95, seed, 1) - 0.55) * 2.2,
+            rr = j === m ? 0 : r0 * (base * (0.62 + 0.24 * sq + 0.3 * vnoise(Math.cos(a) * 1.7 + 7, Math.sin(a) * 1.7 + seed, 5)) - crack + 0.09 * (vnoise(i * 1.7, j * 1.3, seed) - 0.5));
+          row.push([Math.cos(a) * rr, y + (j > m - 3 && j < m ? 0.5 * vnoise(i, seed, 2) : 0), Math.sin(a) * rr]);
         }
+        ring.push(row);
+      }
       for (let j = 0; j < m; j++)
         for (let i = 0; i < n; i++) {
-          let a = j * (n + 1) + i,
-            b = a + n + 1;
-          I.push(a, b, a + 1, b, b + 1, a + 1);
+          let i2 = (i + 1) % n,
+            q = [ring[j][i], ring[j + 1][i], ring[j][i2], ring[j + 1][i], ring[j + 1][i2], ring[j][i2]],
+            k = j / m;
+          c.set(tall && k < 0.28 ? '#b87a50' : bands[Math.floor(vnoise(k * 17 + 3, seed, 8) * 5.99)]).multiplyScalar(0.84 + 0.3 * vnoise(i * 1.9, j * 1.7, seed));
+          for (let p of q) P.push(...p), C.push(c.r, c.g, c.b);
         }
       let g = new THREE.BufferGeometry();
       g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
       g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3));
       g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array((P.length / 3) * 2), 2));
-      g.setIndex(I);
       g.computeVertexNormals();
       return bake([[g]]);
     };
-  for (let [H, r, n, clear, s] of [[15, 5.2, 7, 17, 2], [9, 3.4, 9, 13, 5], [4.2, 3, 26, 11, 9], [2, 1.7, 90, 8, 13]]) inst(tower(H, r, s), vc, scatter(n, clear), [0.75, 1.3], r * 0.95, 0.3);
+  for (let [H, r, n, clear, s] of [[19, 5.6, 8, 24, 2], [11, 4, 10, 20, 5], [4.2, 3, 26, 11, 9], [2, 1.7, 90, 8, 13]]) inst(tower(H, r, s), vc, scatter(n, clear), [0.75, 1.3], r * 0.95, 0.3);
 }
 
 function woods(w, inst, scatter, outer, lm, hi, R) {
@@ -657,8 +667,8 @@ function woods(w, inst, scatter, outer, lm, hi, R) {
     pine = coniferGeo(R),
     rim = (l) => l.filter(([x, z]) => Math.max(Math.abs(x) - X + 52, Math.abs(z) - Z + 40) > 0 || R() < 0.3);
   if (t.def.env === 'snow') {
-    inst(pine, lm, scatter(620 * hi, 8, 0.42), [0.6, 1.5], 0.3, 0.25);
-    inst(pine, lm, scatter(160 * hi, 7.5), [0.25, 0.6], 0.2, 0.15);
+    inst(pine, lm, scatter(760 * hi, 14, 0.42), [0.6, 1.5], 0.3, 0.25);
+    inst(pine, lm, scatter(220 * hi, 11), [0.25, 0.6], 0.2, 0.15);
     inst(pine, lm, outer(1000 * hi), [0.8, 1.7], 0, 1, !1, low);
     return inst(new THREE.DodecahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#8d9298', roughness: 0.95, flatShading: !0 }), scatter(110, 8), [0.4, 1.7], 0.7, 0.35);
   }
