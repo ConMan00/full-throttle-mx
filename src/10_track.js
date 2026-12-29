@@ -144,37 +144,67 @@ const TRACKS = {
   },
   timber: {
     env: 'forest',
+    real: !0,
+    level: !0,
     name: 'Timberline',
     kind: 'National',
-    blurb: 'Deep dark loam in a mountain forest. Big elevation, soft ruts and off-camber turns.',
+    blurb: 'A track cut through a mountain forest. A hard climb between the pines, dark soft dirt, and a fast run back down.',
     pts: [
-      [-122, -142, 20],
-      [60, -142, 17],
-      [88, -104, 16],
-      [18, -86, 14],
-      [30, -48, 14],
-      [140, -62, 20],
-      [152, 32, 22],
-      [74, 8, 14],
-      [50, 50, 14],
-      [132, 94, 17],
-      [92, 144, 20],
-      [-34, 122, 22],
-      [-20, 52, 15],
-      [-62, -22, 14],
-      [-128, 22, 15],
-      [-164, -58, 24],
+      [-232, -270, 28],
+      [114, -270, 26],
+      [167, -198, 25],
+      [34, -163, 24],
+      [57, -91, 24],
+      [266, -118, 30],
+      [289, 61, 32],
+      [141, 15, 24],
+      [95, 95, 24],
+      [251, 179, 28],
+      [175, 274, 30],
+      [-65, 232, 32],
+      [-38, 99, 25],
+      [-118, -42, 24],
+      [-243, 42, 25],
+      [-312, -110, 36],
     ],
-    size: [390, 350],
-    width: 5.8,
-    startAt: 14,
-    hills: 19,
-    blend: 9,
+    size: [760, 690],
+    width: 6.8,
+    startAt: 90,
+    hills: 8,
+    land: [
+      [200, 120, 25, 170, 150],
+      [-215, -40, 11, 100, 95],
+      [20, -20, -6, 90, 80],
+      [-60, 215, 6, 90, 70],
+    ],
+    blend: 14,
     ang: 23,
     seed: 27,
-    soil: 'loam',
-    laps: 3,
-    seq: ['.100 D12', '', '.20 T18', '.10 S', '', '', '.12 B10', '.10 S', '.14 D12 .14 S', '', '.22 T18', '.12 S', '.10 U12', '.14 W8'],
+    soil: 'meadow',
+    laps: 2,
+    yards: [
+      [-60, -324, 350, 28, 'pits'],
+      [346, -30, 28, 220, 'cars'],
+    ],
+    seq: [
+      '',
+      '',
+      '',
+      '',
+      '.36 L',
+      '.18 U',
+      '',
+      '',
+      '.18 S',
+      '',
+      '.36 D',
+      '.20 B',
+      '.20 X',
+      '',
+      '.20 R',
+      '.26 T',
+      '',
+    ],
   },
   colossus: {
     env: 'stadium',
@@ -214,74 +244,140 @@ const TRACKS = {
   },
   dunes: {
     env: 'coast',
+    real: !0,
     name: 'Dune Point',
     kind: 'National',
-    blurb: 'A beach race by the ocean. Fast sweepers, deep sand and the longest tabletops we could build.',
+    blurb: 'A beach race by the ocean. Up and over the dunes, through the palms, then flat out along the sand.',
     pts: [
-      [-190, -130, 30],
-      [60, -140, 26],
-      [110, -95, 24],
-      [190, -112, 28],
-      [196, 22, 34],
-      [112, -18, 24],
-      [60, -62, 22],
-      [-32, -52, 24],
-      [-10, 20, 26],
-      [100, 58, 28],
-      [148, 108, 26],
-      [60, 136, 28],
-      [-40, 90, 26],
-      [-102, 0, 24],
-      [-150, 60, 24],
-      [-122, 136, 24],
-      [-195, 126, 28],
+      [-304, -208, 34],
+      [96, -224, 30],
+      [176, -152, 28],
+      [304, -179, 32],
+      [314, 35, 38],
+      [179, -29, 28],
+      [96, -99, 28],
+      [-51, -83, 28],
+      [-16, 32, 30],
+      [160, 93, 32],
+      [237, 173, 30],
+      [96, 218, 32],
+      [-64, 144, 30],
+      [-163, 0, 28],
+      [-240, 96, 28],
+      [-195, 214, 28],
+      [-312, 202, 32],
     ],
-    size: [470, 370],
-    width: 7.2,
-    startAt: 14,
-    hills: 9,
-    blend: 11,
+    size: [760, 590],
+    width: 7.4,
+    startAt: 95,
+    hills: 6,
+    land: [
+      [-70, 70, 9, 70, 150],
+      [260, -60, 10, 60, 120],
+      [-250, -20, 8, 95, 60],
+      [70, -150, -3, 90, 50],
+    ],
+    /* where the beach starts to run down into the sea */
+    shore: 222,
+    blend: 14,
     ang: 23,
     seed: 41,
     soil: 'sand',
     laps: 2,
     big: 1.25,
+    yards: [
+      [-90, -270, 350, 28, 'pits'],
+      [361, -80, 26, 200, 'cars'],
+    ],
+    seq: [
+      '',
+      '',
+      '',
+      '.20 S',
+      '',
+      '.18 B',
+      '.18 R',
+      '',
+      '.36 L',
+      '',
+      '',
+      '.30 U',
+      '.24 T',
+      '',
+      '',
+      '',
+      '.20 X .44 L .44 D',
+      '',
+    ],
   },
   quarry: {
     env: 'quarry',
+    real: !0,
     name: 'Copper Pit',
     kind: 'National',
-    blurb: 'An old open mine. Long run-ups, monster gaps and step-ups carved between the terraces.',
+    blurb: 'An old open mine. Down into the pit, across the bottom, and back up over the terraces the diggers left behind.',
     pts: [
-      [-170, -150, 24],
-      [122, -150, 20],
-      [166, -92, 22],
-      [40, -92, 16],
-      [40, -56, 16],
-      [166, -40, 22],
-      [166, 62, 22],
-      [82, 42, 17],
-      [60, -10, 17],
-      [-40, -70, 20],
-      [-112, -60, 20],
-      [-60, 22, 20],
-      [30, 90, 20],
-      [150, 118, 18],
-      [122, 160, 18],
-      [-60, 152, 22],
-      [-100, 82, 20],
-      [-170, 102, 24],
+      [-272, -240, 30],
+      [195, -240, 28],
+      [266, -147, 30],
+      [75, -157, 25],
+      [75, -80, 25],
+      [266, -64, 30],
+      [266, 99, 30],
+      [131, 67, 24],
+      [90, -4, 24],
+      [-64, -112, 28],
+      [-179, -96, 28],
+      [-96, 35, 28],
+      [48, 144, 28],
+      [240, 189, 26],
+      [195, 258, 26],
+      [-96, 243, 30],
+      [-160, 131, 28],
+      [-272, 163, 34],
     ],
-    size: [430, 400],
-    width: 6.8,
-    startAt: 14,
-    hills: 15,
-    blend: 9,
+    size: [700, 650],
+    width: 7.2,
+    startAt: 95,
+    hills: 6,
+    land: [
+      [30, -20, -13, 170, 120, 2],
+      [-260, 60, 10, 110, 130, 2],
+      [230, 200, 9, 120, 80, 2],
+    ],
+    /* the ground goes up in steps this high */
+    terrace: 4,
+    blend: 13,
     ang: 24,
     seed: 63,
     soil: 'desert',
     laps: 2,
     big: 1.4,
+    yards: [
+      [-70, -298, 350, 28, 'pits'],
+      [324, 20, 26, 200, 'cars'],
+    ],
+    seq: [
+      '',
+      '',
+      '.22 S',
+      '',
+      '.32 U',
+      '.20 D',
+      '',
+      '',
+      '.20 X',
+      '',
+      '.20 B',
+      '.28 T',
+      '.24 R',
+      '',
+      '.36 L .44 S',
+      '.18 D',
+      '',
+      '.30 B .46 L',
+      '',
+    ],
   },
   /* `real` maps are shaped like a real outdoor national: proper hills, a dirt track worn wide, ruts in the turns, braking bumps
      before them and choppy ground after them, banks along the edge and a race village. Size rules follow the FIM motocross
@@ -419,8 +515,8 @@ const TRACKS = {
       '',
       '.18 X',
       '',
-      '',
       '.18 S',
+      '',
       '',
       '',
       '.18 R',
@@ -533,6 +629,9 @@ class Track {
     let B = new Float64Array(N);
     for (let i = 0; i < N; i++) B[i] = nat(this.X[i], this.Z[i]);
     this.B = d.land ? this.blur(B, 20, 3) : this.blur(B, 26, 3);
+    /* a level piece of ground for the gate */
+    if (d.level)
+      for (let i = 0, b0 = this.B[0], B1 = this.B.slice(); i < N; i++) this.B[i] = lerp(b0, B1[i], smooth(12, 62, Math.min(i, N - i) * this.ds));
     /* swells: long natural rolls the whole track goes over */
     for (let [at, h, l] of (!d.rev && d.swells) || [])
       for (let x = -l / 2; x < l / 2; x += this.ds) this.B[this.ix(at + x)] += h * Math.cos((Math.PI * x) / l) ** 2;
@@ -540,7 +639,12 @@ class Track {
   hills(d, x, z) {
     let y = (fbm(x * 0.011 + 40, z * 0.011 + 40, d.seed, 3) - 0.5) * d.hills * 2 + (fbm(x * 0.06, z * 0.06, d.seed + 9, 2) - 0.5) * 0.7;
     for (let [a, b, h, rx, rz, p = 1] of d.land) y += h * Math.exp(-((((x - a) / rx) ** 2 + ((z - b) / rz) ** 2) ** p));
-    return y;
+    if (d.terrace) {
+      let v = y / d.terrace,
+        f = Math.floor(v);
+      y = lerp(y, (f + smooth(0.2, 0.8, v - f)) * d.terrace, 0.8);
+    }
+    return d.shore ? Math.max(y, -5) - smooth(d.shore, d.shore + 90, z) * 15 : y;
   }
   /* how much a spot belongs to one of the yards, 0 to 1 */
   yard(x, z) {
@@ -734,7 +838,9 @@ class Track {
       /* Real maps: every jump is made to fit the speed of a rider who holds the gas all the way. Measured on a 250: it leaves a turn
          at about 60 km/h and gains speed at this rate. The gap ends a little before the spot where that rider comes down */
       from = [0, 280],
-      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - 14 * (this.B[this.ix(s)] - this.B[this.ix(from[0])]), 150, 730)),
+      climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
+      /* going down helps a bike at full speed much less than going up costs it */
+      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 730)),
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
@@ -751,13 +857,13 @@ class Track {
         /* tabletop with a short, steep back side */
         B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 2.9 + 1.5, on: 7, far: 54, k: [1, 0.84, 0.7, 0.58] },
         /* open double: nothing in between */
-        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 3.6 + 2, on: 6, far: 30, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 7 },
+        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 3.6 + 2, on: 6, far: 30, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
         /* triple: open, with one or two smaller humps in the hole */
-        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 3.6 + 2, on: 6.5, far: 31, k: [0.9, 0.78, 0.66, 0.56], back: 8 },
+        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 3.6 + 2, on: 6.5, far: 31, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
         /* step-up: onto a bank that stays high for a while and then runs out */
-        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 4, far: 27, k: [1, 0.84, 0.7, 0.58], back: 8 },
+        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 4, far: 27, k: [1, 0.84, 0.7, 0.58], back: 12 },
         /* step-down: off a raised deck to a low landing */
-        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 4 + 2, on: 9, far: 42, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
+        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 3, on: 11, far: 37, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
         /* single: one ramp, land on the flat */
         S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 36, k: [0.5] },
         /* rhythm: four humps in a row. Full gas clears the second one, a slower rider takes them one by one */
@@ -768,6 +874,8 @@ class Track {
           deck = K.deck || 0,
           s0 = deck ? s + 24 : s,
           long = !1;
+        /* a step-down on ground that already falls away drops too far to be cleared */
+        if (type === 'X' && this.B[this.ix(s)] - this.B[this.ix(s + 75)] > 3) return fitted(s, e, 'T', less);
         /* a short straight gets a flatter ramp, which throws the bike less far */
         for (let k of K.k) {
           let ang = (d.ang * k * Math.PI) / 180,
@@ -806,7 +914,7 @@ class Track {
           if (type === 'R') (hump(lip + gap / 2, 1.05, 10), hump(land + gap / 2, 0.8, 11));
           if (type === 'U') put(land, (x) => hl * (1 - smooth(13, 30, x)), 30);
           else if (hl) put(land, (x) => hl * Math.pow(1 - x / dn, 1.35), dn);
-          let fast = held(lip) * (type === 'R' ? 0.87 : 0.95);
+          let fast = held(lip) * (type === 'R' || type === 'X' ? 0.87 : 0.95);
           from = [end + 2, fast * fast];
           this.jumps.push({ si, ti, s, lip, land, end, h: h + deck, gap, v: type === 'S' ? fast * 0.92 : need(lip, ang, hl - h - deck, gap + Math.min(4, K.on * 0.6), type), type });
           return end;

@@ -320,7 +320,7 @@ function raceDay(w, R, place) {
     people.map((p) => Object.assign({}, p, { c: pick(['#ffffff', '#c9b6a8', '#e9e0d8', '#8f8078']) })),
     170,
   );
-  ({ meadow: farm, snow: skiHill, desert: outpost })[t.def.env]?.(w, R, spot, paint);
+  ({ meadow: farm, snow: skiHill, desert: outpost, forest: loggers })[t.def.env]?.(w, R, spot, paint);
 }
 
 /* the farm the track is built on */
@@ -466,7 +466,7 @@ function treeGeo(R, tall) {
 }
 
 /* the ski hill: a chairlift up to the summit, log cabins and a big lodge */
-function cabinShape(big) {
+function cabinShape(big, roof = '#f4f8fc') {
   let p = [],
     [x, y, z] = big ? [22, 6.4, 13] : [7, 2.9, 6],
     logs = Math.round(y / 0.32),
@@ -478,7 +478,7 @@ function cabinShape(big) {
     len = half / Math.cos(a);
   for (let s of [1, -1]) {
     let c = [top + rise - (Math.sin(a) * len) / 2, (s * half) / 2];
-    p.push([new THREE.BoxGeometry(x + 1.8, 0.2, len), '#4a3626', M4(0, c[0], c[1], s * a)], [new THREE.BoxGeometry(x + 1.7, big ? 0.7 : 0.45, len * 0.97), '#f4f8fc', M4(0, c[0] + (big ? 0.5 : 0.36), c[1], s * a)]);
+    p.push([new THREE.BoxGeometry(x + 1.8, 0.2, len), '#4a3626', M4(0, c[0], c[1], s * a)], [new THREE.BoxGeometry(x + 1.7, big ? 0.7 : 0.45, len * 0.97), roof, M4(0, c[0] + (big ? 0.5 : 0.36), c[1], s * a)]);
     let g = new THREE.BufferGeometry(),
       e = (s * x) / 2,
       tri = [e, top, s * (z / 2), e, top, -s * (z / 2), e, top + rise, 0];
@@ -562,6 +562,35 @@ function skiHill(w, R, spot, paint) {
   lodge.castShadow = !0;
   w.g.add(lodge);
   w.keep.push([X, -100, 20]);
+}
+
+/* the forest: log cabins, and stacks of cut logs along the edge of the trees */
+function loggers(w, R, spot, paint) {
+  let t = w.t,
+    find = (n, clear, apart) => {
+      let l = [];
+      for (let k = 0; k < 1200 && l.length < n; k++) {
+        let x = (R() - 0.5) * (t.def.size[0] - 40),
+          z = (R() - 0.5) * (t.def.size[1] - 40),
+          ys = [[-4, -4], [4, -4], [4, 4], [-4, 4]].map(([a, b]) => t.h(x + a, z + b));
+        if (Math.max(...ys) - Math.min(...ys) > 1.8 || !w.free(x, z, clear) || t.P[t.cell(x, z)] > 0.02 || l.some((p) => Math.hypot(p.x - x, p.z - z) < apart) || w.keep.some((p) => Math.hypot(p[0] - x, p[1] - z) < p[2] + 8)) continue;
+        l.push(Object.assign(spot(x, z, R() * 6.28), { y: Math.min(...ys) + 0.2 }));
+        w.keep.push([x, z, 7]);
+        w.obst.push({ x, z, r: 3.4 });
+      }
+      return l;
+    };
+  many(w, cabinShape(!1, '#4d5b3c'), paint, find(5, 15, 70), 480);
+  let pile = [];
+  for (let row = 0; row < 4; row++)
+    for (let k = 0; k < 6 - row; k++) {
+      let y = 0.2 + row * 0.62,
+        z = (k - (5 - row) / 2) * 0.72,
+        x = ((k * 7 + row * 3) % 5) * 0.12 - 0.24;
+      pile.push([new THREE.CylinderGeometry(0.35, 0.37, 7, 9), ['#5a4231', '#674c38', '#4e3a2c'][(k + row) % 3], M4(x, y, z, 0, 0, Math.PI / 2)]);
+      for (let e of [1, -1]) pile.push([new THREE.CylinderGeometry(0.33, 0.33, 0.04, 9), '#c79a62', M4(x + e * 3.51, y, z, 0, 0, Math.PI / 2)]);
+    }
+  many(w, bake(pile), paint, find(12, 11, 34), 360);
 }
 
 /* the desert: a water tower, a wind pump and an old wooden shed */
@@ -671,6 +700,14 @@ function woods(w, inst, scatter, outer, lm, hi, R) {
     inst(pine, lm, scatter(220 * hi, 11), [0.25, 0.6], 0.2, 0.15);
     inst(pine, lm, outer(1000 * hi), [0.8, 1.7], 0, 1, !1, low);
     return inst(new THREE.DodecahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#8d9298', roughness: 0.95, flatShading: !0 }), scatter(110, 8), [0.4, 1.7], 0.7, 0.35);
+  }
+  if (t.def.env === 'forest') {
+    inst(pine, lm, scatter(1300 * hi, 14, 0.4), [0.8, 1.75], 0.3, 0.25);
+    inst(pine, lm, scatter(260 * hi, 12), [0.35, 0.7], 0.2, 0.15);
+    inst(tall, lm, scatter(150 * hi, 15, 0.5), [0.85, 1.4], 0.28, 0.15);
+    inst(pine, lm, outer(1000 * hi), [1, 1.9], 0, 1, !1, low);
+    inst(bushGeo(R), lm, scatter(500 * hi, 10, 0.45), [0.5, 1.3], 0, 0.1);
+    return inst(new THREE.DodecahedronGeometry(0.8, 0), new THREE.MeshStandardMaterial({ color: '#77756e', roughness: 0.95, flatShading: !0 }), scatter(140, 8), [0.4, 1.7], 0.7, 0.35);
   }
   /* a bigger piece of land gets more trees, and they stand well back from the track */
   let area = (X * Z) / 50000,

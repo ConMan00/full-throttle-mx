@@ -141,7 +141,7 @@ function dirtMaterial(r, t, e) {
     uniforms: {
       dirt: { value: C3(r.dB).lerp(C3(r.dA), t ? 0.66 : 0.38) },
       grass: { value: C3(r.gB) },
-      haze: { value: C3(r.fog) },
+      haze: { value: C3(r.fog).convertLinearToSRGB() },
       clay: { value: SURF[t ? 'mud' : 'loam'] },
       grain: { value: SURF.mud },
       fade: { value: e === 'stadium' ? r.fogR : [38, 102] },
@@ -170,9 +170,11 @@ function dirtMaterial(r, t, e) {
         vec3 color=base*wear.z*(.06+soil*1.24+grit*.8);
         color*=1.-stadium*.38*(1.-smoothstep(18.5,21.,wear.x));
         color=mix(color,vec3(.78,.75,.65),line*.85);
-        gl_FragColor=vec4(mix(color,haze,smoothstep(fade.x,fade.y,ground.z)),1.);
+        gl_FragColor=vec4(color,1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
+        // the haze goes on last, the same way it does on everything else, so far away things match the ground
+        gl_FragColor.rgb=mix(gl_FragColor.rgb,haze,smoothstep(fade.x,fade.y,ground.z));
       }`,
   });
 }
@@ -582,6 +584,9 @@ class World {
           tN: { value: noiseTex() },
           cl: { value: this.night ? 0 : this.rain ? 1 : 0.55 },
           sn: { value: this.night || this.rain ? 0 : 1 },
+          /* without a graphics card the ground stops at 112 m: haze stands in for the rest of it */
+          low: { value: this.software && !this.night ? 1 : 0 },
+          haze: { value: C3(L.fog).convertLinearToSRGB() },
         },
         vertexShader:
           'varying vec3 d; void main(){ d=position; vec4 p=projectionMatrix*mat4(mat3(modelViewMatrix))*vec4(position,1.); gl_Position=p.xyww; }',
@@ -589,7 +594,7 @@ class World {
 varying vec3 d;
 uniform vec3 a,b,c,sd,sc;
 uniform sampler2D tN, panorama, peaks;uniform float alpine;
-uniform float cl,sn;
+uniform float cl,sn,low;uniform vec3 haze;
 void main(){
   vec3 r=normalize(d);
   float h=max(r.y,0.);
@@ -598,7 +603,9 @@ void main(){
   float s=max(dot(r,sd),0.);
   if(cl>0.){
     float angle=atan(r.z,r.x)-atan(sd.z,sd.x);
-    vec2 uv=vec2(.594+angle*.159155,atan(h,length(r.xz))*.63662);
+    float turn=.594+angle*.159155, turn2=fract(turn);
+    /* the angle jumps where the circle closes, and that showed as a thin line in the sky */
+    vec2 uv=vec2(fwidth(turn)<=fwidth(turn2)?turn:turn2,atan(h,length(r.xz))*.63662);
     vec3 photo=texture2D(panorama,uv).rgb;
     if(alpine>.5){
       vec3 valley=texture2D(peaks,vec2(uv.x,.157+uv.y*.75)).rgb;
@@ -618,6 +625,7 @@ void main(){
   gl_FragColor=vec4(k,1.);
 #include <tonemapping_fragment>
 #include <colorspace_fragment>
+  if(low>.5) gl_FragColor.rgb=mix(haze,gl_FragColor.rgb,smoothstep(.04,.1,r.y));
 }`,
       });
     ((this.dome = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 20), m)),
@@ -1131,7 +1139,7 @@ void main(){
       }
       let list = [],
         tim = env === 'forest' || env === 'meadow',
-        n = tim ? (q > 1 ? 26e3 : 11e3) : env === 'quarry' ? 900 : 4200;
+        n = tim ? (q > 1 ? 26e3 : 11e3) : env === 'quarry' ? 900 : t.def.real && env === 'coast' ? 9e3 : 4200;
       for (let i = 0; i < n; i++) {
         let s = R() * t.len,
           sd = R() < 0.5 ? 1 : -1,
@@ -1211,7 +1219,7 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
           )));
     };
     let o = new THREE.Mesh(new THREE.PlaneGeometry(1600, 900), sea);
-    ((o.rotation.x = -Math.PI / 2), o.position.set(0, -9.2, 590), this.g.add(o));
+    ((o.rotation.x = -Math.PI / 2), o.position.set(0, -9.2, t.def.shore ? t.def.shore + 480 : 590), this.g.add(o));
     let p = [];
     for (let i = 0; i < 9; i++)
       p.push([
@@ -1247,7 +1255,7 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
     (inst(
       bake(p),
       new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.9, side: THREE.DoubleSide }),
-      scatter(150, 8).filter((q) => t.h(q[0], q[1]) > -7),
+      scatter(t.def.real ? 260 : 150, t.def.real ? 13 : 8).filter((q) => t.h(q[0], q[1]) > -7),
       [0.8, 1.25],
       0.3,
       0.2,
@@ -1262,17 +1270,18 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
           ]),
         ]),
         new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.8, side: THREE.DoubleSide, flatShading: !0 }),
-        scatter(60, 14).filter((q) => q[1] > 90 && t.h(q[0], q[1]) > -8),
+        scatter(t.def.real ? 240 : 60, 14).filter((q) => q[1] > (t.def.shore ? t.def.shore - 25 : 90) && t.h(q[0], q[1]) > -8),
         [0.9, 1.1],
         0,
       ));
   }
   quarryKit(inst, scatter, vc, R) {
+    let t = this.t;
     inst(
       new THREE.DodecahedronGeometry(0.9, 0),
       new THREE.MeshStandardMaterial({ color: '#a9a194', roughness: 0.95, flatShading: !0 }),
-      scatter(300, 7),
-      [0.4, 2.4],
+      scatter(t.def.real ? 800 : 300, 7),
+      [0.4, t.def.real ? 3 : 2.4],
       0.75,
       0.3,
     );
@@ -1290,7 +1299,7 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
         B(3, 0.9, 4.8, 0, 3.2, -1.3, '#9a9184'),
       ];
     for (let x of [1.5, -1.5]) for (let z of [2.7, -1.1, -3]) truck.push(wheel(x, z), hub(x, z));
-    inst(bake(truck), vc, scatter(9, 15), [1, 1.25], 3);
+    inst(bake(truck), vc, scatter(t.def.real ? 18 : 9, 15), [1, 1.25], 3);
     let dig = [
       B(3.4, 0.9, 4.2, 0, 0.7, 0, '#232427'),
       B(0.8, 1, 4.6, 1.4, 0.6, 0, '#1a1a1b'),
@@ -1301,7 +1310,7 @@ varying vec2 vS; uniform float wt; uniform sampler2D tN;`,
       [new THREE.BoxGeometry(0.42, 0.5, 3.2), '#e0a600', M4(-0.4, 4, 5.2, 0.9)],
       [new THREE.BoxGeometry(1.3, 0.9, 0.9), '#55585c', M4(-0.4, 2.5, 6.2, 0.4)],
     ];
-    inst(bake(dig), vc, scatter(6, 15), [1, 1.2], 2.6);
+    inst(bake(dig), vc, scatter(t.def.real ? 12 : 6, 15), [1, 1.2], 2.6);
     let cols = ['#c23b2e', '#2c6fb3', '#d9dcdf', '#2f8f5b'];
     cols.forEach((c, i) => {
       let p = [B(2.5, 2.6, 6.2, 0, 1.3, 0, c)];
