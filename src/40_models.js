@@ -1706,7 +1706,7 @@ class RiderModel {
       wUp = go(W.up, tuck, 7, 0.8),
       wFold = go(W.fold, b.grounded ? 0 : 0.35 + wUp * 0.65 - land * 0.3, 6.5, 0.75),
       M = clamp(roll, -0.95, 0.95) * this.sit * smooth(1.2, 3, sp) * (1 - air),
-      px = M * 0.225 - clamp(roll, -1, 1) * 0.1 * (1 - air) + wHip * 0.2 + s.bx * 0.13 - lagR * 0.17 * air + sway,
+      px = M * 0.09 - clamp(roll, -1, 1) * 0.03 * (1 - air) + wHip * 0.2 + s.bx * 0.13 - lagR * 0.17 * air + sway,
       py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - wUp * 0.17 - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
@@ -1736,7 +1736,7 @@ class RiderModel {
         1.25,
       ),
       sd = (px - wHip * 0.2) * 0.7 + clamp(roll, -1, 1) * -0.05 * (1 - air) + s.bx * 0.1 - lagR * 0.22 * air,
-      O2 = M * 0.62 + wBack * 1.1,
+      O2 = M * 0.66 + wBack * 1.1,
       F = Math.sin(O2),
       L = Math.cos(O2),
       z = Math.cos(fw) * TOR;
@@ -1745,7 +1745,7 @@ class RiderModel {
       shw = 0.185,
       cx = Math.cos(tw),
       sx = Math.sin(tw),
-      O3 = M * 0.62 + wSho * 0.9,
+      O3 = M * 0.6 + wSho * 0.9,
       Ls = Math.cos(O3),
       Fs = Math.sin(O3);
     this.hy = wHead;
@@ -1786,9 +1786,9 @@ class RiderModel {
         q.set(g * 0.285, h.y + 0.1 + s.cr * 0.05, h.z - 0.43);
       (_c.set(0.9, -0.25, 0), ik(j.shL, _b.copy(j.haL), UA, FA, _c, j.elL), _c.set(-0.9, -0.25, 0), ik(j.shR, _b.copy(j.haR), UA, FA, _c, j.elR));
     } else
-      (_c.set(1.2, 0.48 + M * 0.68 - wSho * 0.35, -0.4),
+      (_c.set(1.2, 0.48 + M * 0.4 - wSho * 0.35, -0.4),
         ik(j.shL, _b.copy(j.haL), UA, FA, _c, j.elL),
-        _c.set(-1.2, 0.48 - M * 0.68 + wSho * 0.35, -0.4),
+        _c.set(-1.2, 0.48 - M * 0.4 + wSho * 0.35, -0.4),
         ik(j.shR, _b.copy(j.haR), UA, FA, _c, j.elR));
     (j.hiL.set(px + 0.09, py - 0.02 + O - wHip * 0.022, pz - wTwist * 0.03), j.hiR.set(px - 0.09, py - 0.02 + O + wHip * 0.022, pz + wTwist * 0.03));
     for (let sgn of [1, -1]) {
