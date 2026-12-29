@@ -421,6 +421,12 @@ class Game {
           )
         : Math.floor(slots * 0.4);
     order.splice(order.indexOf(mine), 1);
+    let rivals = o.net ? (this.net?.host ? o.grid.filter((x) => x.bot !== void 0).length : 0) : n,
+      level = levelOf(o.skill),
+      /* the computer riders practise here, on the bike they will race */
+      plan = rivals ? await trainRivals(t, specOf({ bike: o.net ? o.cls : cls, make: 'rk' }), level, !!o.rain) : null,
+      /* who is quick and who is slow changes every race */
+      places = [...Array(slots).keys()].map((i) => (slots > 1 ? i / (slots - 1) : 0)).sort(() => r() - 0.5);
     let mk = (L, name, u, ai) => {
       let s = new Sim(t, specOf(L), L.setup, ai, o.rain);
       ((s.auto = ai || o.auto), s.place(t.len - 1.15, u));
@@ -441,7 +447,7 @@ class Game {
         goodS: 0,
         ghost: 0,
         I: newInput(),
-        ai: ai ? new AI(s, clamp(o.skill + (r() - 0.5) * 0.22, -0.6, 1.15), 1 + Math.floor(r() * 1e6)) : null,
+        ai: ai && plan ? makeRival(s, level, places[this.R.length] ?? r(), 1 + Math.floor(r() * 1e6), plan) : null,
         k: 1,
         spl: [],
       };
@@ -582,7 +588,7 @@ class Game {
         (q.bk || this.events(q), this.tumble(q, dt), (q.crT -= dt), q.crT <= 0 && this.respawn(q));
         continue;
       }
-      if ((q.ai || q.auto) && (q.ai.think(dt, sims, this.T), q.fin && (q.ai.k = 0.3), q.ai.stuck > 3.5)) {
+      if ((q.ai || q.auto) && (q.ai.think(dt, sims, this.T), q.fin && (q.ai.easy = !0), q.ai.stuck > 3.5)) {
         this.respawn(q, !0);
         continue;
       }
@@ -669,7 +675,8 @@ class Game {
           this.snd.shot('cheer', 0.54, 0.96, 0, 0, this.snd.world),
           (this.phase = 'done'),
           (this.doneT = 3.4),
-          (q.ai = new AI(q.s, 0.3, 3)),
+          (q.ai = new AI(q.s, LEVELS.rookie, 3, planFor(this.t, specOf({ bike: q.L.bike, make: 'rk' }), 'rookie', !!this.o.rain))),
+          (q.ai.easy = !0),
           (q.s.auto = !0),
           (q.s.bot = !0),
           (q.s.live = !1),

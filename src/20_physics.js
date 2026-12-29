@@ -1,4 +1,4 @@
-/* Bikes, soils, tuning, the riding simulation and the AI riders */
+/* Bikes, soils, tuning and the riding simulation. The computer riders are in 24_rivals.js */
 
 const BIKES = {
   450: {
@@ -787,7 +787,7 @@ class Sim {
             f = s < 1 ? s * (2 - s) : 1 - 0.1 * smooth(1, 6, s),
             q = s > 1e-4 ? f / s : 2,
             // a leaned over tyre has less left to push forward with
-            dr = R.drive * (A ? 1 : 1 - R.cut * smooth(0.25, 0.8, Math.abs(this.tilt)));
+            dr = R.drive * (A ? (this.push ?? 1) : 1 - R.cut * smooth(0.25, 0.8, Math.abs(this.tilt)));
           ((Fl = muN * dr * sx * q), (Fs = -muN * sy2 * q));
           let stiff = (RW * RW * muN * dr * q) / 0.21 / den,
             Tb = rbk * 330 * clamp(w.om * 0.4, -1, 1);
@@ -849,6 +849,8 @@ class Sim {
       wf.on !== wr.on
         ? (tp += -K1 * (1 + (wr.on ? turnIn * 6 : 0)) * (rel - (wr.on ? 0.06 * (1 - turnIn) - turnIn * 0.05 : 0)) - D1 * this.q)
         : (tp -= D1 * 0.3 * this.q);
+      /* a computer rider stuck in the hole of a jump gets their feet down and climbs out instead of flipping over */
+      A && wr.on && !wf.on && rel > 0.35 && sp2 < 9 && (tp -= smooth(9, 6, sp2) * (4500 * (rel - 0.35) + 350 * Math.max(0, this.q)));
       /* the front has left the lip and the back wheel is still being pushed up the face: bent knees let it come up under the rider */
       A || wf.on || !wr.on || this.q > 0 || (tp -= R.kick * this.q * smooth(0.08, 0.25, slopeG) * smooth(4, 8, sp2));
     } else {
@@ -1059,91 +1061,5 @@ class Sim {
   }
   shift(d) {
     ((this.gear += d), (this.sh = 0.32), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
-  }
-}
-
-class AI {
-  constructor(sim, skill, seed) {
-    ((this.b = sim),
-      (this.k = skill),
-      (this.r = rng(seed)),
-      (this.u = 0),
-      (this.uT = 0),
-      (this.tT = 0),
-      (this.I = newInput()),
-      (this.o = {}),
-      (this.err = 0),
-      (this.re = 0.12 + this.r() * 0.25),
-      (this.stuck = 0));
-  }
-  think(dt, others, race) {
-    let b = this.b,
-      I = this.I,
-      t = b.t,
-      L = b.loc,
-      sp = Math.hypot(b.v.x, b.v.z);
-    if (L.s < 0) return ((I.thr = 0.4), (I.fb = 0), (this.stuck += dt * 3), I);
-    ((this.tT -= dt),
-      this.tT < 0 && ((this.tT = 1.2 + this.r() * 2.4), (this.lane = (this.r() - 0.5) * 1.7), (this.err = (this.r() - 0.5) * (1 - this.k) * 0.5)));
-    let i2 = t.ix(L.s + 7 + sp * 0.5),
-      k = t.K[i2],
-      w = t.W[i2],
-      bend = smooth(0.018, 0.05, Math.abs(k));
-    bend < 0.1 ? (this.ln = 0) : this.ln || (this.ln = this.r() < 0.22 + Math.max(0, this.k) * 0.3 ? 1 : 2);
-    let LN = t.line(k, w, this.ln === 1),
-      u = clamp(lerp(this.lane, LN.u + this.lane * 0.25, bend), -w * 0.72, w * 0.74);
-    if (others)
-      for (let q of others) {
-        if (q === b || (q.crashed && !1)) continue;
-        let ds = ((q.loc.s - L.s + t.len * 1.5) % t.len) - t.len / 2;
-        if (ds > 0.5 && ds < 7 && Math.abs(q.loc.u - L.u) < 1.5) {
-          let side = L.u >= q.loc.u ? 1 : -1;
-          u = clamp(q.loc.u + side * 2.1, -w * 0.8, w * 0.8);
-        }
-      }
-    race < 9 && (u = lerp(L.u, u, clamp((race - 1.5) / 5, 0, 1)));
-    let J = this.jumpAt(L.s + 2 + sp * 0.5),
-      wh = this.inWhoops(L.s + 4),
-      hold = J || wh || !b.grounded;
-    this.uT += clamp((hold ? clamp(L.u, -w * 0.6, w * 0.6) * 0.6 + this.uT * 0.4 : u) - this.uT, -2.4 * dt, 2.4 * dt) * (hold ? 0.5 : 1);
-    let Ld = Math.abs(k) > 0.03 ? 3.6 + sp * 0.42 : 6 + sp * 0.8,
-      o = t.at(L.s + Ld, this.uT, this.o),
-      dx = o.x - b.p.x,
-      dz = o.z - b.p.z,
-      e = wrapPi(Math.atan2(dx, dz) - (sp > 2 ? Math.atan2(b.v.x, b.v.z) : b.yaw)),
-      rd = (2 * sp * Math.sin(e)) / Math.hypot(dx, dz);
-    ((I.steer = b.grounded
-      ? b.lead(clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1)) * (J && L.s > J.s ? 0.5 : 1)
-      : b.airT + b.tl < 0.7
-        ? I.steer
-        : 0),
-      J !== this.lj &&
-        (J && (this.flair = J.gap > 13 && J.gap < 27 && this.r() < 0.36 ? (this.r() < 0.5 ? -1 : 1) * (0.35 + this.r() * 0.55) : 0), (this.lj = J)),
-      (I.raw = b.grounded ? (J && L.s > J.s ? this.flair * 0.8 : 0) : (b.tl > 0.7 && this.flair) || 0));
-    let near = t.V[t.ix(L.s + 1 + sp * 0.1)],
-      fac = 0.86 + this.k * 0.15 + this.err * 0.16,
-      tgt = near * lerp(1, Math.min(LN.v, 1.12), J ? 0 : bend) * (J ? 1.015 + Math.max(0, this.k) * 0.02 + this.err * 0.04 : fac),
-      d = tgt - (J ? b.speed : sp);
-    if (b.grounded) {
-      let wide = Math.abs(L.u) > w * 0.8 && L.u * Math.sign(k || 1) > 0;
-      ((I.thr = clamp(J ? d * 1.7 + 0.5 : d * 0.75 + 0.3, 0, 1) * (Math.abs(I.steer) > 0.8 && sp > 6 ? (wide ? 0.1 : 0.4) : 1)),
-        (I.fb = d < -0.7 ? clamp(-d * 0.22, 0, 0.85) : 0),
-        (I.rb = d < -0.4 && Math.abs(I.steer) < 0.6 ? clamp(-d * 0.15, 0, 0.5) : 0));
-    } else ((I.thr = 0.25), (I.fb = I.rb = 0));
-    return (
-      (I.by = b.w[1].slip > 0.6 ? -0.3 : 0),
-      (I.clutch = race < 0 || race < this.re ? 1 : 0),
-      race < this.re && ((I.thr = clamp((b.spec.red * 0.62 - b.rpm) / 2500 + 0.2, 0, 1)), (I.fb = 1), (I.steer = 0)),
-      (this.stuck = (sp < 1.2 || Math.abs(L.u) > w + 5) && race > 3 ? this.stuck + dt : 0),
-      I
-    );
-  }
-  inWhoops(s) {
-    for (let w of this.b.t.whoops) if (s > w[0] && s < w[1]) return !0;
-    return !1;
-  }
-  jumpAt(s) {
-    for (let j of this.b.t.jumps) if (s > j.s - 4 && s < j.lip) return j;
-    return null;
   }
 }

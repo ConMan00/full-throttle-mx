@@ -39,7 +39,7 @@ addEventListener(
       console.error('models', e);
     }
     (await r,
-      (window.AI2 = (s) => new AI(s, 0.9, 3)),
+      (window.AI2 = (s) => new AI(s, LEVELS.pro, 3, planFor(s.t, s.spec, 'pro', !!s.rain))),
       window.__test &&
         (window.__X = { THREE, BikeModel, RiderModel, MAKES, BIKES, makesOf, TRACKS, SUITS, LIDS, wearSuit, wearLid, DEFAULT_LOOK, C3, V3 }));
     let g = (window.game = new Game($('#gl')));
