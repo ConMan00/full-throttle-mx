@@ -22,7 +22,33 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5857530;
+const MODEL_BYTES = 3839422;
+
+/* bikes come in a compact format of their own, see tools/pack_models.py */
+function readBike(buf) {
+  let u = new Uint8Array(buf),
+    hl = new DataView(buf).getUint32(4, !0),
+    head = JSON.parse(new TextDecoder().decode(u.subarray(8, 8 + hl))),
+    o = 8 + hl,
+    out = {};
+  for (let [name, mat, nv, ni] of head) {
+    let P = new Float32Array(nv * 3),
+      I = nv > 65535 ? new Uint32Array(ni) : new Uint16Array(ni);
+    for (let c = 0; c < 3; c++) {
+      for (let i = 0, v = 0; i < nv; i++) ((v += ((u[o + i] | (u[o + nv + i] << 8)) << 16) >> 16), (P[i * 3 + c] = v / 8192));
+      o += nv * 2;
+    }
+    for (let i = 0, v = 0; i < ni; i++) {
+      let z = u[o + i] | (u[o + ni + i] << 8) | (u[o + ni * 2 + i] << 16);
+      ((v += (z >>> 1) ^ -(z & 1)), (I[i] = v));
+    }
+    o += ni * 3;
+    let g = new THREE.BufferGeometry();
+    (g.setAttribute('position', new THREE.BufferAttribute(P, 3)), g.setIndex(new THREE.BufferAttribute(I, 1)), g.computeVertexNormals());
+    ((g.shared = !0), (out[name + '__' + mat] = g));
+  }
+  return out;
+}
 
 async function loadAssets(progress) {
   let names = ['bike_hi', 'bike_lo', 'rider_hi', 'rider_lo'],
@@ -49,8 +75,9 @@ async function loadAssets(progress) {
   await Promise.all(
     names.map(async (n) => {
       let raw = Uint8Array.from(atob(data[n]), (c) => c.charCodeAt(0)),
-        buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer(),
-        g = await L.parseAsync(buf, ''),
+        buf = await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+      if (n.startsWith('bike')) return void (out[n] = readBike(buf));
+      let g = await L.parseAsync(buf, ''),
         m = (out[n] = {});
       g.scene.traverse((o) => {
         if (!o.isMesh) return;
@@ -147,10 +174,15 @@ function fuse(list) {
   );
 }
 
+/* which set of parts a bike wears: the brand's own, or the electric or classic body */
+const styleOf = (L) => (BIKES[L.bike] || BIKES[250]).style || (MAKES[L.make] || MAKES.rk).style;
+
 const plateMatrix = () => new THREE.Matrix4().makeTranslation(0, 0.95, 0.39).multiply(new THREE.Matrix4().makeRotationX(-Math.atan2(0.33, 0.61)));
 
 BikeModel.prototype.buildGlb = function (L) {
   let S = ASSETS[this.lod ? 'bike_lo' : 'bike_hi'],
+    mk = MAKES[L.make] || MAKES.rk,
+    bk = BIKES[L.bike] || BIKES[250],
     g = this.g;
   g.clear();
   let std = (o) =>
@@ -159,7 +191,12 @@ BikeModel.prototype.buildGlb = function (L) {
       liv: std({ map: liveryTex(L, this.lod), roughness: 0.32, side: THREE.DoubleSide }),
       metal: new THREE.MeshStandardMaterial({ vertexColors: !0, metalness: 0.85, roughness: 0.33, side: THREE.DoubleSide }),
       dark: new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.66, metalness: 0.04, side: THREE.DoubleSide }),
-      rim: new THREE.MeshStandardMaterial({ color: L.rim, metalness: 0.6, roughness: 0.28, side: THREE.DoubleSide }),
+      rim: new THREE.MeshStandardMaterial({
+        color: bk.cat === 'r' && L.rim === mk.rim ? '#c9ced3' : L.rim,
+        metalness: 0.6,
+        roughness: 0.28,
+        side: THREE.DoubleSide,
+      }),
       tyre: new THREE.MeshStandardMaterial({ color: '#161616', roughness: 0.95 }),
       plate: new THREE.MeshStandardMaterial({ map: plateTex(L, this.lod), roughness: 0.4 }),
     }),
@@ -171,7 +208,7 @@ BikeModel.prototype.buildGlb = function (L) {
       alu: '#c8ccd2',
       engine: '#7d8389',
       case: '#a9adb3',
-      gold: '#c9a24e',
+      gold: mk.fork || '#c9a24e',
       steel: '#aeb2b8',
       exh0: ex[0],
       exh1: ex[1],
@@ -205,22 +242,27 @@ BikeModel.prototype.buildGlb = function (L) {
     },
     body = (this.body = new THREE.Group());
   ((body.position.y = HY), g.add(body));
-  let mk = MAKES[L.make] || MAKES.rk,
-    bk = BIKES[L.bike] || BIKES[250],
-    W = bk.sm ? 'S' : '';
-  (put(body, ['body', 's' + (bk.style || mk.style), ...(bk.drive === 'e' ? ['bodyE'] : bk.twoStroke ? ['body2'] : ['body4', mk.muf])]),
-    (this.rake = Math.atan2(0.33, 0.61)));
+  let ST = styleOf(L),
+    W = bk.sm ? 'S' : '',
+    cc = parseInt(bk.code) || 450,
+    motor =
+      bk.drive === 'e'
+        ? ['bodyE']
+        : bk.twoStroke
+          ? [cc < 200 ? 'body2s' : cc >= 300 ? 'body2b' : 'body2']
+          : [cc < 300 ? 'body4s' : 'body4', 'mu' + ST];
+  (put(body, ['body', 'fr' + ST, 'se' + ST, 's' + ST, ...motor]), (this.rake = Math.atan2(0.33, 0.61)));
   let st = (this.steer = new THREE.Group());
   (st.position.set(0, 0.95, 0.39), (st.rotation.x = -this.rake), body.add(st));
   let tn = (this.turn = new THREE.Group());
-  (st.add(tn), put(tn, ['turn']));
+  (st.add(tn), put(tn, ['turn', 'nf' + (bk.sm ? 'S' : bk.id === '300t' ? 'H' : ST), ...(bk.sm || bk.id === '300t' ? ['hg'] : [])]));
   let lo = (this.lower = new THREE.Group());
   (tn.add(lo), put(lo, L.guards ? ['lower', 'guard'] : ['lower']), (this.wf = new THREE.Group()), lo.add(this.wf), put(this.wf, ['wf' + W]));
   let sw = (this.swing = new THREE.Group());
   (sw.position.set(0, 0.46, -0.14),
     body.add(sw),
     (this.sl = Math.hypot(0.6, 0.12)),
-    put(sw, ['swing']),
+    put(sw, ['swing', 'sw' + ST]),
     (this.wr = new THREE.Group()),
     (this.wr.position.z = -this.sl),
     sw.add(this.wr),

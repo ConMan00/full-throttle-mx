@@ -5,12 +5,67 @@
 
 /* tone per engine: [centre Hz, width, dB]. Fitted so the balance across the octaves matches the measured bikes. */
 const ENGINE_TONE = {
-  big4: { eq: [[95, 0.8, -4], [215, 0.9, 3], [1700, 0.7, 4], [4200, 0.6, 5.5]], top: 9000, gain: 1.0 },
-  small4: { eq: [[95, 0.8, -3], [230, 0.9, 3], [1300, 0.7, 2.5], [3800, 0.6, 3]], top: 8200, gain: 0.95 },
-  mid2: { eq: [[120, 0.8, -2], [240, 0.8, 4.5], [760, 0.7, 2.5], [1900, 0.7, 4], [4200, 0.7, 5]], top: 8200, gain: 0.82 },
-  small2: { eq: [[200, 0.8, -1.5], [430, 0.8, 3], [900, 0.7, 1.5], [1900, 0.7, 1.5]], top: 6600, gain: 0.72 },
-  big2: { eq: [[115, 0.8, -2.5], [230, 0.8, 5], [700, 0.7, 3], [1800, 0.7, 4], [4200, 0.7, 4]], top: 8000, gain: 0.86 },
-  electric: { eq: [[230, 0.8, 2], [1500, 0.7, -3]], hp: 60, top: 5200, gain: 0.6 },
+  big4: {
+    eq: [
+      [95, 0.8, -4],
+      [215, 0.9, 3],
+      [1700, 0.7, 4],
+      [4200, 0.6, 5.5],
+    ],
+    top: 9000,
+    gain: 1.0,
+  },
+  small4: {
+    eq: [
+      [95, 0.8, -3],
+      [230, 0.9, 3],
+      [1300, 0.7, 2.5],
+      [3800, 0.6, 3],
+    ],
+    top: 8200,
+    gain: 0.95,
+  },
+  mid2: {
+    eq: [
+      [120, 0.8, -2],
+      [240, 0.8, 4.5],
+      [760, 0.7, 2.5],
+      [1900, 0.7, 4],
+      [4200, 0.7, 5],
+    ],
+    top: 8200,
+    gain: 0.82,
+  },
+  small2: {
+    eq: [
+      [200, 0.8, -1.5],
+      [430, 0.8, 3],
+      [900, 0.7, 1.5],
+      [1900, 0.7, 1.5],
+    ],
+    top: 6600,
+    gain: 0.72,
+  },
+  big2: {
+    eq: [
+      [115, 0.8, -2.5],
+      [230, 0.8, 5],
+      [700, 0.7, 3],
+      [1800, 0.7, 4],
+      [4200, 0.7, 4],
+    ],
+    top: 8000,
+    gain: 0.86,
+  },
+  electric: {
+    eq: [
+      [230, 0.8, 2],
+      [1500, 0.7, -3],
+    ],
+    hp: 60,
+    top: 5200,
+    gain: 0.6,
+  },
 };
 /* what the audio thread needs to know about a bike */
 function engineOf(id) {
@@ -18,7 +73,12 @@ function engineOf(id) {
     two = !!b.twoStroke,
     el = b.drive === 'e',
     cc = el ? 450 : clamp(parseFloat(/\d{2,4}/.exec(b.cls + ' ' + b.code)?.[0] || b.tq * (two ? 5.6 : 9)), 60, 700);
-  return { kind: el ? 'e' : two ? '2' : '4', cc, red: b.red, ...ENGINE_TONE[el ? 'electric' : two ? (cc < 170 ? 'small2' : cc > 290 ? 'big2' : 'mid2') : cc > 340 ? 'big4' : 'small4'] };
+  return {
+    kind: el ? 'e' : two ? '2' : '4',
+    cc,
+    red: b.red,
+    ...ENGINE_TONE[el ? 'electric' : two ? (cc < 170 ? 'small2' : cc > 290 ? 'big2' : 'mid2') : cc > 340 ? 'big4' : 'small4'],
+  };
 }
 
 /* This function is sent to the audio thread as text, so it must not use anything outside itself. */
@@ -161,7 +221,11 @@ function engineDSP(SR) {
       return (
         g *
         (0.34 + 0.66 * L) *
-        (0.36 * Math.sin(a) + 0.25 * Math.sin(2 * a + 0.4 * Math.sin(a)) + 0.09 * Math.sin(3 * a) + 0.045 * Math.sin(b + 0.5 * Math.sin(a)) + 0.55 * this.lpM)
+        (0.36 * Math.sin(a) +
+          0.25 * Math.sin(2 * a + 0.4 * Math.sin(a)) +
+          0.09 * Math.sin(3 * a) +
+          0.045 * Math.sin(b + 0.5 * Math.sin(a)) +
+          0.55 * this.lpM)
       );
     }
     next() {

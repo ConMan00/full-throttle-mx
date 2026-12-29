@@ -118,6 +118,7 @@ const BIKES = {
     ratios: [16.8],
     Je: 5e-3,
     drive: 'e',
+    style: 'V',
     makes: ['volta', 'borealis', 'kestrel'],
     note: 'No gears, no clutch and instant torque. You hear the chain and the dirt.',
   },
@@ -192,6 +193,10 @@ const MAKES = {
     muf: 'mS',
     c: ['#d7182a', '#ffffff', '#16161a'],
     frame: '#b9bdc2',
+    fork: '#c9a24e',
+    rim: '#1b1b1e',
+    seat: '#a3121f',
+    plate: ['#ffffff', '#111111'],
     pw: 1,
     dm: 0,
     turn: 1,
@@ -203,7 +208,11 @@ const MAKES = {
     style: 'B',
     muf: 'mS',
     c: ['#58c322', '#101213', '#ffffff'],
-    frame: '#1f2226',
+    frame: '#23262a',
+    fork: '#2b2e33',
+    rim: '#58c322',
+    seat: '#141517',
+    plate: ['#101213', '#ffffff'],
     pw: 1.06,
     dm: 3,
     turn: 0.97,
@@ -213,9 +222,13 @@ const MAKES = {
   tsuro: {
     name: 'TSURO',
     style: 'C',
-    muf: 'mT',
+    muf: 'mS',
     c: ['#1747d1', '#ffffff', '#0c1430'],
     frame: '#c4c8cd',
+    fork: '#2f62d9',
+    rim: '#1747d1',
+    seat: '#1a2f6e',
+    plate: ['#ffffff', '#0c1430'],
     pw: 0.98,
     dm: -1,
     turn: 1.05,
@@ -227,7 +240,11 @@ const MAKES = {
     style: 'D',
     muf: 'mS',
     c: ['#f0641a', '#14203a', '#ffffff'],
-    frame: '#1c1e22',
+    frame: '#f0641a',
+    fork: '#1f2124',
+    rim: '#17181b',
+    seat: '#1c1d20',
+    plate: ['#14203a', '#ffffff'],
     pw: 1.03,
     dm: -3,
     turn: 1,
@@ -236,10 +253,14 @@ const MAKES = {
   },
   solara: {
     name: 'SOLARA',
-    style: 'B',
-    muf: 'mT',
+    style: 'E',
+    muf: 'mS',
     c: ['#f7cf00', '#1b1b1f', '#ffffff'],
-    frame: '#a8adb3',
+    frame: '#2a2c30',
+    fork: '#c9a24e',
+    rim: '#c9a24e',
+    seat: '#1b1b1f',
+    plate: ['#1b1b1f', '#f7cf00'],
     pw: 1.01,
     dm: 1,
     turn: 1.02,
@@ -248,10 +269,14 @@ const MAKES = {
   },
   borealis: {
     name: 'BOREALIS',
-    style: 'D',
+    style: 'F',
     muf: 'mT',
     c: ['#f2f4f6', '#1aa6b8', '#12181f'],
-    frame: '#8f979f',
+    frame: '#eef1f3',
+    fork: '#159aac',
+    rim: '#c9ced3',
+    seat: '#0f6d7a',
+    plate: ['#ffffff', '#0f6d7a'],
     pw: 1.04,
     dm: 1,
     turn: 1.01,
@@ -260,10 +285,14 @@ const MAKES = {
   },
   volta: {
     name: 'VOLTA',
-    style: 'D',
+    style: 'V',
     muf: 'mS',
     c: ['#17191c', '#c6f000', '#ffffff'],
     frame: '#3a3e44',
+    fork: '#1c1e21',
+    rim: '#c6f000',
+    seat: '#17181a',
+    plate: ['#c6f000', '#111111'],
     pw: 1.05,
     dm: 0,
     turn: 1,
@@ -769,13 +798,7 @@ class Sim {
         face = onFace;
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
       let lead = smooth(2, 6, sp2) * (1 - face),
-        tgt = clamp(
-        lerp(eq * 1.05, this.tilt * 0.82 + eq * 0.2, lead) -
-          this.lean * 0.07 * (1 - face) +
-          this.setup * 0.3,
-        -1.02,
-        1.02,
-      );
+        tgt = clamp(lerp(eq * 1.05, this.tilt * 0.82 + eq * 0.2, lead) - this.lean * 0.07 * (1 - face) + this.setup * 0.3, -1.02, 1.02);
       ((this.pr += (240 * (tgt - this.roll) - 27 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
       let bad = (Math.abs(slide) > (A === 2 ? 1.3 : 0.95) && sp2 > 5) || (this.lock && Math.abs(st) > 0.5 && !A && sp2 > 7);
       ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > (A === 2 ? 0.5 : 0.28) && this.crash('Washed out', 0.6));
@@ -835,7 +858,12 @@ class Sim {
         wf.on && !wr.on && rel < -1.1 && this.pitch < -0.95 && this.crash('Over the bars', 1));
     } else {
       if (wasG) {
-        ((this.pT = this.pitch), (this.wh = this.roll * 0.6 + this.setup * 0.25), (this.pr += this.setup * 2.2), (this.setup = 0), this.predict(), (this.dist0 = { x: p.x, z: p.z }));
+        ((this.pT = this.pitch),
+          (this.wh = this.roll * 0.6 + this.setup * 0.25),
+          (this.pr += this.setup * 2.2),
+          (this.setup = 0),
+          this.predict(),
+          (this.dist0 = { x: p.x, z: p.z }));
         let sc = Math.min(1, Math.abs(st)) * clamp(this.leanY + (I.pre ? 0.8 : 0), 0, 1);
         ((this.scr = v.y > 1.6 ? sc : 0),
           this.scr > 0.35 && ((v.y *= 1 - 0.22 * this.scr), (this.pr += st * 3), this.ev.push({ t: 'scrub' })),
@@ -925,7 +953,11 @@ class AI {
       dz = o.z - b.p.z,
       e = wrapPi(Math.atan2(dx, dz) - (sp > 2 ? Math.atan2(b.v.x, b.v.z) : b.yaw)),
       rd = (2 * sp * Math.sin(e)) / Math.hypot(dx, dz);
-    ((I.steer = b.grounded ? b.lead(clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1)) * (J && L.s > J.s ? 0.5 : 1) : b.airT + b.tl < 0.7 ? I.steer : 0),
+    ((I.steer = b.grounded
+      ? b.lead(clamp((-rd / Math.max(0.3, b.rmax)) * 1.08, -1, 1)) * (J && L.s > J.s ? 0.5 : 1)
+      : b.airT + b.tl < 0.7
+        ? I.steer
+        : 0),
       J !== this.lj &&
         (J && (this.flair = J.gap > 13 && J.gap < 27 && this.r() < 0.36 ? (this.r() < 0.5 ? -1 : 1) * (0.35 + this.r() * 0.55) : 0), (this.lj = J)),
       (I.raw = b.grounded ? (J && L.s > J.s ? this.flair * 0.8 : 0) : (b.tl > 0.7 && this.flair) || 0));

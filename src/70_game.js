@@ -66,11 +66,13 @@ function rivalLook(i, cls) {
     c2: p[1],
     c3: p[2],
     graphic: r() < 0.75 ? 'factory' : pickOf(GRAPHICS, r),
-    rim: r() < 0.5 ? '#1b1b1e' : p[1],
+    rim: r() < 0.7 ? MAKES[mk].rim : p[1],
+    seat: MAKES[mk].seat,
     num: RIVALS[i][1],
     name: RIVALS[i][0].split(' ')[1],
     exhaust: ['ti', 'black', 'polished'][i % 3],
-    plateBg: '#fff',
+    plateBg: MAKES[mk].plate[0],
+    plateNum: MAKES[mk].plate[1],
     helmet: pickOf(HELMETS, r),
     h1: q[1],
     h2: q[0],
@@ -1260,16 +1262,7 @@ class Game {
       n = me.s,
       cp = this.cam.position,
       two = [0.58, 0.62, 0.46, 0.58][this.set.cam];
-    S.setEngine(
-      0,
-      me.L.bike,
-      n.crashed ? n.spec.idle : n.rpm,
-      n.crashed ? 0 : n.load,
-      n.crashed ? 0.33 : two,
-      0,
-      1,
-      n.limiter && !n.crashed,
-    );
+    S.setEngine(0, me.L.bike, n.crashed ? n.spec.idle : n.rpm, n.crashed ? 0 : n.load, n.crashed ? 0.33 : two, 0, 1, n.limiter && !n.crashed);
     let a = this.R.filter((q) => q !== me && !q.gone)
         .map((q) => [q.m.g.position.distanceTo(cp), q])
         .filter(([cp2]) => cp2 < 60)

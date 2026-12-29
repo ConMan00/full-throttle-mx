@@ -18,7 +18,7 @@ const BIKE_DETAIL = (() => {
     B.needsUpdate = !0;
   }
   function s(y) {
-    for (let S of ['sA', 'sB', 'sC', 'sD']) {
+    for (let S of ['sA', 'sB', 'sC', 'sE', 'sF']) {
       let M = S + '__c3',
         w = S + '__liv',
         R = y[M];
@@ -29,8 +29,9 @@ const BIKE_DETAIL = (() => {
         delete y[M]);
     }
     let E = plateMatrix();
-    (i(y.body__liv, 'tail', (S) => [(S.z + 1) / 0.67, 0.5 - S.x / 0.2]),
-      i(y.turn__liv, 'nose', (S) => [(S.applyMatrix4(E).z - 0.23) / 0.82, 0.5 - S.x / 0.175]),
+    ([...'ABCDEFVR'].forEach((k) => i(y['se' + k + '__liv'], 'tail', (S) => [(S.z + 1) / 0.67, 0.5 - S.x / 0.2])),
+      [...'ABCDEFVRSH'].forEach((k) => i(y['nf' + k + '__liv'], 'nose', (S) => [(S.applyMatrix4(E).z - 0.23) / 0.82, 0.5 - S.x / 0.175])),
+      i(y.hg__liv, 'fork', (S) => [(Math.abs(S.x) - 0.25) / 0.6, (0.28 - S.y) / 0.11]),
       i(y.guard__liv, 'fork', (S) => [S.x > 0 ? (0.046 + S.y) / 0.382 : (0.336 - S.y) / 0.382, (S.z + 0.033) / 0.111]));
     let b = y.turn__black,
       T = b.attributes.position;
@@ -236,7 +237,8 @@ const BIKE_DETAIL = (() => {
     }
     M.push([box(0.155, 0.245, 0.011, 0, 0.644, -0.38, -0.38), '#191b20']);
     for (let B = -2; B <= 2; B++) M.push([box(5e-3, 0.22, 0.012, B * 0.029, 0.644, -0.384, -0.38), '#33353a']);
-    w || f(y, E, b.twoStroke, !b.twoStroke && T.muf === 'mT', S, M);
+    let ST = styleOf(E);
+    !w && (b.twoStroke || 'AFR'.includes(ST)) && f(y, E, b.twoStroke, !b.twoStroke && ST === 'F', S, M);
   }
   function p(y, E, b) {
     let T = y.mats;
@@ -299,17 +301,18 @@ const BIKE_DETAIL = (() => {
         [rod([w, 0, -y.sl], [M * 0.117, 0, -y.sl], 0.02, 0.02, 16), E.c1],
         [rod([M * 0.117, 0, -y.sl], [M * 0.124, 0, -y.sl], 0.012, 0.012, 6), t],
       ),
-        l(
-          y.swing,
-          S.liv,
-          'arm',
-          (R, B) => {
-            let C = -0.345 + M * (0.5 - R) * 0.295;
-            return [M * (0.1234 - 4e-3 * ((C + 0.35) / 0.15) ** 2), 6e-3 + (0.5 - B) * 0.043, C];
-          },
-          12,
-          3,
-        ));
+        'AVF'.includes(styleOf(E)) &&
+          l(
+            y.swing,
+            S.liv,
+            'arm',
+            (R, B) => {
+              let C = -0.345 + M * (0.5 - R) * 0.295;
+              return [M * (0.1234 - 4e-3 * ((C + 0.35) / 0.15) ** 2), 6e-3 + (0.5 - B) * 0.043, C];
+            },
+            12,
+            3,
+          ));
     }
     T.push([
       pipe(
