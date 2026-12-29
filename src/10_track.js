@@ -264,44 +264,91 @@ const TRACKS = {
     laps: 2,
     big: 1.4,
   },
+  /* `real` maps are shaped like a real outdoor national: proper hills, a dirt track worn wide, ruts in the turns, braking bumps
+     before them and choppy ground after them, banks along the edge and a race village. Size rules follow the FIM motocross
+     standards: a lap of 1.5 to 2 km, 80 to 120 m from the gate to the first turn with no jump in between, rolling waves 8 to 10 m
+     apart and no whoops. */
   clover: {
     env: 'meadow',
+    real: !0,
     name: 'Clover Ridge',
     kind: 'National',
-    blurb: 'Rolling green farmland with a wide, freshly groomed track. Big natural hills, long tables and room to pass.',
+    blurb: 'Farmland national on a big hill. A steep climb, a long downhill, deep ruts and braking bumps you have to stand up for.',
     pts: [
-      [-200, -160, 30],
-      [70, -160, 26],
-      [104, -112, 24],
-      [196, -126, 28],
-      [206, 20, 34],
-      [122, 34, 24],
-      [104, -48, 24],
-      [30, -84, 24],
-      [-24, -30, 26],
-      [44, 36, 26],
-      [100, 96, 24],
-      [190, 84, 26],
-      [186, 164, 28],
-      [20, 156, 28],
-      [-40, 84, 26],
-      [-96, 150, 26],
-      [-206, 140, 30],
-      [-196, 60, 26],
-      [-104, 26, 24],
-      [-120, -62, 26],
-      [-204, -70, 26],
+      [-170, -139, 18],
+      [17, -139, 17],
+      [21, -99, 15],
+      [-77, -103, 14],
+      [-73, -63, 14],
+      [54, -61, 20],
+      [104, -115, 17],
+      [184, -111, 19],
+      [186, 45, 18],
+      [122, 38, 14],
+      [111, -23, 14],
+      [54, -14, 15],
+      [56, 90, 16],
+      [153, 97, 14],
+      [150, 141, 15],
+      [-26, 139, 18],
+      [-31, 61, 15],
+      [-104, 73, 15],
+      [-111, 137, 15],
+      [-184, 132, 18],
+      [-181, 17, 16],
+      [-96, 10, 14],
+      [-97, -38, 14],
+      [-178, -45, 16],
     ],
-    size: [490, 400],
-    width: 8,
-    startAt: 16,
-    hills: 17,
-    blend: 13,
-    ang: 23,
+    size: [500, 400],
+    width: 5.6,
+    startAt: 24,
+    hills: 5,
+    /* the big shapes of the land: x, z, height, how wide each way */
+    land: [
+      [105, 92, 27, 86, 64],
+      [-152, 84, 13, 60, 62],
+      [196, -36, 6, 46, 50],
+      [-6, -22, -4, 60, 46],
+      [0, 235, 20, 260, 60],
+    ],
+    blend: 10,
+    ang: 24,
     seed: 88,
     soil: 'meadow',
     laps: 2,
-    big: 1.35,
+    big: 1.2,
+    /* flat ground beside the track: the race village and the car park */
+    yards: [
+      [-60, -178, 270, 26, 'pits'],
+      [-222, 40, 30, 190, 'cars'],
+    ],
+    /* one line for each straight: '.14' is a run of 14 m, then what is built there */
+    seq: [
+      '',
+      '.13 B15',
+      '.14 T22 .10 V3',
+      '.9 Y3',
+      '.12 U13',
+      '.14 D17 .15 B22',
+      '',
+      '',
+      '',
+      '.30 S',
+      '.14 D15',
+      '.17 T26 .18 B20',
+      '.11 S',
+      '',
+      '',
+      '.11 S',
+      '.14 D18',
+      '.8 Y3',
+      '',
+      '.10 D11',
+      '.14 B17',
+      '',
+    ],
+    swells: [[1402, 1.7, 36]],
   },
   frost: {
     env: 'snow',
@@ -416,7 +463,9 @@ class Track {
   ground(d) {
     let N = this.N,
       nat = (x, z) =>
-        d.env === 'coast'
+        d.land
+          ? this.hills(d, x, z)
+          : d.env === 'coast'
           ? (Math.sin(x * 0.022 + fbm(x * 8e-3, z * 8e-3, 41, 3) * 7) * 0.5 + fbm(x * 0.012 + 9, z * 0.012, d.seed, 3) * 1.4 - 0.7) * d.hills -
             smooth(120, 215, z) * 15 +
             (fbm(x * 0.06, z * 0.06, 50, 2) - 0.5) * 0.7
@@ -433,7 +482,24 @@ class Track {
     this.nat = nat;
     let B = new Float64Array(N);
     for (let i = 0; i < N; i++) B[i] = nat(this.X[i], this.Z[i]);
-    this.B = this.blur(B, 26, 3);
+    this.B = d.land ? this.blur(B, 20, 3) : this.blur(B, 26, 3);
+    /* swells: long natural rolls the whole track goes over */
+    for (let [at, h, l] of (!d.rev && d.swells) || [])
+      for (let x = -l / 2; x < l / 2; x += this.ds) this.B[this.ix(at + x)] += h * Math.cos((Math.PI * x) / l) ** 2;
+  }
+  hills(d, x, z) {
+    let y = (fbm(x * 0.011 + 40, z * 0.011 + 40, d.seed, 3) - 0.5) * d.hills * 2 + (fbm(x * 0.06, z * 0.06, d.seed + 9, 2) - 0.5) * 0.7;
+    for (let [a, b, h, rx, rz] of d.land) y += h * Math.exp(-(((x - a) / rx) ** 2) - ((z - b) / rz) ** 2);
+    return y;
+  }
+  /* how much a spot belongs to one of the yards, 0 to 1 */
+  yard(x, z) {
+    let m = 0;
+    for (let [a, b, w, l] of this.def.yards || []) {
+      let e = Math.max(Math.abs(x - a) - w / 2, Math.abs(z - b) - l / 2) + (vnoise(x * 0.12, z * 0.12, 21) - 0.5) * 5;
+      m = Math.max(m, 1 - smooth(-3, 4, e));
+    }
+    return m;
   }
   findStraights() {
     let N = this.N,
@@ -560,7 +626,9 @@ class Track {
     for (let i = 0; i < N; i++) {
       let s = i * this.ds,
         t = s > L / 2 ? s - L : s;
-      this.W[i] = d.width + 4.6 * smooth(-14, -6, t) * (1 - smooth(10, 46, t));
+      this.W[i] = d.real
+        ? d.width * (0.92 + 0.34 * vnoise(s * 0.021, 3.7, d.seed)) + 6.5 * smooth(-16, -7, t) * (1 - smooth(8, 92, t))
+        : d.width + 4.6 * smooth(-14, -6, t) * (1 - smooth(10, 46, t));
     }
     {
       let wide = d.night ? 1.3 : 2,
@@ -625,6 +693,8 @@ class Track {
           a2 = Math.atan((Math.tan(ang) + sl) * 0.87),
           dh2 = dh + B[this.ix(lip + gap + 1)] - bl,
           v = Math.sqrt((G * D * D) / (2 * Math.cos(a2) ** 2 * Math.max(0.6, D * Math.tan(a2) * 0.96 - dh2)));
+        /* measured on these maps: a bike flies further than the sum says, because the springs push it off the lip */
+        d.real && (v *= type === 'B' ? 0.92 : 0.96);
         return (this.jumps.push({ si, ti, s, lip, land: lip + gap, end: lip + gap + dn, h, gap, v, type }), lip + gap + dn);
       };
     (seq.forEach((line, q) => {
@@ -662,6 +732,10 @@ class Track {
           (put(at, (x) => h * Math.sin(Math.PI * clamp(x / 9, 0, 1)) ** 1.5, 9), (s = at + 9));
         }
         if (c === 'R') for (let k = 0; k < v && s + 7 < e + 3; k++) (put(s, (x) => 0.75 * Math.sin((Math.PI * x) / 7) ** 2, 7), (s += 7));
+        /* rhythm: a row of steep little jumps, 8.5 m from top to top, to take one by one or two at a time */
+        if (c === 'Y') for (let k = 0; k < v && s + 8.5 < e + 3; k++) (put(s, (x) => 0.98 * Math.sin((Math.PI * x) / 8.5) ** 2, 8.5), (s += 8.5));
+        /* rolling waves: 9 m apart and 80 cm high */
+        if (c === 'V') for (let k = 0; k < v && s + 9 < e + 3; k++) (put(s, (x) => 0.8 * Math.sin((Math.PI * x) / 9) ** 2, 9), (s += 9));
         if (c === 'W') {
           let s0 = s;
           for (let k = 0; k < v && s + 3.6 < e + 3; k++) (put(s, (x) => 0.52 * Math.sin((Math.PI * x) / 3.6) ** 2, 3.6), (s += 3.6));
@@ -670,6 +744,45 @@ class Track {
       }
     }),
       (this.F = this.blur(f, 1, 2)));
+  }
+  /* where wheels chew up the ground: bumps where riders brake, chop where they get on the gas, ruts where they lean */
+  chew() {
+    let N = this.N,
+      br = new Float64Array(N),
+      ac = new Float64Array(N);
+    for (let i = 0; i < N; i++) {
+      let a = this.V[i],
+        b = this.V[(i + 8) % N],
+        g = (b * b - a * a) / (16 * this.ds),
+        flat = 1 - smooth(0.03, 0.12, this.F[i]);
+      ((br[i] = flat * smooth(1.6, 4.6, -g)), (ac[i] = flat * smooth(1.5, 4, g) * smooth(19, 11, a)));
+    }
+    for (let j of this.jumps) for (let s = j.s - 9; s < j.end + 7; s += this.ds) br[this.ix(s)] = ac[this.ix(s)] = 0;
+    /* the gate and the first metres after it are raked flat */
+    for (let s = -8; s < 26; s += this.ds) br[this.ix(s)] = ac[this.ix(s)] = 0;
+    ((this.brake = this.blur(br, 9, 2)), (this.gas = this.blur(ac, 9, 2)));
+  }
+  rough(i, s, u, w) {
+    let au = Math.abs(u);
+    if (au > w + 2.4) return 0;
+    let bk = this.bank[i],
+      turn = Math.abs(bk),
+      inside = 1 - smooth(w - 0.9, w, au),
+      jump = smooth(0.05, 0.3, this.F[i]),
+      wob = vnoise(u * 0.55, s * 0.09, 31),
+      y = 0;
+    /* braking bumps are longer than the chop the back wheel digs */
+    y += this.brake[i] * 0.15 * (0.35 + 0.65 * vnoise(u * 0.3 + 5, s * 0.05, 32)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * s) / 2.7 + wob * 3.4)) * inside;
+    y += this.gas[i] * 0.085 * (0.3 + 0.7 * vnoise(u * 0.4 + 9, s * 0.07, 33)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * s) / 2.05 + wob * 4)) * inside;
+    /* ruts follow the bend. Between turns only shallow ones are left */
+    let o = turn > 0.05 ? u * Math.sign(bk) : u,
+      way = (vnoise(s * 0.035, 1.3, 34) - 0.5) * 2.6,
+      g = Math.max(0, Math.cos((2 * Math.PI * (o + way)) / 1.85)) ** 1.6,
+      deep = (0.35 + 0.65 * vnoise(s * 0.06, Math.round((o + way) / 1.85) * 3.1, 35)) * (0.03 * (1 - turn) + 0.115 * turn) * (1 - 0.8 * jump);
+    y -= g * deep * inside;
+    /* loose soil thrown to the side builds a low bank along the edge */
+    y += 0.34 * Math.exp(-(((au - w - 0.75) / 0.62) ** 2)) * (0.35 + 0.65 * vnoise(s * 0.13, u > 0 ? 2 : 8, 36)) * (1 - turn) * (1 - jump);
+    return y;
   }
   field(d) {
     let nx = (this.nx = Math.round(d.size[0] / CELL) + 1),
@@ -686,6 +799,8 @@ class Track {
       for (let i = 0; i < N; i++) a[i] = Math.sign(this.K[i]) * smooth(d.night ? 0.02 : 0.01, d.night ? 0.055 : 0.03, Math.abs(this.K[i]));
       this.bank = this.blur(a, Math.round((d.hills ? 5 : 3) / ds), 2);
     }
+    d.real && (this.chew(), (this.E = new Float32Array(nx * nz)));
+    d.yards && (this.P = new Float32Array(nx * nz));
     let best = new Float32Array(nx * nz).fill(1e9),
       R = d.width + 16;
     for (let i = 0; i < N; i += 2) {
@@ -712,6 +827,7 @@ class Track {
           z = b * CELL + this.z0,
           n0 = nat(x, z),
           i = S[k];
+        this.P && (this.P[k] = this.yard(x, z));
         if (i < 0) {
           H[k] = n0;
           continue;
@@ -742,6 +858,7 @@ class Track {
             lerp(this.F[i0], this.F[i1], fr) * taper +
             berm +
             (au < w ? (vnoise(x * 0.9, z * 0.9, 5) - 0.5) * 0.05 : 0);
+        d.real && (on += this.E[k] = this.rough(i0, (i0 + fr) * ds, u, w));
         H[k] = lerp(on, n0, smooth(w + (d.hills ? 1.5 : 0.2), w + d.blend + 1.5, au));
       }
     (d.park && this.stamp(d), (this.H0 = Float32Array.from(H)), (this.wear = new Float32Array(nx * nz)), (this.dirty = null));
@@ -849,7 +966,7 @@ class Track {
     return ((o.x = this.X[i] - Math.cos(y) * u), (o.z = this.Z[i] + Math.sin(y) * u), (o.yaw = y), (o.y = this.h(o.x, o.z)), o);
   }
   dig(x, z, yaw, amt) {
-    let lim = this.def.soil === 'loam' || this.def.soil === 'sand' ? 0.17 : this.def.soil === 'clay' ? 0.1 : 0.12,
+    let lim = this.def.real || this.def.soil === 'loam' || this.def.soil === 'sand' ? 0.17 : this.def.soil === 'clay' ? 0.1 : 0.12,
       rx = -Math.cos(yaw) * 0.75,
       rz = Math.sin(yaw) * 0.75,
       k = this.cell(x, z);
@@ -885,7 +1002,7 @@ class Track {
       if (this.F[i] > 0.3) {
         let j = !1;
         for (let q of this.jumps) i * ds > q.s - 2 && i * ds < q.end && (j = !0);
-        j || (v[i] = Math.min(v[i], 15.5));
+        j || (v[i] = Math.min(v[i], this.def.real ? 13 : 15.5));
       }
     let fly = new Uint8Array(N);
     for (let j of this.jumps) for (let s = j.lip; s < j.land + 2; s += ds) fly[this.ix(s)] = 1;
