@@ -71,4 +71,4 @@ The new look, sound and photo mode were made by a friend of the project and merg
 ## Engine sound and bikes
 
 - `src/49_engine.js` makes the engine sound live: firing pulses travel through a header pipe or expansion chamber and a muffler. Its tone was fitted to measurements of real motocross bikes. No recordings are used for the engines.
-- `blender/bike.py` builds every bike part. Each brand has its own frame, tank, seat, fenders, number plate, swingarm and exhaust, and the electric and classic bikes have bodies of their own.
+- `blender/bike.py`, `blender/rk.py` (shared running gear, engines and the RK) and `blender/brands.py` (every other brand) build the bike parts. Each brand has its own frame, tank, seat, fenders, number plate, swingarm and exhaust, and the electric and classic bikes have bodies of their own.

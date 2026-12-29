@@ -9,7 +9,7 @@ const DEFAULT_LOOK = {
   graphic: 'factory',
   rim: '#1b1b1e',
   frame: '#b9bdc2',
-  seat: '#a3121f',
+  seat: '#c2162a',
   plateBg: '#ffffff',
   plateNum: '#111111',
   num: '27',
@@ -424,16 +424,6 @@ function paintGraphic(c, w, h, k, L, seed = 5) {
 
 const mixHex = (a, b, t) => '#' + C3(a).lerp(C3(b), t).getHexString();
 
-const DECAL_AREAS = {
-  wing: [12, 880, 163, 141],
-  tail: [12, 716, 384, 78],
-  nose: [408, 716, 426, 78],
-  can: [848, 716, 164, 78],
-  fork: [12, 800, 346, 75],
-  pad: [372, 800, 280, 75],
-  arm: [668, 800, 344, 75],
-};
-
 const DECAL_FONT = '"Barlow Condensed", Impact, "Arial Narrow", sans-serif';
 
 const inkOn = (r) => (C3(r).getHSL({}).l > 0.36 ? '#101218' : '#ffffff');
@@ -457,272 +447,135 @@ function shape(r, t, ...e) {
   (r.closePath(), r.fill());
 }
 
-function bikeDecals(r, t, e) {
-  let { c1: n, c2: i, c3: s } = t,
-    a = inkOn(s),
-    o = t.graphic === 'plain';
-  for (let [A, [l, c, h, f]] of Object.entries(DECAL_AREAS)) {
-    (r.save(), r.translate(l, c));
-    let u = (p, g = 0, left = 0, d = h, v = f) => {
-      ((r.fillStyle = p), r.fillRect(g, left, d, v));
-    };
-    if ((u(n, -3, -3, h + 6, f + 6), r.beginPath(), r.rect(0, 0, h, f), r.clip(), A === 'wing'))
-      if (o) u(s);
-      else {
-        u('#17191e');
-        for (let p = 0; p < 160; p += 4) shape(r, '#2b2d32', p, f, p + 2, f, p + 57, 0, p + 55, 0);
-        (shape(r, n, 0, 12, 77, 97, 128, 76, 163, 15, 163, 141, 0, 141), shape(r, i, 0, 56, 116, 124, 161, 99, 161, 103, 110, 136, 0, 84));
-        for (let p = 0; p < 4; p++) {
-          let g = 85 + 13 * p;
-          (shape(r, '#08090a', g, 42, g + 9, 42, g - 5, 88 - p * 5, g - 15, 93 - p * 5),
-            shape(r, '#686869', g + 7, 42, g + 9, 42, g - 5, 88 - p * 5));
-        }
-      }
-    else if (A === 'can') {
-      u('#181a23');
-      for (let p = 0; p < 240; p += 7) shape(r, '#2c2e34', p, 0, p + 3, 0, p - 73, f, p - 76, f);
-      (shape(r, '#fe3526', 6, 63, 66, 6, 154, 6, 96, 63),
-        decalText(r, 'TORQUE', 82, 34, 47, 147, '#fff', '#0b0c10'),
-        decalText(r, t.exhaust === 'ti' ? 'T I T A N I U M' : 'F A C T O R Y', 80, 62, 14, 110, '#ffda54', '#10131a'));
-    } else if (A === 'pad' || A === 'arm') {
-      (u('#13151a'), u(n, 0, 4, h, 7), u(n, 0, f - 11, h, 7));
-      for (let p = -1; p < 4; p++)
-        for (let g of [0, h - 49]) shape(r, p % 2 ? n : i, g + p * 12, 7, g + 8 + p * 12, 7, g - 14 + p * 12, f - 7, g - 23 + p * 12, f - 7);
-      decalText(r, A === 'pad' ? 'ROOST' : 'DIRTWORX', h / 2, f * 0.49, 65, h - 97, '#f8f9fa', '#090a0e');
-    } else if (!o && A === 'fork') {
-      shape(r, s, 0, 0, 322, 0, 258, f, 0, f);
-      for (let p of [0, 16]) shape(r, i, 327 + p, 0, 335 + p, 0, 271 + p, f, 263 + p, f);
-      (decalText(r, 'MOTOLITE', 181, 35, 51, 166, a), decalText(r, '• 48', 69, 35, 29, 54, a));
-    } else if (!o) {
-      let p = A === 'nose';
-      for (let g = 0; g < 2; g++) {
-        (r.save(),
-          g && (r.translate(0, f), r.scale(1, -1)),
-          shape(r, s, 0, 0, h, 0, h, 9, h * 0.15, f * 0.49, 0, f * 0.49),
-          shape(r, i, h * 0.76, 9, h * 0.32, f * 0.37, h * 0.52, 7));
-        for (let m = 0; m < 3; m++) {
-          let c2 = h * 0.3 + m * 15;
-          shape(r, n, c2, 0, c2 + 10, 0, c2 - 29, 26, c2 - 38, 26);
-        }
-        r.restore();
-      }
-      (r.translate(p ? h * 0.78 : h * 0.32, f / 2),
-        r.rotate(Math.PI / 2),
-        decalText(r, e.name, 0, -19, 30, 49, '#fff', '#121216'),
-        decalText(r, p ? 'RACING' : 'TORQUE', 0, 6, 19, 44, '#fff', '#121216'),
-        decalText(r, p ? 'MX' : 'MOTOLITE', 0, 23, 17, 44, '#fff', '#121216'));
-    }
-    r.restore();
-  }
-}
-
-/* number panel on each side: outline, then where the number goes [z, y, size, width]. Left side first, then right, where the exhaust needs room */
+/* number panel on each side: outline, where the number goes [z, y, size, width], and where the brand name goes on the shroud */
 const PANEL = {
   A: [
-    [
-      [-0.174, 0.929],
-      [-0.195, 0.672],
-      [-0.341, 0.664],
-      [-0.537, 0.795],
-      [-0.601, 0.948],
-      [-0.52, 0.96],
-    ],
-    [-0.337, 0.816, 123, 120],
+    [[-0.2, 0.864], [-0.215, 0.826], [-0.42, 0.746], [-0.575, 0.838], [-0.64, 0.905], [-0.62, 0.95], [-0.45, 0.918]],
+    [-0.42, 0.848, 76, 110],
+    [0.1, 0.87, 40, 120],
   ],
   B: [
-    [
-      [-0.205, 0.93],
-      [-0.235, 0.735],
-      [-0.425, 0.757],
-      [-0.62, 0.9],
-      [-0.7, 0.99],
-      [-0.5, 0.968],
-    ],
-    [-0.39, 0.85, 92, 108],
+    [[-0.27, 0.885], [-0.25, 0.72], [-0.44, 0.69], [-0.56, 0.82], [-0.65, 0.93], [-0.46, 0.925]],
+    [-0.4, 0.81, 92, 118],
+    [0.12, 0.89, 40, 130],
   ],
   C: [
-    [
-      [-0.3, 0.928],
-      [-0.228, 0.7],
-      [-0.306, 0.625],
-      [-0.462, 0.64],
-      [-0.62, 0.8],
-      [-0.665, 0.968],
-      [-0.5, 0.958],
-    ],
-    [-0.43, 0.79, 135, 128],
+    [[-0.2, 0.895], [-0.21, 0.835], [-0.35, 0.775], [-0.44, 0.8], [-0.6, 0.93], [-0.5, 0.93], [-0.36, 0.9]],
+    [-0.375, 0.85, 66, 100],
+    [0.12, 0.92, 32, 130],
   ],
   D: [
-    [
-      [-0.165, 0.915],
-      [-0.162, 0.69],
-      [-0.203, 0.625],
-      [-0.456, 0.665],
-      [-0.66, 0.892],
-      [-0.66, 0.966],
-      [-0.45, 0.95],
-    ],
-    [-0.36, 0.795, 138, 132],
+    [[-0.2, 0.84], [-0.22, 0.66], [-0.4, 0.74], [-0.54, 0.83], [-0.64, 0.94], [-0.47, 0.905], [-0.36, 0.86]],
+    [-0.4, 0.82, 72, 108],
+    [0.13, 0.9, 36, 130],
   ],
   E: [
-    [
-      [-0.235, 0.928],
-      [-0.186, 0.666],
-      [-0.306, 0.638],
-      [-0.49, 0.722],
-      [-0.63, 0.86],
-      [-0.62, 0.962],
-      [-0.46, 0.956],
-    ],
-    [-0.39, 0.805, 118, 120],
+    [[-0.34, 0.86], [-0.37, 0.8], [-0.33, 0.67], [-0.62, 0.795], [-0.71, 0.895], [-0.56, 0.915]],
+    [-0.5, 0.83, 84, 112],
+    [0.08, 0.905, 30, 120],
   ],
   F: [
-    [
-      [-0.18, 0.934],
-      [-0.166, 0.735],
-      [-0.24, 0.69],
-      [-0.395, 0.715],
-      [-0.57, 0.857],
-      [-0.62, 0.988],
-      [-0.46, 0.972],
-    ],
-    [-0.36, 0.835, 108, 116],
+    [[-0.3, 0.815], [-0.29, 0.7], [-0.22, 0.615], [-0.42, 0.65], [-0.54, 0.78], [-0.63, 0.875], [-0.48, 0.84]],
+    [-0.365, 0.755, 72, 92],
+    [0.11, 0.86, 44, 160],
   ],
   V: [
-    [
-      [-0.325, 0.938],
-      [-0.17, 0.73],
-      [-0.035, 0.632],
-      [0.005, 0.72],
-      [-0.035, 0.945],
-    ],
-    [-0.128, 0.832, 98, 96],
+    [[-0.27, 0.88], [-0.24, 0.65], [-0.31, 0.63], [-0.47, 0.8], [-0.6, 0.93], [-0.46, 0.92]],
+    [-0.375, 0.81, 80, 100],
+    [0.12, 0.89, 36, 130],
   ],
   R: [
-    [
-      [-0.174, 0.929],
-      [-0.195, 0.672],
-      [-0.341, 0.664],
-      [-0.537, 0.795],
-      [-0.601, 0.948],
-      [-0.52, 0.96],
-    ],
-    [-0.337, 0.816, 123, 120],
+    [[-0.27, 0.87], [-0.25, 0.68], [-0.31, 0.66], [-0.58, 0.705], [-0.7, 0.85], [-0.56, 0.94]],
+    [-0.46, 0.805, 118, 128],
+    [0.12, 0.9, 44, 150],
   ],
 };
 
-const PANEL_R = [
-  [
-    [-0.176, 0.927],
-    [-0.178, 0.765],
-    [-0.3, 0.8],
-    [-0.565, 0.918],
-    [-0.641, 0.978],
-    [-0.51, 0.961],
-  ],
-  [-0.3, 0.872, 57, 83],
-];
-
-/* each brand's team paint. c(colour, ...points in metres along and up the bike), t(text, z, y, size, width, colour, outline, tilt) */
-const TEAM_PAINT = {
-  rk(c, t, [a, b, k], code) {
-    c(k, [0.017, 0.934], [0.108, 0.949], [0.493, 0.857], [0.388, 0.711], [0.158, 0.845]);
-    c(b, [0.102, 0.96], [0.347, 0.946], [0.462, 0.886], [0.364, 0.907]);
-    for (let i = 0; i < 3; i++) {
-      let q = 0.49 - i * 0.02;
-      c(a, [q, 0.875], [q - 0.01, 0.875], [q - 0.09, 0.767], [q - 0.072, 0.773]);
+/* Bikes are painted like factory ones: plain plastics, one graphic on the shroud and the number on the side panel.
+   c(colour, ...points in metres along and up the bike), t(text, z, y, size, width, colour, outline, tilt) */
+const FACTORY_PAINT = {
+  rk_A(c, t, [a, b, k], code, num, left, L) {
+    c(k, [0.375, 0.93], [0.262, 0.93], [0.214, 0.79], [0.196, 0.64], [0.222, 0.64], [0.3, 0.8], [0.375, 0.9]);
+    c(b, [0.262, 0.93], [0.25, 0.93], [0.203, 0.79], [0.188, 0.64], [0.196, 0.64], [0.214, 0.79]);
+    t('RK', 0.29, 0.874, 30, 32, b, null, 0.1);
+    t(code, 0.257, 0.822, 13, 22, b, null, 0.1);
+    // the two-strokes keep the white side panels of their day
+    let ink = b;
+    if (BIKES[L.bike].twoStroke) (c(b, [-0.3, 0.878], [-0.3, 0.6], [-0.85, 0.8], [-0.85, 0.93], [-0.66, 0.932], [-0.48, 0.905]), (ink = k));
+    left ? t(num, -0.525, 0.866, 52, 74, ink, null, 0.12) : t(num, -0.41, 0.832, 74, 112, ink, null, 0.12);
+    t('RK RACING', -0.055, 0.872, 13, 54, b, null, 0.16);
+  },
+  B(c, t, [a, b, k], code, num, left, L) {
+    // stacked arrowheads driving toward the front wheel
+    c(k, [-0.1, 0.918], [0.06, 0.912], [0.25, 0.915], [0.35, 0.9], [0.285, 0.8], [0.225, 0.8], [0.16, 0.868], [0.04, 0.886]);
+    for (let i = 0; i < 2; i++) {
+      let q = 0.178 + i * 0.062;
+      c(i ? a : b, [q, 0.914], [q + 0.034, 0.914], [q + 0.066, 0.868], [q + 0.03, 0.8], [q - 0.004, 0.8], [q + 0.03, 0.866]);
     }
-    t('RK', 0.267, 0.851, 60, 113, inkOn(k), k, 0.277);
-    t(code, 0.387, 0.757, 17, 39, inkOn(k), k, 0.37);
+    t('VANTOR', 0.026, 0.899, 23, 74, b, null, 0.02);
+    t(code, 0.222, 0.72, 15, 24, b, null, 0);
+    c(L.plateBg, ...PANEL.B[0]);
+    t(num, ...PANEL.B[1], L.plateNum, null, 0.12);
+    t('VANTOR', -0.4, 0.948, 13, 60, b, null, 0.14);
   },
-  vantor(c, t, [a, b, k], code) {
-    // three claw marks raked across the shroud
-    for (let i = 0; i < 3; i++) {
-      let q = 0.2 + i * 0.125;
-      c(b, [q - 0.26, 0.99], [q - 0.17, 0.99], [q + 0.06, 0.66 - i * 0.02], [q + 0.1, 0.5], [q - 0.01, 0.64]);
-      c(k, [q - 0.165, 0.99], [q - 0.15, 0.99], [q + 0.075, 0.665 - i * 0.02], [q + 0.1, 0.52]);
-    }
-    c(b, [-0.24, 0.965], [0.6, 0.9], [0.6, 0.875], [-0.24, 0.94]);
-    t('VANTOR', 0.215, 0.868, 45, 168, k, b, 0.12);
-    t(code, 0.49, 0.79, 19, 48, k, b, 0.3);
+  C(c, t, [a, b, k], code, num, left, L) {
+    // a wave breaking forward along the shroud
+    let pale = mixHex(a, '#ffffff', 0.45);
+    c(b, [-0.08, 0.925], [0.02, 0.955], [0.3, 0.965], [0.36, 0.885], [0.29, 0.862], [0.2, 0.884], [0.06, 0.893]);
+    c(pale, [0.3, 0.945], [0.45, 0.835], [0.4, 0.83], [0.29, 0.862], [0.36, 0.885]);
+    for (let i = 0; i < 3; i++) c(i % 2 ? pale : b, [0.09, 0.815 - i * 0.014], [0.24, 0.812 - i * 0.014], [0.33, 0.785 - i * 0.012], [0.24, 0.804 - i * 0.014]);
+    t('TSURO', 0.14, 0.918, 25, 92, a, null, 0.02);
+    t(code, 0.248, 0.7, 14, 26, b, null, 0.1);
+    t(num, ...PANEL.C[1], b, null, 0.16);
   },
-  tsuro(c, t, [a, b, k], code) {
-    // solid colour with one long wave and fine speed lines
-    c(k, [-0.32, 0.86], [0.02, 0.79], [0.25, 0.68], [0.36, 0.59], [0.1, 0.55], [-0.2, 0.72]);
-    c(b, [-0.32, 0.9], [0.06, 0.828], [0.3, 0.71], [0.47, 0.7], [0.35, 0.64], [0.2, 0.7], [0.0, 0.79], [-0.32, 0.875]);
-    for (let i = 0; i < 5; i++)
-      c(
-        mixHex(a, '#ffffff', 0.35),
-        [-0.28 + i * 0.05, 0.982 - i * 0.004],
-        [0.1 + i * 0.03, 0.978 - i * 0.008],
-        [0.1 + i * 0.03, 0.974 - i * 0.008],
-        [-0.28 + i * 0.05, 0.979 - i * 0.004],
-      );
-    t('TSURO', 0.165, 0.888, 56, 152, b, k, 0.06);
-    t(code, 0.4, 0.808, 22, 44, b, k, 0.05);
+  D(c, t, [a, b, k], code, num, left, L) {
+    // dark wing folding back from the nose
+    c(b, [0.49, 0.94], [0.4, 0.95], [0.22, 0.925], [0.05, 0.93], [0.2, 0.9], [0.24, 0.87], [0.215, 0.8], [0.225, 0.755], [0.36, 0.835]);
+    c(k, [0.05, 0.915], [0.19, 0.888], [0.225, 0.868], [0.02, 0.888]);
+    c(a, [0.45, 0.935], [0.31, 0.93], [0.255, 0.905], [0.42, 0.915]);
+    t('KESTREL', -0.055, 0.88, 22, 74, k, null, 0.14);
+    t(code, 0.29, 0.86, 16, 30, k, null, 0.1);
+    t(num, ...PANEL.D[1], k, null, 0.2);
   },
-  kestrel(c, t, [a, b, k], code) {
-    // flat colour blocks, split straight across
-    c(b, [-0.2, 0.862], [0.56, 0.79], [0.5, 0.5], [0.1, 0.5], [-0.2, 0.8]);
-    c(k, [-0.2, 0.878], [0.56, 0.806], [0.56, 0.79], [-0.2, 0.862]);
-    c(k, [0.24, 0.62], [0.42, 0.603], [0.41, 0.57], [0.25, 0.586]);
-    c(a, [0.24, 0.578], [0.4, 0.562], [0.39, 0.53], [0.25, 0.545]);
-    t('KESTREL', 0.272, 0.742, 48, 131, k, null, 0.09);
-    t(code, 0.36, 0.665, 24, 60, a, null, 0.09);
-    t('READY TO FLY', 0.15, 0.925, 17, 130, k, null, 0.05);
+  E(c, t, [a, b, k], code, num, left, L) {
+    // blue bolt with a black keyline from the tank down to the nose
+    let blue = L.seat;
+    c(b, [0.13, 0.985], [0.2, 0.965], [0.33, 0.915], [0.26, 0.915], [0.2, 0.942]);
+    c(blue, [0.2, 0.942], [0.26, 0.915], [0.33, 0.915], [0.35, 0.9], [0.24, 0.9]);
+    c(b, [0.23, 0.898], [0.385, 0.898], [0.33, 0.878], [0.25, 0.878]);
+    t('SOLARA', -0.045, 0.894, 20, 74, b, null, 0.04);
+    t(code, 0.3, 0.888, 14, 30, a, null, 0);
+    t('SOLARA', 0.235, 0.838, 15, 42, a, null, 0.1);
+    t(num, -0.51, 0.84, 88, 118, b, null, 0.14);
   },
-  solara(c, t, [a, b, k], code) {
-    // sunburst from the front corner over a dark belly
-    c(b, [-0.24, 0.82], [0.04, 0.77], [0.3, 0.76], [0.53, 0.8], [0.53, 0.6], [0, 0.6]);
-    for (let i = 0; i < 7; i++) {
-      let q = 0.35 + i * 0.2;
-      c(
-        i % 2 ? b : k,
-        [0.53, 0.82],
-        [0.53 - 0.34 * Math.sin(q), 0.82 + 0.34 * Math.cos(q) * 0.62],
-        [0.53 - 0.34 * Math.sin(q + 0.085), 0.82 + 0.34 * Math.cos(q + 0.085) * 0.62],
-      );
-    }
-    c(k, [-0.24, 0.835], [0.04, 0.785], [0.3, 0.775], [0.53, 0.815], [0.53, 0.8], [0.3, 0.76], [0.04, 0.77], [-0.24, 0.82]);
-    t('SOLARA', 0.13, 0.873, 47, 148, b, null, 0.02);
-    t(code, 0.32, 0.708, 25, 60, a, null, 0);
+  F(c, t, [a, b, k], code, num, left, L) {
+    // cut ice at the nose, coloured tail to match the seat
+    c(b, [0.31, 0.95], [0.4, 0.95], [0.4, 0.86], [0.24, 0.62], [0.255, 0.72]);
+    c(mixHex(b, '#ffffff', 0.45), [0.31, 0.95], [0.345, 0.94], [0.29, 0.77], [0.255, 0.72]);
+    c(L.seat, [-0.585, 0.875], [-0.6, 1], [-1.08, 1.1], [-1.08, 0.9], [-0.7, 0.86]);
+    t('BOREALIS', 0.075, 0.838, 38, 150, L.seat, null, 0.13);
+    t(code, 0.215, 0.7, 13, 24, k, null, 0);
+    t(num, ...PANEL.F[1], k, null, 0.14);
   },
-  borealis(c, t, [a, b, k], code) {
-    // ice shards
-    for (let [q, w, y] of [
-      [0.02, 0.1, 0.94],
-      [0.12, 0.13, 0.9],
-      [0.24, 0.1, 0.93],
-      [0.34, 0.15, 0.86],
-      [0.47, 0.1, 0.88],
-    ]) {
-      c(b, [q, y + 0.05], [q + w, y + 0.02], [q + w * 0.4, y - 0.13]);
-      c(mixHex(b, k, 0.55), [q + w, y + 0.02], [q + w * 0.4, y - 0.13], [q + w * 1.1, y - 0.07]);
-    }
-    c(k, [-0.19, 0.95], [0.58, 0.88], [0.6, 0.862], [0.1, 0.9], [-0.19, 0.93]);
-    t('BOREALIS', 0.2, 0.905, 36, 176, k, a, 0.1);
-    t(code, 0.475, 0.822, 18, 46, k, a, 0.16);
+  V(c, t, [a, b, k], code, num, left, L) {
+    // one circuit trace round the nose, everything else plain
+    let ink = inkOn(a);
+    c(b, [0.36, 0.95], [0.44, 0.92], [0.44, 0.88], [0.31, 0.75], [0.25, 0.67], [0.24, 0.7], [0.3, 0.79]);
+    for (let i = 0; i < 3; i++) c(b, [0.02, 0.862 - i * 0.012], [0.19, 0.862 - i * 0.012], [0.25, 0.82 - i * 0.012], [0.256, 0.824 - i * 0.012], [0.192, 0.867 - i * 0.012], [0.02, 0.867 - i * 0.012]);
+    t(MAKES[L.make].name, 0.12, 0.905, 34, 110, ink, null, 0.06);
+    c(L.plateBg, ...PANEL.V[0]);
+    t(num, ...PANEL.V[1], L.plateNum, null, 0.14);
   },
-  volta(c, t, [a, b, k], code) {
-    // circuit lines
-    for (let i = 0; i < 6; i++) {
-      let y = 0.93 - i * 0.055,
-        q = 0.05 + (i % 3) * 0.06;
-      c(
-        i % 2 ? mixHex(a, '#ffffff', 0.22) : b,
-        [q, y],
-        [q + 0.16, y - 0.012],
-        [q + 0.23, y - 0.075],
-        [0.5, y - 0.095],
-        [0.5, y - 0.103],
-        [q + 0.226, y - 0.084],
-        [q + 0.156, y - 0.02],
-        [q, y - 0.008],
-      );
-    }
-    c(b, [0.3, 0.62], [0.44, 0.6], [0.4, 0.53], [0.27, 0.5]);
-    t('VOLTA', 0.24, 0.79, 56, 152, k, a, 0.12);
-    t(code, 0.345, 0.572, 22, 60, a, null, 0.05);
+  R(c, t, [a, b, k], code, num, left, L) {
+    // nineties: big white number boards and a loud splash on the tank side
+    let hot = { rk: '#1d3fb5', vantor: '#7a2fd0', tsuro: '#e8318a', solara: '#c81f2c' }[L.make] || k;
+    c('#ffffff', [-0.09, 0.9], [0, 0.965], [0.2, 0.985], [0.45, 0.91], [0.4, 0.85], [0.2, 0.86], [0.02, 0.8]);
+    c(hot, [-0.07, 0.855], [0.06, 0.895], [0.24, 0.84], [0.4, 0.875], [0.3, 0.77], [0.35, 0.72], [0.2, 0.75], [0.12, 0.72], [0.09, 0.79], [-0.02, 0.76], [0.01, 0.82]);
+    c(L.make === 'solara' ? '#ffffff' : '#f7cf00', [0.05, 0.835], [0.13, 0.86], [0.2, 0.82], [0.27, 0.835], [0.19, 0.78], [0.12, 0.8]);
+    t(MAKES[L.make].name, 0.12, 0.952, 32, 120, hot, null, 0.02);
+    t(code.split(' ')[0], 0.29, 0.72, 24, 40, '#ffffff', '#101218', 0.3);
+    c('#ffffff', [-0.2, 0.96], [-0.2, 0.6], [-0.75, 0.6], [-0.75, 0.86], [-0.6, 0.96]);
+    t(num, ...PANEL.R[1], '#101218', null, 0.1);
   },
 };
 
@@ -734,12 +587,12 @@ function liveryTex(r, y = !1) {
     ST = L.style || n.style;
   return tex(
     canvas(1024 * e, 1024 * e, (s) => {
-      s.scale(e, e);
+      (s.scale(e, e), (s.fillStyle = r.c1), s.fillRect(0, 712, 1024, 312));
       for (let a of [!0, !1]) {
         (s.save(), s.translate(0, a ? 0 : 356), s.beginPath(), s.rect(0, 0, 1024, 356), s.clip());
-        let team = r.graphic === 'factory',
-          { c1: u, c2: L2, c3: g, plateBg: m, plateNum: num } = r;
-        if (team && make !== 'rk') ((s.fillStyle = u), s.fillRect(0, 0, 1024, 356));
+        let { c1: u, c2: L2, c3: g, plateBg: m, plateNum: num } = r,
+          paint = r.graphic === 'factory' && (FACTORY_PAINT[make + '_' + ST] || FACTORY_PAINT[ST]);
+        if (paint) ((s.fillStyle = u), s.fillRect(0, 0, 1024, 356));
         else (s.save(), a && (s.translate(1024, 0), s.scale(-1, 1)), paintGraphic(s, 1024, 356, r.graphic, r), s.restore());
         let o = (px) => {
             let b = (px - LZ0) / (LZ1 - LZ0);
@@ -748,49 +601,15 @@ function liveryTex(r, y = !1) {
           A = (E) => (1 - (E - LY0) / (LY1 - LY0)) * 356,
           t = (st, z, y2, size, w, col, edge, tilt = 0) => decalText(s, st, o(z), A(y2), size, w, col, edge, a ? -tilt : tilt),
           c = (on, ...b) => shape(s, on, ...b.flatMap(([c1, S]) => [o(c1), A(S)])),
-          full = ST === 'V' || (a && ST !== 'F') || ST === 'R',
-          [area, spot] = full || (a && ST === 'F') ? PANEL[ST] : PANEL_R,
-          mv = ST === 'C' && !full ? -0.07 : ST === 'B' && !full ? -0.03 : 0;
-        if (team) TEAM_PAINT[make](c, t, [u, L2, g], L.code.toUpperCase());
-        // side panel behind the number, then the number panel itself
-        if (team && ST !== 'V')
-          c(make === 'tsuro' || make === 'vantor' ? u : make === 'borealis' ? u : g, [-0.52, 1.1], [-0.6, 0.9], [-1.08, 0.94], [-1.08, 1.12]);
-        (c(m, ...area.map(([z, y2]) => [z + mv, y2])),
-          (s.lineJoin = 'round'),
-          (s.lineWidth = 6),
-          (s.strokeStyle = make === 'kestrel' ? '#ffffff' : g),
-          s.stroke(),
-          (s.lineWidth = 2),
-          (s.strokeStyle = u),
-          s.stroke());
-        t(r.num, spot[0] + mv, spot[1], spot[2], spot[3], num, null, area === PANEL_R[0] ? 0.215 : 0.08);
-        if (area !== PANEL_R[0] && ST !== 'V' && ST !== 'B') t('FULL THROTTLE', spot[0] + 0.05, area[2][1] + 0.034, 12, 70, inkOn(m));
-        if (!team && r.graphic !== 'plain')
-          (t(n.name, 0.25, 0.84, 46, 150, inkOn('#12131a'), '#12131a', 0.2),
-            t(L.code.toUpperCase(), 0.387, 0.757, 17, 39, inkOn('#12131a'), '#12131a', 0.3));
-        if (team && ST !== 'V')
-          t('ROOST', -0.72, 1.0, 16, 50, inkOn(make === 'tsuro' || make === 'vantor' || make === 'borealis' ? u : g), null, 0.16);
-        for (let [E, b] of ST === 'V'
-          ? [
-              [0.1, 0.94],
-              [0.44, 0.8],
-              [0.12, 0.55],
-            ]
-          : [
-              [0.1, 0.887],
-              [0.465, 0.805],
-              [-0.208, 0.911],
-              [-0.514, 0.909],
-            ])
-          for (let [T, S] of [
-            [3.2, '#191a1f'],
-            [2.4, '#c8cbd0'],
-            [1.2, '#363940'],
-          ])
-            ((s.fillStyle = S), s.beginPath(), s.arc(o(E), A(b), T, 0, Math.PI * 2), s.fill());
+          code = L.code.toUpperCase();
+        if (paint) paint(c, t, [u, L2, g], code, r.num, a, r);
+        else {
+          let [area, spot, name] = PANEL[ST];
+          (c(m, ...area), t(r.num, ...spot, num, null, 0.12));
+          if (r.graphic !== 'plain') t(n.name, ...name, inkOn('#12131a'), '#12131a', 0.12);
+        }
         s.restore();
       }
-      ASSETS && bikeDecals(s, r, n);
     }),
   );
 }
@@ -1911,7 +1730,7 @@ class RiderModel {
       j.head.set(j.neck.x + sd * 0.2 + F * 0.16, j.neck.y + 0.155 * L, j.neck.z + 0.07));
     let rk = Math.atan2(0.33, 0.61),
       gx = 0.355,
-      gy = 0.06 + 0.17,
+      gy = ASSETS ? 0.324 : 0.23,
       gz = -0.07,
       cd = Math.cos(b.delta),
       sn = Math.sin(b.delta);
