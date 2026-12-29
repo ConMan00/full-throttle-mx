@@ -513,7 +513,7 @@ const TRACKS = {
     seq: [
       '',
       '.13 B15',
-      '.14 T22 .10 V3',
+      '.22 T20 .10 V3',
       '.9 Y3',
       '.12 U13',
       '.14 D17 .15 B22',
@@ -522,7 +522,7 @@ const TRACKS = {
       '',
       '.30 S',
       '.14 D15',
-      '.17 T26 .18 B20',
+      '.26 T23 .18 B18',
       '.11 S',
       '',
       '',
@@ -862,10 +862,11 @@ class Track {
           dn = hl * 2.9 + 1.5;
         if ((put(s, (x) => h * Math.pow(x / up, P), up), type === 'B')) put(lip, (x) => lerp(h, hl, x / gap), gap);
         else {
-          let back = Math.min(3, gap * 0.3);
+          /* real maps: the near side of the landing is a slope, not a wall, so a rider who comes up short gets a hard knock and rides on */
+          let back = d.real ? Math.min(7, gap * 0.36) : Math.min(3, gap * 0.3);
           if (
             (put(lip, (x) => h * Math.pow(1 - x / 2.2, 2) * (x < 2.2), 2.2),
-            put(lip + gap - back, (x) => hl * Math.pow(x / back, 1.4), back),
+            put(lip + gap - back, (x) => hl * (d.real ? Math.sin((Math.PI * x) / back / 2) : Math.pow(x / back, 1.4)), back),
             type === 'T')
           ) {
             let n = gap > 27 ? 2 : 1;
