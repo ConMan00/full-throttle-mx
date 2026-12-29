@@ -1851,9 +1851,9 @@ class RiderModel {
       (A.r += (b.roll - A.r) * Math.min(1, dt * 4)));
     let land = b.grounded ? 0 : smooth(0.42, 0.08, b.tl ?? 9),
       rise = b.grounded ? 0 : clamp(b.v.y / 7, -1, 1);
-    ((A.br += (land - A.br) * Math.min(1, dt * 9)), (A.py += ((b.grounded ? 0 : 0.055 - 0.075 * rise * (1 - land)) - A.py) * Math.min(1, dt * 4.5)));
+    ((A.br += (land - A.br) * Math.min(1, dt * 9)), (A.py += ((b.grounded ? 0 : 0.085) - A.py) * Math.min(1, dt * 5)));
     let lagP = clamp(b.pitch - A.p, -0.5, 0.5),
-      lagR = clamp(b.roll - A.r, -0.7, 0.7),
+      lagR = clamp(b.roll - A.r, -0.7, 0.7) * 0.35,
       sway = Math.sin(A.t * 2.3) * 0.01 * A.k,
       st = 1 - this.sit,
       air = A.k,
@@ -1867,9 +1867,28 @@ class RiderModel {
       fold = clamp(-legs, 0, 0.34),
       roll = b.roll,
       O = HY,
+      /* loose in the air. The bike goes over underneath and the rider stays more upright, leaning a little the other way. Each part
+         of the body is on its own spring and follows the one before it, so hips, back, shoulders, knees and head never move as one */
+      W = (this.wv ||= { hip: [0, 0], back: [0, 0], sho: [0, 0], knee: [0, 0], twist: [0, 0], head: [0, 0], up: [0, 0], fold: [0, 0] }),
+      off = b.grounded || sp < 4 ? 0 : clamp(wrapPi(Math.atan2(b.v.x, b.v.z) - b.yaw), -1, 1),
+      over = b.grounded ? 0 : Math.tanh(roll * 1.6),
+      go = (q, to, w, z = 0.8) => {
+        for (let i = 0, n = Math.ceil(dt * 120), h = dt / (n || 1); i < n; i++) ((q[1] += (w * w * (to - q[0]) - 2 * z * w * q[1]) * h), (q[0] += q[1] * h));
+        return q[0];
+      },
+      wHip = go(W.hip, over, 14),
+      wBack = go(W.back, over * 0.35 + wHip * 0.65, 12, 0.75),
+      wSho = go(W.sho, wBack, 11, 0.7),
+      wKnee = go(W.knee, wHip, 8, 0.7),
+      wTwist = go(W.twist, off, 8, 0.85),
+      wHead = go(W.head, b.grounded ? clamp(b.r * 0.28, -0.63, 0.63) : off * 0.85, b.grounded ? 14 : 11, 0.9),
+      /* straight up and down too: tall off the lip, tucked in over the top, then the legs reach for the ground */
+      tuck = b.grounded ? 0 : (1 - rise * rise) * (1 - land),
+      wUp = go(W.up, tuck, 7, 0.8),
+      wFold = go(W.fold, b.grounded ? 0 : 0.35 + wUp * 0.65 - land * 0.3, 6.5, 0.75),
       M = clamp(roll, -0.95, 0.95) * this.sit * smooth(1.2, 3, sp) * (1 - air),
-      px = M * 0.225 - clamp(roll, -1, 1) * 0.1 * (1 - air * 0.6) + s.bx * 0.13 - lagR * 0.17 * air + sway,
-      py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - A.br * 0.05),
+      px = M * 0.225 - clamp(roll, -1, 1) * 0.1 * (1 - air) + wHip * 0.2 + s.bx * 0.13 - lagR * 0.17 * air + sway,
+      py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - wUp * 0.17 - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
         lerp(-0.1, -0.2, st) +
@@ -1878,6 +1897,7 @@ class RiderModel {
         clamp(pit, -0.6, 0.6) * 0.16 +
         lagP * 0.2 * air -
         0.045 * air -
+        wUp * 0.07 -
         A.br * 0.05;
     j.pel.set(px, py + O, pz);
     let fw = clamp(
@@ -1889,26 +1909,31 @@ class RiderModel {
           brk * 0.1 +
           fold * 1.15 -
           0.13 * air +
+          wFold * 0.5 +
           A.br * 0.16 +
-          clamp(pit, -0.5, 0.5) * 0.35 +
+          clamp(pit, -0.5, 0.5) * lerp(0.35, 0.6, air) +
           lagP * 0.55 * air,
         0.1,
         1.25,
       ),
-      sd = px * 0.7 + clamp(roll, -1, 1) * -0.05 + s.bx * 0.1 - lagR * 0.22 * air,
-      O2 = M * 0.62,
+      sd = (px - wHip * 0.2) * 0.7 + clamp(roll, -1, 1) * -0.05 * (1 - air) + s.bx * 0.1 - lagR * 0.22 * air,
+      O2 = M * 0.62 + wBack * 1.1,
       F = Math.sin(O2),
       L = Math.cos(O2),
       z = Math.cos(fw) * TOR;
     j.neck.set(px + sd * 0.5 + z * F, py + O + z * L, pz + Math.sin(fw) * TOR);
-    let tw = b.delta * 0.35,
+    let tw = b.delta * 0.35 * (1 - air * 0.5) + wTwist * 0.42,
       shw = 0.185,
       cx = Math.cos(tw),
-      sx = Math.sin(tw);
+      sx = Math.sin(tw),
+      O3 = M * 0.62 + wSho * 0.9,
+      Ls = Math.cos(O3),
+      Fs = Math.sin(O3);
+    this.hy = wHead;
     (_a.copy(j.neck).lerp(j.pel, 0.13),
-      j.shL.set(_a.x + shw * cx * L, _a.y - shw * F, _a.z - shw * sx),
-      j.shR.set(_a.x - shw * cx * L, _a.y + shw * F, _a.z + shw * sx),
-      j.head.set(j.neck.x + sd * 0.2 + F * 0.16, j.neck.y + 0.155 * L, j.neck.z + 0.07));
+      j.shL.set(_a.x + shw * cx * Ls, _a.y - shw * Fs, _a.z - shw * sx),
+      j.shR.set(_a.x - shw * cx * Ls, _a.y + shw * Fs, _a.z + shw * sx),
+      j.head.set(j.neck.x + sd * 0.2 + Math.sin(O3 * 1.1) * 0.16, j.neck.y + 0.155 * Math.cos(O3 * 1.1), j.neck.z + 0.07));
     let rk = Math.atan2(0.33, 0.61),
       gx = 0.355,
       gy = 0.06 + 0.17,
@@ -1923,6 +1948,17 @@ class RiderModel {
         sr = Math.sin(-rk);
       (sgn > 0 ? j.haL : j.haR).set(X, 0.95 + Y * cr - Z * sr + O, 0.39 + Y * sr + Z * cr);
     }
+    /* both hands stay on the bars: when one arm runs out of reach it holds the shoulder, then the whole upper body, back */
+    for (let i = 0; i < 6; i++) {
+      let [sh, ha] = i % 2 ? [j.shL, j.haL] : [j.shR, j.haR],
+        d = sh.distanceTo(ha) - (UA + FA) * 0.985;
+      if (d <= 0) continue;
+      _b.copy(ha).sub(sh).setLength(d);
+      sh.addScaledVector(_b, i < 2 ? 0.4 : 0.2);
+      _b.multiplyScalar(i < 2 ? 0.6 : 0.8);
+      for (let q of [j.shL, j.shR, j.neck, j.head]) q.add(_b);
+      (_d.copy(j.neck).sub(j.pel).setLength(TOR).add(j.pel).sub(j.neck), j.neck.add(_d), j.head.add(_d), j.shL.addScaledVector(_d, 0.5), j.shR.addScaledVector(_d, 0.5));
+    }
     if (this.fp) {
       for (let [q, h, g] of [
         [j.shL, j.haL, 1],
@@ -1931,11 +1967,11 @@ class RiderModel {
         q.set(g * 0.285, h.y + 0.1 + s.cr * 0.05, h.z - 0.43);
       (_c.set(0.9, -0.25, 0), ik(j.shL, _b.copy(j.haL), UA, FA, _c, j.elL), _c.set(-0.9, -0.25, 0), ik(j.shR, _b.copy(j.haR), UA, FA, _c, j.elR));
     } else
-      (_c.set(1.2, 0.48 + M * 0.68, -0.4),
+      (_c.set(1.2, 0.48 + M * 0.68 - wSho * 0.35, -0.4),
         ik(j.shL, _b.copy(j.haL), UA, FA, _c, j.elL),
-        _c.set(-1.2, 0.48 - M * 0.68, -0.4),
+        _c.set(-1.2, 0.48 - M * 0.68 + wSho * 0.35, -0.4),
         ik(j.shR, _b.copy(j.haR), UA, FA, _c, j.elR));
-    (j.hiL.set(px + 0.09, py - 0.02 + O, pz), j.hiR.set(px - 0.09, py - 0.02 + O, pz));
+    (j.hiL.set(px + 0.09, py - 0.02 + O - wHip * 0.022, pz - wTwist * 0.03), j.hiR.set(px - 0.09, py - 0.02 + O + wHip * 0.022, pz + wTwist * 0.03));
     for (let sgn of [1, -1]) {
       let l = sgn > 0 ? this.legL : this.legR,
         f = sgn > 0 ? j.ftL : j.ftR,
@@ -1945,7 +1981,7 @@ class RiderModel {
         gr = sp < 0.8 && sgn > 0 ? 1 : 0;
       (f.set(sgn * lerp(0.2, gr ? 0.36 : 0.4, l), lerp(0.5, gr ? 0.12 : 0.46, l) + O, lerp(-0.1, gr ? -0.02 : 0.535, l)),
         t.set(f.x + sgn * 0.03, f.y + lerp(-0.035, 0.04, l * (1 - gr)), f.z + 0.2),
-        _c.set(sgn * lerp(0.18, 0.5, l), 0.25, 1),
+        _c.set(sgn * lerp(0.18, 0.5, l) + wKnee * (wKnee * sgn > 0 ? 0.6 : 0.22), 0.25, 1),
         ik(h, f, TH, SHN, _c, kn));
     }
     for (let n of JN) j[n].applyMatrix4(mat);
@@ -2003,7 +2039,7 @@ class RiderModel {
     }
     let f = this.look || V3();
     if (this.fd && b && !b.crashed) {
-      let y = b.yaw + b.r * 0.28 * (b.grounded ? 1 : 0);
+      let y = b.yaw + (this.hy || 0);
       f.set(Math.sin(y), clamp(b.v.y * 0.02 - 0.1, -0.35, 0.2), Math.cos(y)).normalize();
     } else f.copy(fr);
     this.look = f;

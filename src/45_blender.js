@@ -448,7 +448,7 @@ RiderModel.prototype.drawGlb = function (b) {
   let f2 = !this.look,
     f = (this.look ||= V3());
   if (this.fd && b && !b.crashed) {
-    let y = b.yaw + clamp(b.r * 0.28, -0.63, 0.63) * (b.grounded ? 1 : 0);
+    let y = b.yaw + (this.hy || 0);
     f.set(Math.sin(y), clamp(b.v.y * 0.02 - 0.1, -0.35, 0.2), Math.cos(y)).normalize();
   } else f.copy(fr);
   let u = V3()

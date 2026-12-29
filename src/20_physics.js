@@ -420,10 +420,11 @@ const YOU = {
   yaw: 0.8,
   float: 0.16, // how much the rider keeps the bike level in the air by feel
   spin: 1.4, // rad/s the rider's body can pitch the bike in the air
-  whip: 1.42,
-  back: 1.1, // how quickly a whip comes back when the bars are let go
-  swing: 15,
-  land: 0.5, // how much gets pulled straight just before landing
+  whip: 1.3, // rad the bike can be laid over in the air
+  lay: 6.6, // how quickly it goes over
+  back: 5.4, // and comes back when the bars are let go. A handful of throttle helps it round
+  tail: 0.74, // how far the back end swings out for each rad the bike is laid over
+  swing: 34,
   slide: 1, // rad of slide that can still be saved
   slideT: 0.3,
   sideways: 0.72,
@@ -448,7 +449,6 @@ const BOT = {
   whip: 1.22,
   back: 1.5,
   swing: 24,
-  land: 1,
   slide: 1.3,
   slideT: 0.5,
   sideways: 1,
@@ -544,6 +544,7 @@ class Sim {
       (this.grounded = !0),
       (this.load = 0),
       (this.wh = 0),
+      (this.wg = 0), (this.sw = 1),
       (this.pT = this.pitch),
       (this.slide = 0),
       (this.rel = 0),
@@ -795,7 +796,11 @@ class Sim {
           w.dug > 0.28 &&
             ((w.dug = 0),
             t.dig(w.cx, w.cz, this.yaw, (22e-4 + (front ? 0 : Math.min(0.014, w.slip * 0.012))) * clamp(w.N / 900, 0, 2) * (this.rain ? 1.6 : 1))));
-      } else if (((w.Fs = 0), (w.slip = 0), front)) ((w.om *= 1 - fbk * dt * 14), (this.delta += ((this.wh || 0) * 0.42 - this.delta) * dt * 4.5));
+      } else if (((w.Fs = 0), (w.slip = 0), front)) {
+        w.om *= 1 - fbk * dt * 14;
+        /* a small turn of the bars into the whip starts it, then they cross up and keep pointing where the bike is flying */
+        this.delta += ((A ? (this.wh || 0) * 0.42 : clamp(this.slide * 0.62, -0.6, 0.6) - st * 0.16 * (1 - Math.min(1, Math.abs(this.slide) * 2))) - this.delta) * dt * (A ? 4.5 : 7);
+      }
       else {
         let Tb = rbk * 330 * clamp(w.om * 0.3, -1, 1);
         w.om += (dt * (Tc * g - Tb)) / (Jw + dt * 100 * rbk);
@@ -901,27 +906,40 @@ class Sim {
       ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > R.slideT && this.crash('Washed out', 0.6), this.tuck > 0.34 && this.crash('Lost the front', 0.6));
     } else {
       /* in the air the bike keeps the spin it left with. Input swings it, letting go lets it float, and the closer the ground
-         the more the rider pulls it straight (help level decides how much of that is done for you) */
-      let a = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1),
+         the more a computer rider pulls it straight. A person has to bring it back in time */
+      let hop = smooth(0.85, 0.45, this.airT + this.tl),
+        a = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1),
         room = clamp((this.airT + this.tl - 0.25) / 0.6, 0, 1),
-        land = A ? smooth(0.66, 0.2, this.tl) : smooth(0.3, 0.05, this.tl) * R.land,
+        land = A ? smooth(0.66, 0.2, this.tl) : 0,
         go = a * room * (1 - land),
-        far = R.whip * (this.spec.flick || 1) ** 0.5,
-        held = Math.abs(a) > 0.12,
-        toward = go * far - this.roll,
-        want = held && land < 0.95 ? clamp(toward * 5, -4.6, 4.6) : -this.roll * R.back,
-        acc = lerp(held ? 17 : A ? 7 : 13, 60, A ? land : land * 0.6);
-      want = lerp(want, clamp(-this.roll * 9, -7, 7), land);
+        far = R.whip * (this.spec.flick || 1) ** 0.5;
       // skipping over a bump mid-corner is not a jump: stay leaned over
-      let hop = smooth(0.85, 0.45, this.airT + this.tl);
-      want = lerp(want, clamp((this.tilt * 0.82 - this.roll) * 9, -7, 7), hop);
-      this.pr += clamp(want - this.pr, -acc * dt, acc * dt);
+      let stay = this.tilt * 0.82 - this.roll,
+        tail,
+        k;
+      if (A) {
+        let held = Math.abs(a) > 0.12,
+          want = held && land < 0.95 ? clamp((go * far - this.roll) * 5, -4.6, 4.6) : -this.roll * R.back,
+          acc = lerp(held ? 17 : 7, 60, land);
+        want = lerp(lerp(want, clamp(-this.roll * 9, -7, 7), land), clamp(stay * 9, -7, 7), hop);
+        this.pr += clamp(want - this.pr, -acc * dt, acc * dt);
+        this.wh += (clamp(this.roll / 1.15, -1.1, 1.1) - this.wh) * Math.min(1, dt * lerp(7, 16, land));
+        ((tail = this.wh * 1.12), (k = lerp(R.swing, 60, land)));
+      } else {
+        /* one flowing movement: the weight of the bike goes over first, the back end swings out after it, and it comes back the
+           same way. The speed always builds up and dies down, it never starts or stops at once */
+        this.wg += (a * room * far - this.wg) * Math.min(1, dt * 12);
+        let out = this.wg * this.roll >= 0 && Math.abs(this.wg) > Math.abs(this.roll),
+          w = (out ? R.lay : R.back * (1 + 0.22 * thr)) * (this.spec.flick || 1) ** 0.5;
+        this.pr += lerp(w * w * (this.wg - this.roll) - 1.84 * w * this.pr, 90 * stay - 17 * this.pr, hop) * dt;
+        this.wh += (this.roll * R.tail - this.wh) * Math.min(1, dt * (out ? 9 : 15));
+        ((tail = this.wh), (this.sw += ((out ? 1 : 2.6) - this.sw) * Math.min(1, dt * 7)), (k = R.swing * this.sw));
+      }
       this.roll += this.pr * dt;
-      this.wh += (clamp(this.roll / 1.15, -1.1, 1.1) - this.wh) * Math.min(1, dt * lerp(7, 16, land));
       this.whip = this.wh;
       let path = Math.atan2(v.x, v.z),
-        ey = wrapPi(path - this.wh * 1.12 - this.yaw),
-        k = lerp(R.swing, A ? 60 : 26, land) * (1 - hop);
+        ey = wrapPi(path - tail - this.yaw);
+      k *= 1 - hop;
       ((this.r += (k * ey - 1.75 * Math.sqrt(k) * this.r) * dt),
         (this.yaw = wrapPi(this.yaw + this.r * dt)),
         (this.tilt = lerp(this.roll * 0.6, this.tilt, hop)),
@@ -956,15 +974,17 @@ class Sim {
     } else {
       if (wasG) {
         ((this.pT = this.pitch),
-          (this.wh = this.roll * 0.6 + this.setup * 0.25),
-          (this.pr += this.setup * 2.2),
+          (this.wh = A ? this.roll * 0.6 + this.setup * 0.25 : 0),
+          (this.wg = this.roll),
+          (this.sw = 1),
+          (this.pr += this.setup * (A ? 2.2 : 0.9)),
           (this.setup = 0),
-          A || (this.pr = clamp(this.pr, -3.4, 3.4)),
+          A || (this.pr = clamp(this.pr, -3, 3)),
           this.predict(),
           (this.dist0 = { x: p.x, z: p.z }));
         let sc = Math.min(1, Math.abs(st)) * clamp(this.leanY + (I.pre ? 0.8 : 0), 0, 1);
         ((this.scr = v.y > 1.6 ? sc : 0),
-          this.scr > 0.35 && ((v.y *= 1 - 0.22 * this.scr), (this.pr += st * 3), this.ev.push({ t: 'scrub' })),
+          this.scr > 0.35 && ((v.y *= 1 - 0.22 * this.scr), (this.pr += st * (A ? 3 : 1.6)), this.ev.push({ t: 'scrub' })),
           this.predict(),
           this.ev.push({ t: 'jump', tl: this.tl, pop: this.ext > 0 }));
       }
