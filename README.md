@@ -70,5 +70,6 @@ The new look, sound and photo mode were made by a friend of the project and merg
 
 ## Engine sound and bikes
 
-- `src/49_engine.js` makes the engine sound live: firing pulses travel through a header pipe or expansion chamber and a muffler. Its tone was fitted to measurements of real motocross bikes. No recordings are used for the engines.
+- `src/49_engine.js` makes the engine sound live. Each bike is a small working engine built from the real bike it is modelled on: bore, stroke, compression, power peaks, exhaust and airbox. Comments there say which numbers are published and which are estimates. No recordings are used for the engines.
+- `tools/fit_engine_tone.mjs` lines each engine class up with the measured balance of real 125, 250 and 450 bikes. Run it after changing the engine model.
 - `blender/bike.py` builds every bike part. Each brand has its own frame, tank, seat, fenders, number plate, swingarm and exhaust, and the electric and classic bikes have bodies of their own.

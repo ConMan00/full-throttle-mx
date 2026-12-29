@@ -541,10 +541,10 @@ class Sound {
     this.state = new Float32Array(n * 3);
     const hook = (node) => {
       this.engines = node;
-      this.v.forEach((v, i) => v.id !== void 0 && this.tellEngine({ i, p: engineOf(v.id) }));
+      this.v.forEach((v, i) => v.bike && this.tellEngine({ i, p: engineOf(v.bike) }));
     };
     if (c.audioWorklet) {
-      const code = `const Engine=(${engineDSP.toString()})(sampleRate);registerProcessor('mx-engines',class extends AudioWorkletProcessor{constructor(){super();this.e=Array.from({length:${n}},(_,i)=>new Engine(i+3));this.port.onmessage=({data:d})=>{if(d.p)this.e[d.i].setup(d.p);else for(let i=0;i<${n};i++){const e=this.e[i];e.want=d[i*3];e.wantL=d[i*3+1];e.cut=d[i*3+2]}}}process(_,o){for(let i=0;i<${n};i++)this.e[i].fill(o[i][0]);return true}})`,
+      const code = `const bank=${engineBank.toString()};const DSP=${engineDSP.toString()};registerProcessor('mx-engines',class extends AudioWorkletProcessor{constructor(){super();this.e=bank(DSP,sampleRate,${n});this.port.onmessage=({data:d})=>{if(d.p)this.e[d.i].setup(d.p);else for(let i=0;i<${n};i++)this.e[i].set(d[i*3],d[i*3+1],d[i*3+2])}}process(_,o){for(let i=0;i<${n};i++)this.e[i].fill(o[i][0]);return true}})`,
         url = URL.createObjectURL(new Blob([code], { type: 'text/javascript' }));
       try {
         await c.audioWorklet.addModule(url);
@@ -559,8 +559,7 @@ class Sound {
       }
     }
     // older browsers and locked-down pages: same engine, main thread
-    const Engine = engineDSP(c.sampleRate),
-      eng = this.v.map((_, i) => new Engine(i + 3)),
+    const eng = engineBank(engineDSP, c.sampleRate, n),
       sp = c.createScriptProcessor(2048, 0, n),
       split = c.createChannelSplitter(n);
     sp.onaudioprocess = (ev) => eng.forEach((e, i) => e.fill(ev.outputBuffer.getChannelData(i)));
@@ -568,19 +567,21 @@ class Sound {
     this.v.forEach((v, i) => split.connect(v.body, i));
     this.tellEngine = (m) => {
       if (m.p) eng[m.i].setup(m.p);
-      else eng.forEach((e, i) => ((e.want = m[i * 3]), (e.wantL = m[i * 3 + 1]), (e.cut = m[i * 3 + 2])));
+      else eng.forEach((e, i) => e.set(m[i * 3], m[i * 3 + 1], m[i * 3 + 2]));
     };
     hook(sp);
   }
-  /* i: voice, id: bike, rpm, load 0..1, vol, pan, dop: doppler, cut: on the rev limiter */
-  setEngine(i, id, rpm, load, vol, pan = 0, dop = 1, cut = !1) {
+  /* i: voice, L: the bike's look (bike and make), rpm, load 0..1, vol, pan, dop: doppler, cut: on the rev limiter */
+  setEngine(i, L, rpm, load, vol, pan = 0, dop = 1, cut = !1) {
     const v = this.v[i];
     if (!v) return;
+    const id = L.bike + '-' + L.make;
     if (v.id !== id) {
       v.id = id;
-      this.tellEngine?.({ i, p: engineOf(id) });
+      v.bike = { bike: L.bike, make: L.make };
+      this.tellEngine?.({ i, p: engineOf(v.bike) });
     }
-    const b = BIKES[id],
+    const b = BIKES[L.bike],
       m = clamp(load, 0, 1),
       inside = this.helmet && !i;
     this.state[i * 3] = clamp(rpm, 700, b.red * 1.04) * clamp(dop, 0.7, 1.4);
@@ -728,21 +729,21 @@ class Sound {
       s.start(t),
       s.stop(t + a));
   }
-  rev(t) {
-    this.c && ((this.demo = { bike: t, start: this.c.currentTime }), this.glide(this.race.gain, 1, 0.02), this.glide(this.wet.gain, 0.16));
+  rev(L) {
+    this.c && ((this.demo = { bike: L.bike, make: L.make, start: this.c.currentTime }), this.glide(this.race.gain, 1, 0.02), this.glide(this.wet.gain, 0.16));
   }
   garage(t) {
-    let { bike: e, start: n } = this.demo,
+    let { bike: e, make, start: n } = this.demo,
       i = this.c.currentTime - n,
       s = BIKES[e];
-    if (i >= 2.7 || t.mode !== 'menu' || t.ui.scr !== 'garage' || t.ui.main !== 'bike' || t.look.bike !== e || t.ui.tab) {
+    if (i >= 2.7 || t.mode !== 'menu' || t.ui.scr !== 'garage' || t.ui.main !== 'bike' || t.look.bike !== e || t.look.make !== make || t.ui.tab) {
       ((this.demo = null), this.quiet());
       return;
     }
     let a = (l, c) => (l < 0 ? 0 : l < c ? Math.sin((Math.PI * 0.5 * l) / c) : Math.exp((c - l) * 3.5)),
       o = Math.min(1, 0.64 * a(i - 0.19, 0.22) + a(i - 1.09, 0.35)),
       A = s.idle + (s.red - s.idle) * o * 0.93;
-    this.setEngine(0, e, A, o, 0.75);
+    this.setEngine(0, this.demo, A, o, 0.75);
     this.flushEngines();
   }
   quiet() {

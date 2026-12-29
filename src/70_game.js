@@ -1234,7 +1234,7 @@ class Game {
       n = me.s,
       cp = this.cam.position,
       two = [0.58, 0.62, 0.46, 0.58][this.set.cam];
-    S.setEngine(0, me.L.bike, n.crashed ? n.spec.idle : n.rpm, n.crashed ? 0 : n.load, n.crashed ? 0.33 : two, 0, 1, n.limiter && !n.crashed);
+    S.setEngine(0, me.L, n.crashed ? n.spec.idle : n.rpm, n.crashed ? 0 : n.load, n.crashed ? 0.33 : two, 0, 1, n.limiter && !n.crashed);
     let a = this.R.filter((q) => q !== me && !q.gone)
         .map((q) => [q.m.g.position.distanceTo(cp), q])
         .filter(([cp2]) => cp2 < 60)
@@ -1254,7 +1254,7 @@ class Game {
         d = (0.41 / (1 + A * A * 0.031)) * (S.helmet ? 0.68 : 1);
       S.setEngine(
         S.v.indexOf(c),
-        q.L.bike,
+        q.L,
         q2.crashed ? q2.spec.idle : q2.rpm,
         q2.crashed ? 0 : q2.load,
         d,
