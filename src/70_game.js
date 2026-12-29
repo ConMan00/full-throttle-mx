@@ -537,7 +537,7 @@ class Game {
     {
       let Z = (this.ease ||= { x: 0, v: 0 }),
         back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
-        w = lerp(26, 6, this.set.ease ?? 0.3) * (back ? 1.45 : 1) * (me.s.grounded ? 1.6 : 1),
+        w = lerp(26, 6, this.set.ease ?? 0.3) * (back ? 1.45 : 1) * (me.s.grounded ? 1.3 : 1),
         n = Math.max(1, Math.ceil(dt * 240)),
         h2 = dt / n;
       for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));

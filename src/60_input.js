@@ -180,9 +180,9 @@ class Input {
     let s = k('right') - k('left');
     // on the ground a steer key bites sooner and lets go slower, so a tap still turns the bike. In the air it stays gentle for whips
     let flip = s && Math.sign(s) !== Math.sign(this.st),
-      on = air ? 8.5 : 14,
+      on = air ? 8.5 : 10,
       off = air ? 9 : 6.5;
-    ((this.st = go(this.st, s, flip ? (air ? 13 : 18) : on, flip ? (air ? 13 : 18) : s ? 6.5 : off)),
+    ((this.st = go(this.st, s, flip ? 13 : on, flip ? 13 : s ? 6.5 : off)),
       (this.mx *= Math.exp(-dt * 1.5)),
       (this.my *= Math.exp(-dt * 1.5)),
       (this.bx = go(this.bx, k('br') - k('bl'), 6, 6)),

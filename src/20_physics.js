@@ -411,8 +411,9 @@ const LEAD = 1.5;
 const YOU = {
   grip: 2.05, // how well the tyres bite
   back2: 0.2, // rad the back end hangs out when the gas is on in a turn, which points the bike round it
-  stand: 0.6,
-  tip: 1.6, // how quickly the bike drops into a lean // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
+  stand: 0.6, // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
+  tip: 1.35, // how quickly the bike drops into a lean
+  ease: 2, // how softly the lean builds up and settles
   drive: 0.44, // and how much of that is left for speeding up: dirt gives way under the knobs
   cut: 0.25, // share of the drive a leaned over tyre loses
   steer: 26, // how fast the bars follow the hands
@@ -426,6 +427,8 @@ const YOU = {
   react: 0.85, // how much a speeding up or slowing down back wheel tips the bike in the air
   loose: 1.1, // how much of the bike's pitching the rider's loose arms and legs soak up in the air
   kick: 1500, // Nm per rad/s the knees give when the back wheel kicks up off a jump
+  gasUp: 1.1, // rad/s2 the front keeps coming up in the air while the gas is held
+  brakeDown: 0.6, // and going down while the brake is held
   spin: 1.65, // rad/s the rider's body can pitch the bike in the air
   whip: 1.3, // rad the bike can be laid over in the air
   lay: 6.6, // how quickly it goes over
@@ -859,6 +862,13 @@ class Sim {
       this.pT += (tgt - this.pT) * Math.min(1, dt * (4 + 10 * near));
       let kp = lerp(1.8, 13, near);
       ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * R.loose * this.q));
+      if (!A) {
+        /* gas held in the air brings the front up, brake held drops it. The gas runs out of push once the nose is well up, the brake
+           does not, so holding that too long still ends on the front wheel. Too short a hop to matter is left alone */
+        let up = this.pitch - clamp(this.pl, -0.6, 0.45),
+          brk = Math.min(1, Math.max(fbk * 1.7, rbk));
+        tp += Iy * smooth(0.35, 0.7, this.airT + this.tl) * (thr * (1 - brk) * R.gasUp * smooth(0.5, 0.15, up) - brk * R.brakeDown);
+      }
     }
     let mb = m,
       push = 0;
@@ -1037,7 +1047,7 @@ class Sim {
       want = clamp(st, -1, 1) * max,
       up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
       w = lerp(22, 14, smooth(5, 26, v)) * YOU.tip * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
-    this.tiltV += (w * w * (want - this.tilt) - 1.8 * w * this.tiltV) * dt;
+    this.tiltV += (w * w * (want - this.tilt) - YOU.ease * w * this.tiltV) * dt;
     this.tilt += this.tiltV * dt;
     let turn = (G * Math.tan(clamp(this.tilt, -1.15, 1.15))) / Math.max(v, 1.5) / Math.max(0.05, this.rmax);
     return lerp(st, clamp(turn, -1.15, 1.15), smooth(2, 5, v));
