@@ -1829,7 +1829,7 @@ class RiderModel {
       k = Math.min(1, dt * 9),
       s = this.s;
     ((s.by += (b.leanY - s.by) * k),
-      (s.bx += (b.lean + (b.steerV || 0) * (b.grounded ? 0.32 : 0.15) - s.bx) * Math.min(1, dt * 5)),
+      (s.bx += ((b.steerV || 0) * (b.grounded ? 0.32 : 0.15) - b.lean - s.bx) * Math.min(1, dt * 7)),
       (s.cr += (b.crouch - s.cr) * Math.min(1, dt * 14)));
     let sp = b.speed,
       turning = b.grounded && Math.abs(b.roll) > 0.3 && sp < 17 && sp > 1.5 && !b.scrubbing;
@@ -1839,6 +1839,8 @@ class RiderModel {
     ((this.legL += (legL - this.legL) * Math.min(1, dt * 7)), (this.legR += (legR - this.legR) * Math.min(1, dt * 7)));
     let acc = clamp((b.v.y - (this.pv ?? b.v.y)) / Math.max(dt, 4e-3), -40, 60);
     ((this.pv = b.v.y), (this.vy += (-acc * 0.32 - this.sy * 190 - this.vy * 19) * dt), (this.sy = clamp(this.sy + this.vy * dt, -0.2, 0.1)));
+    /* speeding up pulls the rider's weight back and slowing down throws it forward, so they lean against it */
+    ((this.gs = (this.gs || 0) + (clamp((sp - (this.ps ?? sp)) / Math.max(dt, 4e-3), -14, 14) - (this.gs || 0)) * Math.min(1, dt * 7)), (this.ps = sp));
     let A = (this.a ||= { k: 0, p: b.pitch, r: b.roll, py: 0, br: 0, t: 0 });
     ((A.t += dt),
       (A.k += ((b.grounded ? 0 : 1) - A.k) * Math.min(1, dt * (b.grounded ? 9 : 4))),
@@ -1853,17 +1855,23 @@ class RiderModel {
       st = 1 - this.sit,
       air = A.k,
       pit = b.pitch,
-      acl = clamp(b.load * 0.5, 0, 0.5) * (b.grounded ? 1 : 0),
+      gnd = b.grounded ? 1 : 0,
+      acl = clamp(b.load * 0.22 + Math.max(0, this.gs) * 0.045, 0, 0.6) * gnd,
+      brk = clamp(-this.gs * 0.11 - 0.15, 0, 1) * gnd,
+      /* your own rider moves exactly as the riding simulation says: legs, reach and all */
+      legs = b.live ? b.ry : this.sy - s.cr * 0.16,
+      fore = b.live ? b.rx : s.by * 0.27 + acl * 0.1 - brk * 0.12,
+      fold = clamp(-legs, 0, 0.34),
       roll = b.roll,
       O = HY,
       M = clamp(roll, -0.95, 0.95) * this.sit * smooth(1.2, 3, sp) * (1 - air),
-      px = M * 0.19 - clamp(roll, -1, 1) * 0.1 * (1 - air * 0.6) + s.bx * 0.13 - lagR * 0.17 * air + sway,
-      py = lerp(1.08, 1.235, st) + this.sy * st + this.sy * 0.3 - s.cr * 0.16 * st + Math.max(0, -s.by) * -0.06 + A.py - A.br * 0.05,
+      px = M * 0.225 - clamp(roll, -1, 1) * 0.1 * (1 - air * 0.6) + s.bx * 0.13 - lagR * 0.17 * air + sway,
+      py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
         lerp(-0.1, -0.2, st) +
-        s.by * 0.27 +
-        acl * 0.06 +
+        fore -
+        fold * 0.22 +
         clamp(pit, -0.6, 0.6) * 0.16 +
         lagP * 0.2 * air -
         0.045 * air -
@@ -1872,9 +1880,11 @@ class RiderModel {
     let fw = clamp(
         lerp(0.42, 0.8, st) +
           Math.abs(M) * 0.18 +
-          s.by * 0.3 +
-          acl * 0.25 +
-          s.cr * 0.28 -
+          Math.max(fore, 0) * 0.9 +
+          Math.max(-fore, 0) * 0.75 +
+          acl * 0.3 +
+          brk * 0.1 +
+          fold * 1.15 -
           0.13 * air +
           A.br * 0.16 +
           clamp(pit, -0.5, 0.5) * 0.35 +
@@ -1883,7 +1893,7 @@ class RiderModel {
         1.25,
       ),
       sd = px * 0.7 + clamp(roll, -1, 1) * -0.05 + s.bx * 0.1 - lagR * 0.22 * air,
-      O2 = M * 0.55,
+      O2 = M * 0.62,
       F = Math.sin(O2),
       L = Math.cos(O2),
       z = Math.cos(fw) * TOR;

@@ -6,6 +6,7 @@ A 3D motocross and supercross racing game that runs in the browser.
 - 44 bikes: motocross, two-stroke, electric, supermoto and classics, each with its own tuning
 - Custom graphics, helmets, suits, gloves, boots and protection
 - Two lines in every turn: a quick inside berm and a bigger, safer one behind it
+- One true-to-life way to ride: no steering, balance or braking help, and a rider whose weight and legs really move the bike
 - Whips, scrubs, ruts, ragdoll crashes, championship, time attack and free ride
 - Keyboard and mouse, PlayStation and Xbox controllers
 

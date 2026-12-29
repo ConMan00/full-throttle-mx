@@ -9,7 +9,7 @@ const KEYS = {
   back: ['ArrowDown', 'Rider weight back'],
   bl: ['ArrowLeft', 'Body left'],
   br: ['ArrowRight', 'Body right'],
-  pre: ['Space', 'Preload (hold, release at the lip)'],
+  pre: ['Space', 'Preload (hold, release just before the lip)'],
   clutch: ['ShiftLeft', 'Clutch'],
   rb: ['KeyF', 'Rear brake only'],
   up: ['KeyE', 'Shift up'],
@@ -23,7 +23,7 @@ const KEYS = {
 const PADS = {
   thr: [7, 'Throttle'],
   brk: [6, 'Front brake'],
-  pre: [0, 'Preload (hold, release at the lip)'],
+  pre: [0, 'Preload (hold, release just before the lip)'],
   rb: [1, 'Rear brake'],
   clutch: [4, 'Clutch'],
   up: [5, 'Shift up'],
@@ -61,6 +61,10 @@ const GLYPH = {
 const keyName = (c) =>
   ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', Escape: 'Esc' })[c] ||
   c.replace(/^(Key|Digit)/, '').replace('Numpad', 'Num ');
+
+/* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
+   Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
+const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.6, rear: 0.35 };
 
 class Input {
   constructor() {
@@ -172,9 +176,9 @@ class Input {
     let k = (n) => (this.k[this.keys[n]] ? 1 : 0),
       P = this.P,
       go = (c, t, u, d) => c + clamp(t - c, -d * dt, u * dt);
-    ((this.thr = go(this.thr, k('thr'), 5.5, 11)), (this.brk = go(this.brk, k('brk'), 5, 12)));
+    ((this.thr = go(this.thr, k('thr'), HANDS.thrOn, HANDS.thrOff)), (this.brk = go(this.brk, k('brk'), HANDS.brkOn, HANDS.brkOff)));
     let s = k('right') - k('left');
-    ((this.st = go(this.st, s, s && Math.sign(s) !== Math.sign(this.st) ? 13 : 6.5, s && Math.sign(s) !== Math.sign(this.st) ? 13 : s ? 6.5 : 9)),
+    ((this.st = go(this.st, s, s && Math.sign(s) !== Math.sign(this.st) ? 13 : 8.5, s && Math.sign(s) !== Math.sign(this.st) ? 13 : s ? 6.5 : 9)),
       (this.mx *= Math.exp(-dt * 1.5)),
       (this.my *= Math.exp(-dt * 1.5)),
       (this.bx = go(this.bx, k('br') - k('bl'), 6, 6)),
@@ -182,8 +186,8 @@ class Input {
     let m = this.mouse;
     if (
       ((I.thr = this.thr),
-      (I.fb = this.brk * 0.8),
-      (I.rb = Math.max(this.brk * 0.5, k('rb'), m && this.mb & 4 ? 1 : 0)),
+      (I.fb = this.brk * HANDS.front),
+      (I.rb = Math.max(this.brk * HANDS.rear, k('rb'), m && this.mb & 4 ? 1 : 0)),
       (I.steer = this.st),
       (I.bx = clamp(this.bx + (m ? this.mx : 0), -1, 1)),
       (I.by = clamp(this.by + (m ? this.my : 0), -1, 1)),

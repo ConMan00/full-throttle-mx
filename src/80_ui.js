@@ -8,12 +8,6 @@ const SW = ['#d7182a', '#e8590c', '#f2c500', '#8bc220', '#0d9a55', '#27b3c9', '#
 
 const ORD = (n) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 
-const ASSIST = {
-  2: ['Rookie', 'Helps with balance, steering, braking and landings'],
-  1: ['Pro', 'A little balance help. Lines, brakes and pitch are yours'],
-  0: ['Sim', 'No help at all. Everything is on you'],
-};
-
 class UI {
   constructor(g) {
     ((this.g = g),
@@ -22,7 +16,7 @@ class UI {
       (this.tab = ''),
       (this.main = 'bike'),
       (this.ev = Object.assign(
-        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: -0.4, rain: !1, assist: 2, auto: !0, layout: 'mix' },
+        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: -0.4, rain: !1, auto: !0, layout: 'mix' },
         store.get('event', {}),
       )),
       (this.join = ''),
@@ -170,7 +164,7 @@ class UI {
     ((this.scr = 'setup'), (g.hide3d = !0), e.mode !== 'free' && TRACKS[e.track].open && (e.track = 'clover'));
     let race = e.mode === 'race' || e.mode === 'champ',
       T = TRACKS[e.track],
-      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain ? 'w' : 'd'}.2`]?.t,
+      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain ? 'w' : 'd'}.3`]?.t,
       title = { race: 'Race', champ: 'Championship', time: 'Time attack', free: 'Free ride' }[e.mode],
       sc = this.el.querySelector('.wall')?.scrollTop,
       fv = document.activeElement?.dataset?.v,
@@ -215,11 +209,7 @@ ${
       )}`
     : ''
 }
-<label>Riding help</label>${this.seg(
-        'assist',
-        [2, 1, 0].map((k) => [k, ASSIST[k][0]]),
-        e.assist,
-      )}<p class="hint">${ASSIST[e.assist][1]}</p>${
+${
         BIKES[L.bike].ratios.length > 1
           ? `<label>Gearbox</label>${this.seg(
               'auto',
@@ -514,9 +504,9 @@ ${
       ],
       s.units,
     )}
-<label>Master volume</label><input type="range" min="0" max="1" step=".05" data-i="s.vol" value="${s.vol}" aria-label="Sound volume"><label>Your bike</label><input type="range" min="0" max="1" step=".05" data-i="s.motor" value="${s.motor}" aria-label="Your bike volume"><label>Rival bikes</label><input type="range" min="0" max="1" step=".05" data-i="s.rivals" value="${s.rivals}" aria-label="Rival bikes volume"><label>Track and weather</label><input type="range" min="0" max="1" step=".05" data-i="s.world" value="${s.world}" aria-label="Track and weather volume"><label>Mouse speed</label><input type="range" min=".3" max="2.5" step=".1" data-i="s.sens" value="${s.sens}" aria-label="Mouse speed"><label>Steering smoothness</label><input type="range" min="0" max="1" step=".05" data-i="s.ease" value="${s.ease ?? 0.7}" aria-label="Steering smoothness"><label>Stick dead zone</label><input type="range" min="0" max=".35" step=".01" data-i="s.dz" value="${s.dz}" aria-label="Stick dead zone"><label>Camera shake</label><input type="range" min="0" max="1" step=".1" data-i="s.shake" value="${s.shake}" aria-label="Camera shake"><label>Field of view</label><input type="range" min="-10" max="20" step="1" data-i="s.fov" value="${s.fov || 0}" aria-label="Field of view"></div>
+<label>Master volume</label><input type="range" min="0" max="1" step=".05" data-i="s.vol" value="${s.vol}" aria-label="Sound volume"><label>Your bike</label><input type="range" min="0" max="1" step=".05" data-i="s.motor" value="${s.motor}" aria-label="Your bike volume"><label>Rival bikes</label><input type="range" min="0" max="1" step=".05" data-i="s.rivals" value="${s.rivals}" aria-label="Rival bikes volume"><label>Track and weather</label><input type="range" min="0" max="1" step=".05" data-i="s.world" value="${s.world}" aria-label="Track and weather volume"><label>Mouse speed</label><input type="range" min=".3" max="2.5" step=".1" data-i="s.sens" value="${s.sens}" aria-label="Mouse speed"><label>Steering smoothness</label><input type="range" min="0" max="1" step=".05" data-i="s.ease" value="${s.ease ?? 0.3}" aria-label="Steering smoothness"><label>Stick dead zone</label><input type="range" min="0" max=".35" step=".01" data-i="s.dz" value="${s.dz}" aria-label="Stick dead zone"><label>Camera shake</label><input type="range" min="0" max="1" step=".1" data-i="s.shake" value="${s.shake}" aria-label="Camera shake"><label>Field of view</label><input type="range" min="-10" max="20" step="1" data-i="s.fov" value="${s.fov || 0}" aria-label="Field of view"></div>
 <p class="note"><b id="renderSize">${g.renderSize()}</b> · High keeps the resolution fixed. Start a new race to apply all scene changes.</p>
-<h3>How to go fast</h3><ul><li><b>Starts.</b> Hold the clutch and keep the revs around two thirds. Let the clutch out as the gate drops.</li><li><b>Jumps.</b> Hold preload on the way up the face and let go right at the lip for extra lift.</li><li><b>In the air.</b> Weight back or throttle lifts the front wheel. Weight forward or a tap of rear brake drops it. Match the landing slope.</li><li><b>Scrubs.</b> Steer with your weight forward as you leave the lip to stay low.</li><li><b>Whips.</b> Start steering while you are still on the jump face. The bike rolls into the whip and keeps turning in the air. Let go near the top and it swings back for the landing.</li><li><b>Turns.</b> Every turn has two lines. The small inside berm is shorter and quicker, but it is easy to blow over. The big outside berm is longer and holds you in. Aim for one before the turn starts, brake upright, then squeeze the throttle on.</li></ul></div></div>`);
+<h3>How to go fast</h3><p class="note">Nothing rides the bike for you. No steering help, no balance help, no braking help.</p><ul><li><b>Throttle.</b> Full throttle in a low gear lifts the front and can loop you out. Put your weight forward, or roll off for a moment. A tap of rear brake drops the front.</li><li><b>Brakes.</b> Do your braking upright, with your weight back. Too much front brake while leaned over folds the front wheel. Too much on the way down a hill sends you over the bars.</li><li><b>Leaning.</b> Full steer leans the bike to the limit of the dirt. On flat ground that is the edge of a slide, so ease off if the back steps out. A berm lets you lean further.</li><li><b>Starts.</b> Hold the clutch and keep the revs around two thirds. Let the clutch out as the gate drops.</li><li><b>Jumps.</b> Hold preload on the way up the face and let go just before the lip. Your legs push off and the bike goes higher.</li><li><b>In the air.</b> Weight back or throttle lifts the front wheel. Weight forward or a tap of rear brake drops it. Match the landing slope.</li><li><b>Scrubs.</b> Steer with your weight forward as you leave the lip to stay low.</li><li><b>Whips.</b> Start steering while you are still on the jump face. The bike rolls into the whip and keeps turning in the air. Let go near the top and it swings back for the landing.</li><li><b>Turns.</b> Every turn has two lines. The small inside berm is shorter and quicker, but it is easy to blow over. The big outside berm is longer and holds you in. Aim for one before the turn starts, brake upright, then squeeze the throttle on.</li></ul></div></div>`);
   }
   set(k, v) {
     let e = this.ev,

@@ -421,8 +421,8 @@ class Game {
         : Math.floor(slots * 0.4);
     order.splice(order.indexOf(mine), 1);
     let mk = (L, name, u, ai) => {
-      let s = new Sim(t, specOf(L), L.setup, ai ? 2 : o.assist, o.rain);
-      ((s.auto = ai || o.auto), ai || (s.mu *= [1.06, 1.18, 1.32][o.assist]), s.place(t.len - 1.15, u));
+      let s = new Sim(t, specOf(L), L.setup, ai, o.rain);
+      ((s.auto = ai || o.auto), s.place(t.len - 1.15, u));
       let q = {
         s,
         L,
@@ -484,7 +484,7 @@ class Game {
       (this.camP = null),
       (this.ghostRec = []),
       (this.gh = null));
-    let gk = (this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.2`);
+    let gk = (this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.3`);
     if (
       (o.layout === 'mix' && delete this.best[gk],
       (this.bestLap = this.best[gk]?.t || null),
@@ -536,7 +536,7 @@ class Game {
     {
       let Z = (this.ease ||= { x: 0, v: 0 }),
         back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
-        w = lerp(26, 6, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
+        w = lerp(26, 6, this.set.ease ?? 0.3) * (back ? 1.45 : 1),
         n = Math.max(1, Math.ceil(dt * 240)),
         h2 = dt / n;
       for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));
@@ -568,7 +568,6 @@ class Game {
     let sims = this.R.filter((q) => !q.gone).map((q) => q.s),
       sub = Math.max(1, Math.ceil(dt * 240)),
       h = dt / sub;
-    this.o.assist === 2 && !me.ai && this.T > 0.3 && !t.def.open && this.guide(I, me.s);
     for (let q of this.R) {
       let s = q.s;
       if (q.net) {
@@ -605,44 +604,6 @@ class Game {
       this.clearChaseView(this.cam),
       this.w.update(dt, this.cam, me.s.p),
       this.sound());
-  }
-  guide(I, s) {
-    let t = this.t,
-      L = s.loc;
-    if (L.s < 0 || !s.grounded || s.crashed) return;
-    let sp = Math.hypot(s.v.x, s.v.z);
-    if (sp < 3) return;
-    let k = t.K[t.ix(L.s + 4 + sp * 0.4)],
-      turn = smooth(0.015, 0.05, Math.abs(k)),
-      w = L.w,
-      Ld = lerp(6 + sp * 0.8, 3.6 + sp * 0.36, turn),
-      far = t.K[t.ix(L.s + 5 + sp * 0.75)],
-      bk = Math.abs(far) > Math.abs(k) ? far : k,
-      bend = smooth(0.018, 0.05, Math.abs(bk)),
-      inn = (L.u * Math.sign(bk)) / w + I.steer * Math.sign(bk) * 0.45;
-    bend < 0.1 ? (this.ln = 0) : (!this.ln || (Math.abs(I.steer) > 0.5 && Math.abs(L.u) < w * 0.4 && turn < 0.5)) && (this.ln = inn < 0.02 ? 1 : 2);
-    let LN = t.line(bk, w, this.ln === 1),
-      u = lerp(clamp(L.u + I.steer * 1.6, -w * 0.65, w * 0.65), clamp(LN.u + I.steer * 0.8, -w * 0.8, w * 0.8), bend * 0.85),
-      o = t.at(L.s + Ld, u, (this.go ||= {})),
-      dx = o.x - s.p.x,
-      dz = o.z - s.p.z,
-      e = wrapPi(Math.atan2(dx, dz) - Math.atan2(s.v.x, s.v.z));
-    if (Math.abs(e) > 1.5) return;
-    let ideal = clamp((-2 * sp * Math.sin(e)) / Math.hypot(dx, dz) / Math.max(0.3, s.rmax), -1, 1),
-      ty = t.yaw[t.ix(L.s)],
-      vu = -(s.v.x * Math.cos(ty) - s.v.z * Math.sin(ty)),
-      wide = clamp((Math.abs(L.u + vu * 0.55) / w - 0.85) / 0.5, 0, 1) * (vu * L.u > 0 ? 1 : 0),
-      mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * 0.85);
-    wide > 0.2 && (I.thr *= 1 - wide * 0.6);
-    // hands off the bars: a light nudge along the track, firmer when about to run off the edge. The moment you steer, you are in charge
-    I.steer = clamp(lerp(s.lead(ideal, 0.7) * lerp(0.45, 0.9, wide), I.steer + ideal * 0.12, mine), -1, 1);
-    let v = Math.min(t.V[t.ix(L.s + 2 + sp * 0.12)], t.V[t.ix(L.s + 3 + sp * 0.35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend),
-      over = sp / v - 0.94;
-    over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > 0.025
-      ? ((I.thr *= clamp(1 - over * 7, 0, 1)), (I.fb = Math.max(I.fb, clamp(over * 3.4, 0, 0.8))), (I.rb = Math.max(I.rb, clamp(over * 2, 0, 0.4))))
-      : sp / t.V[t.ix(L.s + 1)] > 1.09 && t.jumps.some((j) => L.s > j.s - 30 && L.s < j.lip)
-        ? (I.thr *= 0.12)
-        : Math.abs(ideal) > 0.85 && sp > 8 && (I.thr *= 0.6);
   }
   progress(q) {
     let s = q.s,
@@ -709,7 +670,9 @@ class Game {
           (this.doneT = 3.4),
           (q.ai = new AI(q.s, 0.3, 3)),
           (q.s.auto = !0),
-          (q.s.assist = 2),
+          (q.s.bot = !0),
+          (q.s.live = !1),
+          (q.s.mu *= BOT.grip / YOU.grip),
           this.say(['Winner', '2nd place', '3rd place'][q.pos - 1] || `Finished ${q.pos}th`, `${fmt(this.T)} race time`, !0));
         for (let i = 0; i < 160; i++) {
           let o = this.t.at(5, (Math.random() - 0.5) * 16, {});
@@ -756,7 +719,7 @@ class Game {
       ((p.x -= nx * o),
         (p.z -= nz * o),
         vn > 0 &&
-          (vn > [6, 8, 10][s.assist] && s.crash('Into the barrier', 0.8),
+          (vn > (s.bot ? 10 : 7) && s.crash('Into the barrier', 0.8),
           (s.v.x -= nx * vn * 1.3),
           (s.v.z -= nz * vn * 1.3),
           vn > 1 &&
@@ -776,7 +739,7 @@ class Game {
       ((p.x = o.x + nx * r),
         (p.z = o.z + nz * r),
         vn < 0 &&
-          (-vn > (o.soft ? [7, 11, 18] : [4, 7, 11])[s.assist] && s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1),
+          (-vn > (o.soft ? (s.bot ? 18 : 9) : s.bot ? 11 : 5) && s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1),
           (s.v.x -= nx * vn * 1.25),
           (s.v.z -= nz * vn * 1.25),
           q === this.me && (this.snd.impact(0.65), this.input.rumble(0.7, 0.4, 120))));
@@ -824,7 +787,7 @@ class Game {
             (a.pr += na * rv * 0.35),
             (b.pr -= na * rv * 0.35),
             (A === this.me || B === this.me) &&
-              (this.snd.impact(clamp(-rv * 0.14, 0.12, 0.82)), this.input.rumble(-rv * 0.12, 0.4, 110), -rv > 9 && this.o.assist < 2))
+              (this.snd.impact(clamp(-rv * 0.14, 0.12, 0.82)), this.input.rumble(-rv * 0.12, 0.4, 110), -rv > 9))
           ) {
             let z = Math.abs(lo) > 1.2 ? (lo > 0 ? A : B) : a.speed > b.speed ? B : A;
             z.net || z.s.crash('Contact', 0.7);
@@ -986,7 +949,7 @@ class Game {
       q.ai && (q.ai.stuck = 0),
       (q.rd.legL = q.rd.legR = 0),
       (q.rd.pv = void 0),
-      q === this.me && ((this.camP = null), (this.input.thr = 0), (this.ln = 0), this.ui?.crash(!1)));
+      q === this.me && ((this.camP = null), (this.input.thr = 0), this.ui?.crash(!1)));
   }
   puff(s, n, k) {
     let p = s.p,
@@ -1210,7 +1173,7 @@ class Game {
         into = (this.fi =
           (this.fi || 0) + (clamp(s.r * 0.26 - s.steerV * 0.06, -0.4, 0.4) * (1 - air * 0.6) - (this.fi || 0)) * Math.min(1, dt * 3.5));
       (_a
-        .set(-s.roll * 0.04 + s.lean * 0.08, 0.6 - s.crouch * 0.06, -0.1 + s.leanY * 0.09)
+        .set(-s.roll * 0.04 - s.lean * 0.08, 0.6 + clamp(s.ry, -0.3, 0.15) * 0.5, -0.1 + s.rx * 0.35)
         .applyQuaternion(M.quaternion)
         .add(M.position),
         c.position.copy(_a),

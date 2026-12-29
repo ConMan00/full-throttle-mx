@@ -1498,14 +1498,69 @@ const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 
 
 const LEAD = 1.5;
 
+/* How the bike is ridden. There is one set of numbers for a person and one for the computer riders. A person gets no help:
+   nothing steers, brakes, balances or lets off the throttle for them. The computer riders need a steady hand to follow a line. */
+const YOU = {
+  grip: 1.04, // how well the tyres bite
+  drive: 0.86, // and how much of that is left for speeding up: dirt gives way under the knobs
+  steer: 26, // how fast the bars follow the hands
+  cast: 1.5, // front wheel trail: a real fork turns itself into a slide a little
+  hip: 130, // Nm the rider can twist the bike with
+  cg: 0.82, // the real weight sits a bit lower than the point the bike turns around
+  damp: 210, // Nm per rad/s the rider's arms and legs take out of a pitching bike
+  hold: 170, // Nm per rad of balance on one wheel
+  yaw: 0.8,
+  float: 0.16, // how much the rider keeps the bike level in the air by feel
+  spin: 1.4, // rad/s the rider's body can pitch the bike in the air
+  whip: 1.42,
+  back: 1.1, // how quickly a whip comes back when the bars are let go
+  swing: 15,
+  land: 0.5, // how much gets pulled straight just before landing
+  slide: 1, // rad of slide that can still be saved
+  slideT: 0.3,
+  sideways: 0.72,
+  nose: 0.85,
+  loop: 1.05,
+  flat: 13, // m/s straight into the ground
+  bottom: 11,
+};
+
+const BOT = {
+  grip: 1.2,
+  drive: 1,
+  steer: 13,
+  cast: 4.2,
+  hip: 330,
+  cg: 1,
+  damp: 330,
+  hold: 430,
+  yaw: 1.2,
+  float: 1,
+  spin: 2.3,
+  whip: 1.22,
+  back: 1.5,
+  swing: 24,
+  land: 1,
+  slide: 1.3,
+  slideT: 0.5,
+  sideways: 1,
+  nose: 1.2,
+  loop: 1.35,
+  flat: 14.5,
+  bottom: 14,
+};
+
+/* The rider is a weight of their own, joined to the bike by legs that act as a second set of springs */
+const BODY = { m: 70, k: 15500, c: 1150, kSeat: 30000, cSeat: 1900, low: -0.34, high: 0.15, reach: 0.27 };
+
 class Sim {
-  constructor(track, spec, setup = {}, assist = 2, rain = !1) {
-    ((this.t = track), (this.spec = spec), (this.assist = assist), (this.auto = !0));
+  constructor(track, spec, setup = {}, bot = !1, rain = !1) {
+    ((this.t = track), (this.spec = spec), (this.bot = bot), (this.auto = !0));
     let S = (this.set = Object.assign({}, STOCK, setup));
     this.rain = rain;
     let so = SOILS[track.def.soil],
       ty = TYRES[this.set.tyre] || TYRES.mid;
-    ((this.mu = so.mu * (rain ? 0.8 * ty.wet : ty.dry) * (spec.mu || 1) * [1, 1.1, 1.2][assist]),
+    ((this.mu = so.mu * (rain ? 0.8 * ty.wet : ty.dry) * (spec.mu || 1) * (bot ? BOT : YOU).grip),
       (this.drag = so.drag * (rain ? 1.5 : 1) * (spec.roll || 1)),
       (this.m = spec.mass + 82));
     let base = (8600 * (1 + (spec.ks || 0) * 0.12) * this.m) / 188,
@@ -1583,7 +1638,13 @@ class Sim {
       (this.wh = 0),
       (this.pT = this.pitch),
       (this.slide = 0),
-      (this.rel = 0));
+      (this.rel = 0),
+      (this.ry = this.rv = 0),
+      (this.rx = this.rxv = 0),
+      (this.legF = BODY.m * G),
+      (this.aS = this.mu * G),
+      (this.tuck = 0));
+    this.rv = this.v.y;
   }
   get speed() {
     return Math.hypot(this.v.x, this.v.y, this.v.z);
@@ -1626,8 +1687,9 @@ class Sim {
   step(dt, I) {
     if (this.crashed) return;
     let { p, v, t, spec: sp, m } = this,
-      A = this.assist,
-      ks = 1 - Math.exp(-dt * 13),
+      A = this.bot,
+      R = A ? BOT : YOU,
+      ks = 1 - Math.exp(-dt * R.steer),
       kb = 1 - Math.exp(-dt * 10);
     ((this.steerV += (I.steer - this.steerV) * ks), (this.lean += (I.bx - this.lean) * kb), (this.leanY += (I.by - this.leanY) * kb));
     let st = this.steerV,
@@ -1706,17 +1768,16 @@ class Sim {
             ? t.D[t.cell(p.x, p.z)] > 0.5
             : !1,
       onFace = jf ? smooth(0.16, 0.36, slopeG) * smooth(6, 11, sp2) : 0,
-      sg = this.leanSteer(dt, st * (1 - 0.6 * onFace), sp2),
+      sg = A ? this.leanSteer(dt, st * (1 - 0.6 * onFace), sp2) : this.leanTurn(dt, st * (1 - 0.6 * onFace), sp2, I.thr),
       thr = clamp(I.thr, 0, 1),
       fbk = clamp(I.fb, 0, 1),
       rbk = clamp(I.rb, 0, 1);
     this.cut > 0 && ((this.cut -= dt), (thr *= 0.15));
     let turnIn = Math.abs(sg) * smooth(2, 5, sp2) * (1 - onFace);
-    A && turnIn > 0.25 && !wf.on && wr.on && (thr *= lerp(1, [1, 0.75, 0.62][A], turnIn));
-    let wl = [0.18, 0.18, 0.09][A];
-    (A && wr.on && !wf.on && rel > wl && (thr *= clamp(1 - (rel - wl) * (A === 2 ? 2.4 : 2) - Math.max(0, this.q) * 0.4, 0.05, 1)),
+    A && turnIn > 0.25 && !wf.on && wr.on && (thr *= lerp(1, 0.62, turnIn));
+    (A && wr.on && !wf.on && rel > 0.09 && (thr *= clamp(1 - (rel - 0.09) * 2.4 - Math.max(0, this.q) * 0.4, 0.05, 1)),
       A && !wr.on && wf.on && (fbk *= clamp(1 + rel * 3 + this.q * 0.3, 0.1, 1)),
-      A === 2 && wr.on && wr.slip > 0.3 && (thr *= clamp(1.25 - wr.slip * 0.7, 0.45, 1)),
+      A && wr.on && wr.slip > 0.3 && (thr *= clamp(1.25 - wr.slip * 0.7, 0.45, 1)),
       (this.sh -= dt));
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
@@ -1781,8 +1842,10 @@ class Sim {
           this.aMax = aMax;
           let T =
             630 *
-              (-sg * this.rmax + (sp2 > 2 ? clamp(this.slide, -0.6, 0.6) * [0, 2.6, 4.2][A] * (1 - Math.min(1, Math.abs(sg) * 1.25)) : 0) - this.r) -
+              (-sg * this.rmax + (sp2 > 2 ? clamp(this.slide, -0.6, 0.6) * R.cast * (A ? 1 - Math.min(1, Math.abs(sg) * 1.25) : 1) : 0) - this.r) -
             XR * (wr.Fs || 0);
+          /* asked for more than the front tyre has while leaned over: it pushes, and if it goes on it tucks under */
+          this.tuck = !A && sp2 > 5 && Math.abs(this.tilt) > 0.42 && w.N > 520 && Math.abs(T / XF) > lim * 1.12 ? this.tuck + dt : Math.max(0, this.tuck - dt * 2.5);
           ((Fs = clamp(T / XF, -lim, lim)),
             sp2 < 3 && (Fs = clamp(Fs, -m * sp2 * 9, m * sp2 * 9)),
             sp2 < 1.2 && (Fs = lerp(-vs * m * 4, Fs, sp2 / 1.2)),
@@ -1799,8 +1862,8 @@ class Sim {
             s = Math.hypot(sx, sy2),
             f = s < 1 ? s * (2 - s) : 1 - 0.1 * smooth(1, 6, s),
             q = s > 1e-4 ? f / s : 2;
-          ((Fl = muN * sx * q), (Fs = -muN * sy2 * q));
-          let stiff = (RW * RW * muN * q) / 0.21 / den,
+          ((Fl = muN * R.drive * sx * q), (Fs = -muN * sy2 * q));
+          let stiff = (RW * RW * muN * R.drive * q) / 0.21 / den,
             Tb = rbk * 330 * clamp(w.om * 0.4, -1, 1);
           ((w.om += (dt * (Tc * g - Tb - Fl * RW)) / (Jw + dt * stiff + dt * rbk * 330 * 0.4 * (Math.abs(w.om) < 2.5 ? 1 : 0))),
             (Fl -= roll),
@@ -1817,7 +1880,7 @@ class Sim {
           rz = w.cz - p.z,
           fw = rx * sy + rz * cy,
           Ff = X * sy + Z * cy;
-        ((tp += fw * Y - ry * Ff),
+        ((tp += fw * Y - ry * R.cg * Ff),
           (tyaw += w.x * Fs * cp),
           (latF += X * Rx + Z * Rz),
           (w.dug += sp2 * dt),
@@ -1831,11 +1894,11 @@ class Sim {
       }
       ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * 1.7, -Iair, Iair)));
     }
-    let hip = [120, 230, 330][A] * (wf.on ? [1, 1.3, 1.6][A] : [1.2, 3, 4.5][A]) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
+    let hip = R.hip * (wf.on ? (A ? 1.6 : 1) : A ? 4.5 : 1.2) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
     if ((wr.on && sp2 > 2 && (tyaw += clamp(42 * (wf.on || !A ? 9 : 24) * (-sg * this.rmax - this.r), -hip, hip)), A && sp2 > 3)) {
       let sl = this.slide,
         a = Math.abs(sl);
-      a > 0.3 && (tyaw += 42 * [0, 13, 20][A] * Math.sign(sl) * (a - 0.3) - 42 * [0, 1.5, 3.5][A] * smooth(0.3, 0.7, a) * this.r);
+      a > 0.3 && (tyaw += 42 * 20 * Math.sign(sl) * (a - 0.3) - 42 * 3.5 * smooth(0.3, 0.7, a) * this.r);
     }
     let bx = p.x - Ux * 0.6,
       by = p.y - Uy * 0.6,
@@ -1850,32 +1913,62 @@ class Sim {
     ((ax -= D * v.x), (ay -= D * v.y), (az -= D * v.z));
     let Iy = 46;
     if (this.grounded) {
-      tp += -((this.leanY + turnIn * [0.2, 0.85, 1.2][A]) * 0.19 + (wr.on ? thr * 0.15 : 0) - (wf.on ? fbk * 0.1 : 0)) * Math.max(Nt, 300);
-      let D1 = [70, 210, 330][A],
-        K1 = [0, 200, 430][A];
+      A && (tp += -((this.leanY + turnIn * 1.2) * 0.19 + (wr.on ? thr * 0.15 : 0) - (wf.on ? fbk * 0.1 : 0)) * Math.max(Nt, 300));
+      let D1 = R.damp,
+        K1 = R.hold;
       wf.on !== wr.on
         ? (tp += -K1 * (1 + (wr.on ? turnIn * 6 : 0)) * (rel - (wr.on ? 0.06 * (1 - turnIn) - turnIn * 0.05 : 0)) - D1 * this.q)
         : (tp -= D1 * 0.3 * this.q);
     } else {
-      let want = -this.leanY * 2.3,
-        auto = [0, 0.65, 1][A] * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
+      let want = -this.leanY * R.spin,
+        auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
       ((this.pt -= dt),
         this.pt <= 0 && (this.predict(), (this.pt = 0.06)),
-        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? 6.5 * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
+        (tp += Iy * (Math.abs(this.leanY) > 0.05 ? (A ? 6.5 : 4.5) * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
       let near = smooth(0.95, 0.15, this.tl),
         tgt = clamp(this.pl, -0.6, 0.45) * smooth(1.8, 0.35, this.tl) + 0.03;
       this.pT += (tgt - this.pT) * Math.min(1, dt * (4 + 10 * near));
       let kp = lerp(1.8, 13, near);
-      ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * 0.25 * this.q));
+      ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * 0.35 * this.q));
     }
-    (I.pre
+    let mb = m,
+      push = 0;
+    if (!A) {
+      this.live = !0;
+      /* the rider: crouches, stands up, soaks up landings and shifts forward and back. All of it pushes on the bike through the legs */
+      let B = BODY,
+        sit = turnIn * (this.grounded ? 1 : 0) * (I.pre ? 0 : 1),
+        load = B.m * G;
+      (I.pre
+        ? (this.crouch = Math.min(1, this.crouch + dt * 4.5))
+        : this.crouch > 0 &&
+          (this.crouch > 0.25 && this.ext <= 0 && ((this.ext = 0.2), (this.extK = this.crouch), (this.pop = this.grounded)),
+          (this.crouch = Math.max(0, this.crouch - dt * 9))),
+        this.ext > 0 && (this.ext -= dt));
+      let rest = I.pre ? -0.27 * this.crouch : this.ext > 0 ? 0.08 * this.extK : -0.07 * sit,
+        F = load + lerp(B.k, B.kSeat, sit) * (this.ext > 0 ? 2.2 : 1) * (rest - this.ry) - lerp(B.c, B.cSeat, sit) * (this.ext > 0 ? 0.2 : 1) * (this.rv - v.y);
+      F = clamp(F, -1.1 * load, 6 * load);
+      (this.ry < B.low && (F += 9e4 * (B.low - this.ry)), this.ry > B.high && (F -= 4e4 * (this.ry - B.high)));
+      this.legF = F;
+      let to =
+        clamp(this.leanY, -1, 1) * B.reach + (this.grounded ? (wr.on ? thr * 0.1 : 0) - (wf.on ? fbk * 0.13 + rbk * 0.03 : 0) + turnIn * 0.07 : 0);
+      this.rxv += (90 * (clamp(to, -0.32, 0.32) - this.rx) - 17.5 * this.rxv) * dt;
+      this.rx += this.rxv * dt;
+      this.grounded && (tp -= Math.max(F, 0) * this.rx);
+      ((mb = m - B.m), (push = load - F));
+      this.rv += (F / B.m - G) * dt;
+      this.ry = clamp(this.ry + (this.rv - v.y) * dt, -0.5, 0.3);
+    }
+    (!A
+      ? 0
+      : I.pre
       ? ((this.crouch = Math.min(1, this.crouch + dt * 3.6)), this.grounded && this.crouch < 1 && (ay -= 520))
       : this.crouch > 0 &&
         (this.crouch > 0.25 && this.ext <= 0 && ((this.ext = 0.17), (this.extK = this.crouch), (this.pop = this.grounded)),
         (this.crouch = Math.max(0, this.crouch - dt * 6))),
-      this.ext > 0 && ((this.ext -= dt), Nt > 200 && (ay += (1750 * this.extK * m) / 188)),
+      A && this.ext > 0 && ((this.ext -= dt), Nt > 200 && (ay += (1750 * this.extK * m) / 188)),
       (v.x += (ax / m) * dt),
-      (v.y += (ay / m) * dt),
+      (v.y += ((ay + push) / mb) * dt),
       (v.z += (az / m) * dt),
       (p.x += v.x * dt),
       (p.y += v.y * dt),
@@ -1885,27 +1978,31 @@ class Sim {
     let latA = latF / m,
       slide = sp2 > 3 ? wrapPi(Math.atan2(v.x, v.z) - this.yaw) : 0;
     if (((this.slide = slide), (this.latA = latA), Nt > 0)) {
-      ((this.r += (tyaw / 42) * dt), (this.r *= 1 - dt * ((A ? 1.2 : 0.5) + this.yd)), (this.yaw = wrapPi(this.yaw + this.r * dt)));
+      ((this.r += (tyaw / 42) * dt), (this.r *= 1 - dt * (R.yaw + this.yd)), (this.yaw = wrapPi(this.yaw + this.r * dt)));
       let eq = Math.atan2(latA, Math.max(5, ay / m + G)),
         face = onFace;
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
       let lead = smooth(2, 6, sp2) * (1 - face),
-        tgt = clamp(lerp(eq * 1.05, this.tilt * 0.82 + eq * 0.2, lead) - this.lean * 0.07 * (1 - face) + this.setup * 0.3, -1.02, 1.02);
-      ((this.pr += (240 * (tgt - this.roll) - 27 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
-      let bad = (Math.abs(slide) > (A === 2 ? 1.3 : 0.95) && sp2 > 5) || (this.lock && Math.abs(st) > 0.5 && !A && sp2 > 7);
-      ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > (A === 2 ? 0.5 : 0.28) && this.crash('Washed out', 0.6));
+        tgt = clamp(
+          lerp(eq * 1.05, A ? this.tilt * 0.82 + eq * 0.2 : this.tilt * 0.92 + eq * 0.08, lead) - this.lean * (A ? 0.07 : 0.1) * (1 - face) + this.setup * 0.3,
+          -1.08,
+          1.08,
+        );
+      ((this.pr += (A ? 240 * (tgt - this.roll) - 27 * this.pr : 420 * (tgt - this.roll) - 36 * this.pr) * dt), (this.roll += this.pr * dt), (this.wy *= 1 - dt * 6));
+      let bad = (Math.abs(slide) > R.slide && sp2 > 5) || (this.lock && Math.abs(this.tilt) > 0.4 && !A && sp2 > 7);
+      ((this.fall = bad ? this.fall + dt : Math.max(0, this.fall - dt * 2)), this.fall > R.slideT && this.crash('Washed out', 0.6), this.tuck > 0.34 && this.crash('Lost the front', 0.6));
     } else {
       /* in the air the bike keeps the spin it left with. Input swings it, letting go lets it float, and the closer the ground
          the more the rider pulls it straight (help level decides how much of that is done for you) */
       let a = clamp((I.raw ?? st) + this.lean * 0.6, -1, 1),
         room = clamp((this.airT + this.tl - 0.25) / 0.6, 0, 1),
-        land = [smooth(0.12, 0.02, this.tl) * 0.5, smooth(0.5, 0.12, this.tl), smooth(0.66, 0.2, this.tl)][A],
+        land = A ? smooth(0.66, 0.2, this.tl) : smooth(0.3, 0.05, this.tl) * R.land,
         go = a * room * (1 - land),
-        far = [1.5, 1.38, 1.22][A] * (this.spec.flick || 1) ** 0.5,
+        far = R.whip * (this.spec.flick || 1) ** 0.5,
         held = Math.abs(a) > 0.12,
         toward = go * far - this.roll,
-        want = held && land < 0.95 ? clamp(toward * 5, -4.6, 4.6) : -this.roll * [0.25, 0.8, 1.5][A],
-        acc = lerp(held ? 17 : 7, 60, land);
+        want = held && land < 0.95 ? clamp(toward * 5, -4.6, 4.6) : -this.roll * R.back,
+        acc = lerp(held ? 17 : A ? 7 : 13, 60, A ? land : land * 0.6);
       want = lerp(want, clamp(-this.roll * 9, -7, 7), land);
       // skipping over a bump mid-corner is not a jump: stay leaned over
       let hop = smooth(0.85, 0.45, this.airT + this.tl);
@@ -1916,7 +2013,7 @@ class Sim {
       this.whip = this.wh;
       let path = Math.atan2(v.x, v.z),
         ey = wrapPi(path - this.wh * 1.12 - this.yaw),
-        k = lerp([15, 20, 24][A], [15, 34, 60][A], land) * (1 - hop);
+        k = lerp(R.swing, A ? 60 : 26, land) * (1 - hop);
       ((this.r += (k * ey - 1.75 * Math.sqrt(k) * this.r) * dt),
         (this.yaw = wrapPi(this.yaw + this.r * dt)),
         (this.tilt = lerp(this.roll * 0.6, this.tilt, hop)),
@@ -1926,7 +2023,7 @@ class Sim {
     if (this.grounded) {
       if ((!wasG || this.landT > 0) && !wasG && this.air > 0.12) {
         let vI = Math.max(0, -(this.v0y * Math.cos(slopeG) - (this.v0h || 0) * Math.sin(slopeG))),
-          lim = [0.62, 0.78, 1][A];
+          lim = R.sideways;
         (this.ev.push({
           t: 'land',
           v: vI,
@@ -1937,11 +2034,11 @@ class Sim {
         }),
           Math.abs(slide) > lim || Math.abs(this.roll) > lim + 0.1
             ? this.crash('Landed sideways', 0.9)
-            : rel < -[0.75, 0.95, 1.2][A]
+            : rel < -R.nose
               ? this.crash('Nosedived', 1)
-              : rel > [1, 1.15, 1.35][A]
+              : rel > R.loop
                 ? this.crash('Looped out', 1)
-                : vI > [10.5, 12.5, 14.5][A] + (t.def.open ? 5 : 0) && this.crash('Landed flat', 1));
+                : vI > R.flat + (t.def.open ? 5 : 0) && this.crash('Landed flat', 1));
       }
       ((this.air = 0),
         (this.airT = 0),
@@ -1954,6 +2051,7 @@ class Sim {
           (this.wh = this.roll * 0.6 + this.setup * 0.25),
           (this.pr += this.setup * 2.2),
           (this.setup = 0),
+          A || (this.pr = clamp(this.pr, -3.4, 3.4)),
           this.predict(),
           (this.dist0 = { x: p.x, z: p.z }));
         let sc = Math.min(1, Math.abs(st)) * clamp(this.leanY + (I.pre ? 0.8 : 0), 0, 1);
@@ -1966,7 +2064,7 @@ class Sim {
     }
     (this.bottom &&
       (this.ev.push({ t: 'bottom', v: this.bottom }),
-      this.bottom > [8.5, 11, 14][A] + (t.def.open ? 5 : 0) && this.crash('Bottomed out hard', 1),
+      this.bottom > R.bottom + (t.def.open ? 5 : 0) && this.crash('Bottomed out hard', 1),
       (this.bottom = 0)),
       isFinite(p.x + p.y + p.z + this.yaw + this.pitch) || this.place(this.t.def.startAt, 0));
   }
@@ -1984,6 +2082,21 @@ class Sim {
     let k = Math.tan(clamp(this.tilt, -1.05, 1.05)) / Math.tan(max),
       by = clamp(k, -1, 1);
     return lerp(st, Math.sign(by) * Math.abs(by) ** 0.86, smooth(2, 5.5, v));
+  }
+  /* The same for a person, with nothing hidden: the lean itself decides the turn, by gravity (sideways pull = g x tan of the lean).
+     Full stick leans as far as the ground can just hold, so on the flat it is right on the edge: add front brake and the front tucks,
+     add throttle and the back steps out. A berm holds more, so there the bike leans further. */
+  leanTurn(dt, st, v, thr) {
+    this.aS += ((this.aMax || this.mu * G) - this.aS) * Math.min(1, dt * 6);
+    let hang = clamp(this.lean * Math.sign(st || this.tilt), -1, 1),
+      max = Math.atan((1.05 * this.aS) / G) * lerp(0.5, 1, smooth(2.5, 8, v)),
+      want = clamp(st, -1, 1) * max,
+      up = Math.abs(want) < Math.abs(this.tilt) - 0.02 || want * this.tilt < 0,
+      w = lerp(14.5, 9, smooth(5, 26, v)) * (1 + 0.16 * hang) * (up ? 1.1 + 0.12 * thr : 1) * (this.spec.flick || 1);
+    this.tiltV += (w * w * (want - this.tilt) - 1.8 * w * this.tiltV) * dt;
+    this.tilt += this.tiltV * dt;
+    let turn = (G * Math.tan(clamp(this.tilt, -1.15, 1.15))) / Math.max(v, 1.5) / Math.max(0.05, this.rmax);
+    return lerp(st, clamp(turn, -1.15, 1.15), smooth(2, 5, v));
   }
   /* input that gets the bike to a wanted amount of turn sooner: push past it while the bike is still tipping over */
   lead(want, k = LEAD) {
@@ -5959,7 +6072,7 @@ class RiderModel {
       k = Math.min(1, dt * 9),
       s = this.s;
     ((s.by += (b.leanY - s.by) * k),
-      (s.bx += (b.lean + (b.steerV || 0) * (b.grounded ? 0.32 : 0.15) - s.bx) * Math.min(1, dt * 5)),
+      (s.bx += ((b.steerV || 0) * (b.grounded ? 0.32 : 0.15) - b.lean - s.bx) * Math.min(1, dt * 7)),
       (s.cr += (b.crouch - s.cr) * Math.min(1, dt * 14)));
     let sp = b.speed,
       turning = b.grounded && Math.abs(b.roll) > 0.3 && sp < 17 && sp > 1.5 && !b.scrubbing;
@@ -5969,6 +6082,8 @@ class RiderModel {
     ((this.legL += (legL - this.legL) * Math.min(1, dt * 7)), (this.legR += (legR - this.legR) * Math.min(1, dt * 7)));
     let acc = clamp((b.v.y - (this.pv ?? b.v.y)) / Math.max(dt, 4e-3), -40, 60);
     ((this.pv = b.v.y), (this.vy += (-acc * 0.32 - this.sy * 190 - this.vy * 19) * dt), (this.sy = clamp(this.sy + this.vy * dt, -0.2, 0.1)));
+    /* speeding up pulls the rider's weight back and slowing down throws it forward, so they lean against it */
+    ((this.gs = (this.gs || 0) + (clamp((sp - (this.ps ?? sp)) / Math.max(dt, 4e-3), -14, 14) - (this.gs || 0)) * Math.min(1, dt * 7)), (this.ps = sp));
     let A = (this.a ||= { k: 0, p: b.pitch, r: b.roll, py: 0, br: 0, t: 0 });
     ((A.t += dt),
       (A.k += ((b.grounded ? 0 : 1) - A.k) * Math.min(1, dt * (b.grounded ? 9 : 4))),
@@ -5983,17 +6098,23 @@ class RiderModel {
       st = 1 - this.sit,
       air = A.k,
       pit = b.pitch,
-      acl = clamp(b.load * 0.5, 0, 0.5) * (b.grounded ? 1 : 0),
+      gnd = b.grounded ? 1 : 0,
+      acl = clamp(b.load * 0.22 + Math.max(0, this.gs) * 0.045, 0, 0.6) * gnd,
+      brk = clamp(-this.gs * 0.11 - 0.15, 0, 1) * gnd,
+      /* your own rider moves exactly as the riding simulation says: legs, reach and all */
+      legs = b.live ? b.ry : this.sy - s.cr * 0.16,
+      fore = b.live ? b.rx : s.by * 0.27 + acl * 0.1 - brk * 0.12,
+      fold = clamp(-legs, 0, 0.34),
       roll = b.roll,
       O = HY,
       M = clamp(roll, -0.95, 0.95) * this.sit * smooth(1.2, 3, sp) * (1 - air),
-      px = M * 0.19 - clamp(roll, -1, 1) * 0.1 * (1 - air * 0.6) + s.bx * 0.13 - lagR * 0.17 * air + sway,
-      py = lerp(1.08, 1.235, st) + this.sy * st + this.sy * 0.3 - s.cr * 0.16 * st + Math.max(0, -s.by) * -0.06 + A.py - A.br * 0.05,
+      px = M * 0.225 - clamp(roll, -1, 1) * 0.1 * (1 - air * 0.6) + s.bx * 0.13 - lagR * 0.17 * air + sway,
+      py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
         lerp(-0.1, -0.2, st) +
-        s.by * 0.27 +
-        acl * 0.06 +
+        fore -
+        fold * 0.22 +
         clamp(pit, -0.6, 0.6) * 0.16 +
         lagP * 0.2 * air -
         0.045 * air -
@@ -6002,9 +6123,11 @@ class RiderModel {
     let fw = clamp(
         lerp(0.42, 0.8, st) +
           Math.abs(M) * 0.18 +
-          s.by * 0.3 +
-          acl * 0.25 +
-          s.cr * 0.28 -
+          Math.max(fore, 0) * 0.9 +
+          Math.max(-fore, 0) * 0.75 +
+          acl * 0.3 +
+          brk * 0.1 +
+          fold * 1.15 -
           0.13 * air +
           A.br * 0.16 +
           clamp(pit, -0.5, 0.5) * 0.35 +
@@ -6013,7 +6136,7 @@ class RiderModel {
         1.25,
       ),
       sd = px * 0.7 + clamp(roll, -1, 1) * -0.05 + s.bx * 0.1 - lagR * 0.22 * air,
-      O2 = M * 0.55,
+      O2 = M * 0.62,
       F = Math.sin(O2),
       L = Math.cos(O2),
       z = Math.cos(fw) * TOR;
@@ -8777,7 +8900,7 @@ const KEYS = {
   back: ['ArrowDown', 'Rider weight back'],
   bl: ['ArrowLeft', 'Body left'],
   br: ['ArrowRight', 'Body right'],
-  pre: ['Space', 'Preload (hold, release at the lip)'],
+  pre: ['Space', 'Preload (hold, release just before the lip)'],
   clutch: ['ShiftLeft', 'Clutch'],
   rb: ['KeyF', 'Rear brake only'],
   up: ['KeyE', 'Shift up'],
@@ -8791,7 +8914,7 @@ const KEYS = {
 const PADS = {
   thr: [7, 'Throttle'],
   brk: [6, 'Front brake'],
-  pre: [0, 'Preload (hold, release at the lip)'],
+  pre: [0, 'Preload (hold, release just before the lip)'],
   rb: [1, 'Rear brake'],
   clutch: [4, 'Clutch'],
   up: [5, 'Shift up'],
@@ -8829,6 +8952,10 @@ const GLYPH = {
 const keyName = (c) =>
   ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', Escape: 'Esc' })[c] ||
   c.replace(/^(Key|Digit)/, '').replace('Numpad', 'Num ');
+
+/* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
+   Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
+const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.6, rear: 0.35 };
 
 class Input {
   constructor() {
@@ -8940,9 +9067,9 @@ class Input {
     let k = (n) => (this.k[this.keys[n]] ? 1 : 0),
       P = this.P,
       go = (c, t, u, d) => c + clamp(t - c, -d * dt, u * dt);
-    ((this.thr = go(this.thr, k('thr'), 5.5, 11)), (this.brk = go(this.brk, k('brk'), 5, 12)));
+    ((this.thr = go(this.thr, k('thr'), HANDS.thrOn, HANDS.thrOff)), (this.brk = go(this.brk, k('brk'), HANDS.brkOn, HANDS.brkOff)));
     let s = k('right') - k('left');
-    ((this.st = go(this.st, s, s && Math.sign(s) !== Math.sign(this.st) ? 13 : 6.5, s && Math.sign(s) !== Math.sign(this.st) ? 13 : s ? 6.5 : 9)),
+    ((this.st = go(this.st, s, s && Math.sign(s) !== Math.sign(this.st) ? 13 : 8.5, s && Math.sign(s) !== Math.sign(this.st) ? 13 : s ? 6.5 : 9)),
       (this.mx *= Math.exp(-dt * 1.5)),
       (this.my *= Math.exp(-dt * 1.5)),
       (this.bx = go(this.bx, k('br') - k('bl'), 6, 6)),
@@ -8950,8 +9077,8 @@ class Input {
     let m = this.mouse;
     if (
       ((I.thr = this.thr),
-      (I.fb = this.brk * 0.8),
-      (I.rb = Math.max(this.brk * 0.5, k('rb'), m && this.mb & 4 ? 1 : 0)),
+      (I.fb = this.brk * HANDS.front),
+      (I.rb = Math.max(this.brk * HANDS.rear, k('rb'), m && this.mb & 4 ? 1 : 0)),
       (I.steer = this.st),
       (I.bx = clamp(this.bx + (m ? this.mx : 0), -1, 1)),
       (I.by = clamp(this.by + (m ? this.my : 0), -1, 1)),
@@ -9409,8 +9536,8 @@ class Game {
         : Math.floor(slots * 0.4);
     order.splice(order.indexOf(mine), 1);
     let mk = (L, name, u, ai) => {
-      let s = new Sim(t, specOf(L), L.setup, ai ? 2 : o.assist, o.rain);
-      ((s.auto = ai || o.auto), ai || (s.mu *= [1.06, 1.18, 1.32][o.assist]), s.place(t.len - 1.15, u));
+      let s = new Sim(t, specOf(L), L.setup, ai, o.rain);
+      ((s.auto = ai || o.auto), s.place(t.len - 1.15, u));
       let q = {
         s,
         L,
@@ -9472,7 +9599,7 @@ class Game {
       (this.camP = null),
       (this.ghostRec = []),
       (this.gh = null));
-    let gk = (this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.2`);
+    let gk = (this.gk = `${t.id}.${o.layout || 'std'}.${cls}.${o.rain ? 'w' : 'd'}.3`);
     if (
       (o.layout === 'mix' && delete this.best[gk],
       (this.bestLap = this.best[gk]?.t || null),
@@ -9524,7 +9651,7 @@ class Game {
     {
       let Z = (this.ease ||= { x: 0, v: 0 }),
         back = Math.abs(I.steer) < Math.abs(Z.x) - 0.05 || I.steer * Z.x < 0,
-        w = lerp(26, 6, this.set.ease ?? 0.7) * (back ? 1.45 : 1),
+        w = lerp(26, 6, this.set.ease ?? 0.3) * (back ? 1.45 : 1),
         n = Math.max(1, Math.ceil(dt * 240)),
         h2 = dt / n;
       for (let i = 0; i < n; i++) ((Z.v += (w * w * (I.steer - Z.x) - 2 * w * Z.v) * h2), (Z.x += Z.v * h2));
@@ -9556,7 +9683,6 @@ class Game {
     let sims = this.R.filter((q) => !q.gone).map((q) => q.s),
       sub = Math.max(1, Math.ceil(dt * 240)),
       h = dt / sub;
-    this.o.assist === 2 && !me.ai && this.T > 0.3 && !t.def.open && this.guide(I, me.s);
     for (let q of this.R) {
       let s = q.s;
       if (q.net) {
@@ -9593,44 +9719,6 @@ class Game {
       this.clearChaseView(this.cam),
       this.w.update(dt, this.cam, me.s.p),
       this.sound());
-  }
-  guide(I, s) {
-    let t = this.t,
-      L = s.loc;
-    if (L.s < 0 || !s.grounded || s.crashed) return;
-    let sp = Math.hypot(s.v.x, s.v.z);
-    if (sp < 3) return;
-    let k = t.K[t.ix(L.s + 4 + sp * 0.4)],
-      turn = smooth(0.015, 0.05, Math.abs(k)),
-      w = L.w,
-      Ld = lerp(6 + sp * 0.8, 3.6 + sp * 0.36, turn),
-      far = t.K[t.ix(L.s + 5 + sp * 0.75)],
-      bk = Math.abs(far) > Math.abs(k) ? far : k,
-      bend = smooth(0.018, 0.05, Math.abs(bk)),
-      inn = (L.u * Math.sign(bk)) / w + I.steer * Math.sign(bk) * 0.45;
-    bend < 0.1 ? (this.ln = 0) : (!this.ln || (Math.abs(I.steer) > 0.5 && Math.abs(L.u) < w * 0.4 && turn < 0.5)) && (this.ln = inn < 0.02 ? 1 : 2);
-    let LN = t.line(bk, w, this.ln === 1),
-      u = lerp(clamp(L.u + I.steer * 1.6, -w * 0.65, w * 0.65), clamp(LN.u + I.steer * 0.8, -w * 0.8, w * 0.8), bend * 0.85),
-      o = t.at(L.s + Ld, u, (this.go ||= {})),
-      dx = o.x - s.p.x,
-      dz = o.z - s.p.z,
-      e = wrapPi(Math.atan2(dx, dz) - Math.atan2(s.v.x, s.v.z));
-    if (Math.abs(e) > 1.5) return;
-    let ideal = clamp((-2 * sp * Math.sin(e)) / Math.hypot(dx, dz) / Math.max(0.3, s.rmax), -1, 1),
-      ty = t.yaw[t.ix(L.s)],
-      vu = -(s.v.x * Math.cos(ty) - s.v.z * Math.sin(ty)),
-      wide = clamp((Math.abs(L.u + vu * 0.55) / w - 0.85) / 0.5, 0, 1) * (vu * L.u > 0 ? 1 : 0),
-      mine = Math.min(1, Math.abs(I.steer) * 1.5) * (I.steer * ideal > 0 && Math.abs(I.steer) > Math.abs(ideal) ? 1 : 1 - wide * 0.85);
-    wide > 0.2 && (I.thr *= 1 - wide * 0.6);
-    // hands off the bars: a light nudge along the track, firmer when about to run off the edge. The moment you steer, you are in charge
-    I.steer = clamp(lerp(s.lead(ideal, 0.7) * lerp(0.45, 0.9, wide), I.steer + ideal * 0.12, mine), -1, 1);
-    let v = Math.min(t.V[t.ix(L.s + 2 + sp * 0.12)], t.V[t.ix(L.s + 3 + sp * 0.35)] * 1.08) * lerp(1, Math.min(LN.v, 1.15), bend),
-      over = sp / v - 0.94;
-    over > 0 && Math.abs(t.K[t.ix(L.s + sp * 1.1)]) + Math.abs(k) > 0.025
-      ? ((I.thr *= clamp(1 - over * 7, 0, 1)), (I.fb = Math.max(I.fb, clamp(over * 3.4, 0, 0.8))), (I.rb = Math.max(I.rb, clamp(over * 2, 0, 0.4))))
-      : sp / t.V[t.ix(L.s + 1)] > 1.09 && t.jumps.some((j) => L.s > j.s - 30 && L.s < j.lip)
-        ? (I.thr *= 0.12)
-        : Math.abs(ideal) > 0.85 && sp > 8 && (I.thr *= 0.6);
   }
   progress(q) {
     let s = q.s,
@@ -9697,7 +9785,9 @@ class Game {
           (this.doneT = 3.4),
           (q.ai = new AI(q.s, 0.3, 3)),
           (q.s.auto = !0),
-          (q.s.assist = 2),
+          (q.s.bot = !0),
+          (q.s.live = !1),
+          (q.s.mu *= BOT.grip / YOU.grip),
           this.say(['Winner', '2nd place', '3rd place'][q.pos - 1] || `Finished ${q.pos}th`, `${fmt(this.T)} race time`, !0));
         for (let i = 0; i < 160; i++) {
           let o = this.t.at(5, (Math.random() - 0.5) * 16, {});
@@ -9744,7 +9834,7 @@ class Game {
       ((p.x -= nx * o),
         (p.z -= nz * o),
         vn > 0 &&
-          (vn > [6, 8, 10][s.assist] && s.crash('Into the barrier', 0.8),
+          (vn > (s.bot ? 10 : 7) && s.crash('Into the barrier', 0.8),
           (s.v.x -= nx * vn * 1.3),
           (s.v.z -= nz * vn * 1.3),
           vn > 1 &&
@@ -9764,7 +9854,7 @@ class Game {
       ((p.x = o.x + nx * r),
         (p.z = o.z + nz * r),
         vn < 0 &&
-          (-vn > (o.soft ? [7, 11, 18] : [4, 7, 11])[s.assist] && s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1),
+          (-vn > (o.soft ? (s.bot ? 18 : 9) : s.bot ? 11 : 5) && s.crash('Hit ' + (o.soft ? 'the blocks' : 'something solid'), 1),
           (s.v.x -= nx * vn * 1.25),
           (s.v.z -= nz * vn * 1.25),
           q === this.me && (this.snd.impact(0.65), this.input.rumble(0.7, 0.4, 120))));
@@ -9812,7 +9902,7 @@ class Game {
             (a.pr += na * rv * 0.35),
             (b.pr -= na * rv * 0.35),
             (A === this.me || B === this.me) &&
-              (this.snd.impact(clamp(-rv * 0.14, 0.12, 0.82)), this.input.rumble(-rv * 0.12, 0.4, 110), -rv > 9 && this.o.assist < 2))
+              (this.snd.impact(clamp(-rv * 0.14, 0.12, 0.82)), this.input.rumble(-rv * 0.12, 0.4, 110), -rv > 9))
           ) {
             let z = Math.abs(lo) > 1.2 ? (lo > 0 ? A : B) : a.speed > b.speed ? B : A;
             z.net || z.s.crash('Contact', 0.7);
@@ -9974,7 +10064,7 @@ class Game {
       q.ai && (q.ai.stuck = 0),
       (q.rd.legL = q.rd.legR = 0),
       (q.rd.pv = void 0),
-      q === this.me && ((this.camP = null), (this.input.thr = 0), (this.ln = 0), this.ui?.crash(!1)));
+      q === this.me && ((this.camP = null), (this.input.thr = 0), this.ui?.crash(!1)));
   }
   puff(s, n, k) {
     let p = s.p,
@@ -10198,7 +10288,7 @@ class Game {
         into = (this.fi =
           (this.fi || 0) + (clamp(s.r * 0.26 - s.steerV * 0.06, -0.4, 0.4) * (1 - air * 0.6) - (this.fi || 0)) * Math.min(1, dt * 3.5));
       (_a
-        .set(-s.roll * 0.04 + s.lean * 0.08, 0.6 - s.crouch * 0.06, -0.1 + s.leanY * 0.09)
+        .set(-s.roll * 0.04 - s.lean * 0.08, 0.6 + clamp(s.ry, -0.3, 0.15) * 0.5, -0.1 + s.rx * 0.35)
         .applyQuaternion(M.quaternion)
         .add(M.position),
         c.position.copy(_a),
@@ -10409,7 +10499,7 @@ class Net {
   }
   async begin(n, set, seed, grid, cls) {
     if (n <= this.n) return; this.n = n; this.t0 = null; this.wentT = null; this.buf = new Map(); this.inRace = true; const g = this.g, e = g.ui.ev; for (const p of this.players) p.st = 'load'; if (!this.host) this.send({ t: 'st', st: 'load' });
-    await g.ui.goOnline(Object.assign({}, set, { n: 0, seed, assist: e.assist, auto: e.auto, net: true, me: this.me, cls, grid: grid.filter(i => i < 0 || this.who(i)).map(i => i < 0 ? { id: i, bot: -1 - i } : { id: i, look: this.who(i).look, name: this.who(i).name }) }));
+    await g.ui.goOnline(Object.assign({}, set, { n: 0, seed, auto: e.auto, net: true, me: this.me, cls, grid: grid.filter(i => i < 0 || this.who(i)).map(i => i < 0 ? { id: i, bot: -1 - i } : { id: i, look: this.who(i).look, name: this.who(i).name }) }));
     if (this.dead || this.n !== n) return; if (this.host) { this.mine.st = 'ride'; this.goT = setTimeout(() => this.tryGo(true), 25000); this.sync(); this.tryGo(); } else this.send({ t: 'loaded', n });
   }
   tryGo(force) { if (!this.host || this.t0 != null || !this.inRace || this.mine.st !== 'ride' || (!force && this.players.some(p => p.st === 'load'))) return; clearTimeout(this.goT); const T = -4.4 - Math.random() * 1.2; this.clock(T); this.all({ t: 'go', n: this.n, T }); }
@@ -10529,12 +10619,6 @@ const SW = ['#d7182a', '#e8590c', '#f2c500', '#8bc220', '#0d9a55', '#27b3c9', '#
 
 const ORD = (n) => n + (['th', 'st', 'nd', 'rd'][n % 100 > 10 && n % 100 < 14 ? 0 : n % 10] || 'th');
 
-const ASSIST = {
-  2: ['Rookie', 'Helps with balance, steering, braking and landings'],
-  1: ['Pro', 'A little balance help. Lines, brakes and pitch are yours'],
-  0: ['Sim', 'No help at all. Everything is on you'],
-};
-
 class UI {
   constructor(g) {
     ((this.g = g),
@@ -10543,7 +10627,7 @@ class UI {
       (this.tab = ''),
       (this.main = 'bike'),
       (this.ev = Object.assign(
-        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: -0.4, rain: !1, assist: 2, auto: !0, layout: 'mix' },
+        { mode: 'race', track: 'clover', n: 7, laps: 4, skill: -0.4, rain: !1, auto: !0, layout: 'mix' },
         store.get('event', {}),
       )),
       (this.join = ''),
@@ -10691,7 +10775,7 @@ class UI {
     ((this.scr = 'setup'), (g.hide3d = !0), e.mode !== 'free' && TRACKS[e.track].open && (e.track = 'clover'));
     let race = e.mode === 'race' || e.mode === 'champ',
       T = TRACKS[e.track],
-      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain ? 'w' : 'd'}.2`]?.t,
+      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain ? 'w' : 'd'}.3`]?.t,
       title = { race: 'Race', champ: 'Championship', time: 'Time attack', free: 'Free ride' }[e.mode],
       sc = this.el.querySelector('.wall')?.scrollTop,
       fv = document.activeElement?.dataset?.v,
@@ -10736,11 +10820,7 @@ ${
       )}`
     : ''
 }
-<label>Riding help</label>${this.seg(
-        'assist',
-        [2, 1, 0].map((k) => [k, ASSIST[k][0]]),
-        e.assist,
-      )}<p class="hint">${ASSIST[e.assist][1]}</p>${
+${
         BIKES[L.bike].ratios.length > 1
           ? `<label>Gearbox</label>${this.seg(
               'auto',
@@ -11035,9 +11115,9 @@ ${
       ],
       s.units,
     )}
-<label>Master volume</label><input type="range" min="0" max="1" step=".05" data-i="s.vol" value="${s.vol}" aria-label="Sound volume"><label>Your bike</label><input type="range" min="0" max="1" step=".05" data-i="s.motor" value="${s.motor}" aria-label="Your bike volume"><label>Rival bikes</label><input type="range" min="0" max="1" step=".05" data-i="s.rivals" value="${s.rivals}" aria-label="Rival bikes volume"><label>Track and weather</label><input type="range" min="0" max="1" step=".05" data-i="s.world" value="${s.world}" aria-label="Track and weather volume"><label>Mouse speed</label><input type="range" min=".3" max="2.5" step=".1" data-i="s.sens" value="${s.sens}" aria-label="Mouse speed"><label>Steering smoothness</label><input type="range" min="0" max="1" step=".05" data-i="s.ease" value="${s.ease ?? 0.7}" aria-label="Steering smoothness"><label>Stick dead zone</label><input type="range" min="0" max=".35" step=".01" data-i="s.dz" value="${s.dz}" aria-label="Stick dead zone"><label>Camera shake</label><input type="range" min="0" max="1" step=".1" data-i="s.shake" value="${s.shake}" aria-label="Camera shake"><label>Field of view</label><input type="range" min="-10" max="20" step="1" data-i="s.fov" value="${s.fov || 0}" aria-label="Field of view"></div>
+<label>Master volume</label><input type="range" min="0" max="1" step=".05" data-i="s.vol" value="${s.vol}" aria-label="Sound volume"><label>Your bike</label><input type="range" min="0" max="1" step=".05" data-i="s.motor" value="${s.motor}" aria-label="Your bike volume"><label>Rival bikes</label><input type="range" min="0" max="1" step=".05" data-i="s.rivals" value="${s.rivals}" aria-label="Rival bikes volume"><label>Track and weather</label><input type="range" min="0" max="1" step=".05" data-i="s.world" value="${s.world}" aria-label="Track and weather volume"><label>Mouse speed</label><input type="range" min=".3" max="2.5" step=".1" data-i="s.sens" value="${s.sens}" aria-label="Mouse speed"><label>Steering smoothness</label><input type="range" min="0" max="1" step=".05" data-i="s.ease" value="${s.ease ?? 0.3}" aria-label="Steering smoothness"><label>Stick dead zone</label><input type="range" min="0" max=".35" step=".01" data-i="s.dz" value="${s.dz}" aria-label="Stick dead zone"><label>Camera shake</label><input type="range" min="0" max="1" step=".1" data-i="s.shake" value="${s.shake}" aria-label="Camera shake"><label>Field of view</label><input type="range" min="-10" max="20" step="1" data-i="s.fov" value="${s.fov || 0}" aria-label="Field of view"></div>
 <p class="note"><b id="renderSize">${g.renderSize()}</b> · High keeps the resolution fixed. Start a new race to apply all scene changes.</p>
-<h3>How to go fast</h3><ul><li><b>Starts.</b> Hold the clutch and keep the revs around two thirds. Let the clutch out as the gate drops.</li><li><b>Jumps.</b> Hold preload on the way up the face and let go right at the lip for extra lift.</li><li><b>In the air.</b> Weight back or throttle lifts the front wheel. Weight forward or a tap of rear brake drops it. Match the landing slope.</li><li><b>Scrubs.</b> Steer with your weight forward as you leave the lip to stay low.</li><li><b>Whips.</b> Start steering while you are still on the jump face. The bike rolls into the whip and keeps turning in the air. Let go near the top and it swings back for the landing.</li><li><b>Turns.</b> Every turn has two lines. The small inside berm is shorter and quicker, but it is easy to blow over. The big outside berm is longer and holds you in. Aim for one before the turn starts, brake upright, then squeeze the throttle on.</li></ul></div></div>`);
+<h3>How to go fast</h3><p class="note">Nothing rides the bike for you. No steering help, no balance help, no braking help.</p><ul><li><b>Throttle.</b> Full throttle in a low gear lifts the front and can loop you out. Put your weight forward, or roll off for a moment. A tap of rear brake drops the front.</li><li><b>Brakes.</b> Do your braking upright, with your weight back. Too much front brake while leaned over folds the front wheel. Too much on the way down a hill sends you over the bars.</li><li><b>Leaning.</b> Full steer leans the bike to the limit of the dirt. On flat ground that is the edge of a slide, so ease off if the back steps out. A berm lets you lean further.</li><li><b>Starts.</b> Hold the clutch and keep the revs around two thirds. Let the clutch out as the gate drops.</li><li><b>Jumps.</b> Hold preload on the way up the face and let go just before the lip. Your legs push off and the bike goes higher.</li><li><b>In the air.</b> Weight back or throttle lifts the front wheel. Weight forward or a tap of rear brake drops it. Match the landing slope.</li><li><b>Scrubs.</b> Steer with your weight forward as you leave the lip to stay low.</li><li><b>Whips.</b> Start steering while you are still on the jump face. The bike rolls into the whip and keeps turning in the air. Let go near the top and it swings back for the landing.</li><li><b>Turns.</b> Every turn has two lines. The small inside berm is shorter and quicker, but it is easy to blow over. The big outside berm is longer and holds you in. Aim for one before the turn starts, brake upright, then squeeze the throttle on.</li></ul></div></div>`);
   }
   set(k, v) {
     let e = this.ev,
@@ -11747,7 +11827,7 @@ Object.assign(UI.prototype, {
 <h3>${h ? 'Pick a track' : 'Track'}</h3><div class="tgrid">${(h ? keys : [s.track]).map(k => { const t = TRACKS[k], q = this.thumb(k), pic = typeof PICS !== 'undefined' && PICS.tracks[k], tag = h ? 'button' : 'div'; return `<${tag} class="track" ${h ? `data-a="rset" data-v="track:${k}"` : ''} aria-pressed="${k === s.track}">${pic ? `<img src="${pic}" alt="">` : ''}${q.svg}<b>${t.name}</b><span>${t.kind}, ${q.len} m</span></${tag}>`; }).join('')}</div></div>
 <div class="optcol"><button class="mybike" data-a="garage" data-v="room">${this.bikePic(g.look.make, g.look.bike)}<b>${specOf(g.look).name}</b><span>Change bike and gear</span></button>
 <div class="rows"><label>Type</label>${pick('mode', [['race', 'Race'], ['free', 'Free ride']], s.mode)}<label>Layout</label>${pick('layout', [['mix', 'New every time'], ['std', 'Original'], ['rev', 'Reversed']], s.layout)}${s.mode === 'race' ? `<label>Laps</label>${pick('laps', [1, 2, 3, 4, 6, 10].map(x => [x, x]), s.laps)}<label>AI riders</label>${pick('bots', [[0, 'None'], [3, 3], [5, 5], [7, 7]], s.bots)}${s.bots ? `<label>AI pace</label>${pick('skill', [[-.4, 'Local'], [.55, 'Pro'], [.85, 'Factory'], [1.1, 'Champion']], s.skill)}` : ''}` : ''}<label>Weather</label>${pick('rain', [[false, 'Dry'], [true, 'Rain and mud']], s.rain)}</div>
-<h3>Just for you</h3><div class="rows"><label>Riding help</label><div class="seg">${[2, 1, 0].map(k => `<button data-a="mine" data-v="assist:${k}" aria-pressed="${k === e.assist}">${ASSIST[k][0]}</button>`).join('')}</div>${BIKES[g.look.bike].ratios.length > 1 ? `<label>Gearbox</label><div class="seg"><button data-a="mine" data-v="auto:true" aria-pressed="${e.auto}">Automatic</button><button data-a="mine" data-v="auto:false" aria-pressed="${!e.auto}">Manual</button></div>` : ''}</div></div></div></div>`, 'dark');
+${BIKES[g.look.bike].ratios.length > 1 ? `<h3>Just for you</h3><div class="rows"><label>Gearbox</label><div class="seg"><button data-a="mine" data-v="auto:true" aria-pressed="${e.auto}">Automatic</button><button data-a="mine" data-v="auto:false" aria-pressed="${!e.auto}">Manual</button></div></div>` : ''}</div></div></div>`, 'dark');
     if (sc) this.el.querySelector('.wall').scrollTop = sc; if (fa) (fv != null ? this.el.querySelector(`[data-a="${fa}"][data-v="${CSS.escape(fv)}"]`) : this.el.querySelector(`[data-a="${fa}"]`))?.focus({ preventScroll: true });
   },
   netAct(a, v) {
