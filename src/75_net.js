@@ -82,7 +82,7 @@ class Net {
   }
   async begin(n, set, seed, grid, cls) {
     if (n <= this.n) return; this.n = n; this.t0 = null; this.wentT = null; this.buf = new Map(); this.inRace = true; const g = this.g, e = g.ui.ev; for (const p of this.players) p.st = 'load'; if (!this.host) this.send({ t: 'st', st: 'load' });
-    await g.ui.goOnline(Object.assign({}, set, { n: 0, seed, assist: e.assist, auto: e.auto, net: true, me: this.me, cls, grid: grid.filter(i => i < 0 || this.who(i)).map(i => i < 0 ? { id: i, bot: -1 - i } : { id: i, look: this.who(i).look, name: this.who(i).name }) }));
+    await g.ui.goOnline(Object.assign({}, set, { n: 0, seed, auto: e.auto, net: true, me: this.me, cls, grid: grid.filter(i => i < 0 || this.who(i)).map(i => i < 0 ? { id: i, bot: -1 - i } : { id: i, look: this.who(i).look, name: this.who(i).name }) }));
     if (this.dead || this.n !== n) return; if (this.host) { this.mine.st = 'ride'; this.goT = setTimeout(() => this.tryGo(true), 25000); this.sync(); this.tryGo(); } else this.send({ t: 'loaded', n });
   }
   tryGo(force) { if (!this.host || this.t0 != null || !this.inRace || this.mine.st !== 'ride' || (!force && this.players.some(p => p.st === 'load'))) return; clearTimeout(this.goT); const T = -4.4 - Math.random() * 1.2; this.clock(T); this.all({ t: 'go', n: this.n, T }); }
