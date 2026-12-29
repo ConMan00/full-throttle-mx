@@ -321,21 +321,21 @@ const TRACKS = {
     seq: [
       '',
       '',
-      '.24 B',
+      '.20 B',
       '',
-      '.34 B',
+      '.34 L',
+      '.18 S',
       '',
+      '.20 T',
+      '.16 X',
       '',
-      '.36 T',
-      '.30 D',
+      '.22 D',
       '',
-      '.26 B',
+      '.22 R .36 L',
       '',
-      '.40 B .46 B',
+      '.24 U',
       '',
-      '.26 U',
-      '',
-      '',
+      '.18 S',
       '',
       '',
     ],
@@ -441,7 +441,7 @@ class Track {
       (this.features(d, seq), this.profile());
       let ok = !0;
       for (let j of this.jumps)
-        if (this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
+        if (!(d.real && j.type === 'S') && this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
           let l = seq[j.si],
             v = parseFloat(l[j.ti].slice(1)) - 2;
           if (d.real) {
@@ -516,10 +516,11 @@ class Track {
       b = d.big || 1,
       ri = (a, c) => Math.round(a + R() * (c - a)),
       last = '',
-      whoops = 0;
+      whoops = 0,
+      bigs = 0;
     return st.map(([a, e], si) => {
       let out = [],
-        s = si ? ri(sx ? 5 : d.real ? 24 : 8, sx ? 9 : d.real ? 36 : 18) : sx ? 60 : 84,
+        s = si ? ri(sx ? 5 : d.real ? 18 : 8, sx ? 9 : d.real ? 27 : 18) : sx ? 60 : 84,
         L = e - a;
       /* real maps: no jump before the first turn, and room to land and brake on the ground before every other one */
       if (L < 24 || (d.real && !si)) return out;
@@ -540,10 +541,19 @@ class Track {
         run > 14 && opt.push(['T' + T, 16 + T + 10, 2.4]);
         let Up = sx ? ri(8, 11) : ri(12, 18 * b);
         (opt.push(['U' + Up, 14 + Up + 12, 1.4]), d.real ? opt.push(['V' + ri(3, 4), 38, 1], ['Y3', 28, 1]) : whoops < (sx ? 2 : 1) && room > 40 && opt.push(['W' + ri(8, 12), 42, sx ? 2 : 1]));
-        if (d.real) for (let o of opt) 'DBTU'.includes(o[0][0]) && ((o[0] = o[0][0]), (o[1] = 50));
-        /* rollers and waves throw a fast bike a long way too, so real maps leave them out */
-        if (d.real) opt = opt.filter((o) => 'DBTU'.includes(o[0][0]));
-        let fit = opt.filter((o) => o[1] < room - (d.real ? 28 : 4) && o[0][0] !== last);
+        /* on real maps only the kind is dealt, the size comes from the run-up. At most two big ones a lap */
+        if (d.real)
+          opt = [
+            ['L', 60, bigs < 2 && L > 125 ? 5 : 0],
+            ['B', 46, 1.6],
+            ['D', 46, 1.8],
+            ['T', 50, 1.6],
+            ['U', 50, 1.3],
+            ['X', 58, 1.5],
+            ['S', 42, 1.2],
+            ['R', 52, 1.3],
+          ];
+        let fit = opt.filter((o) => o[1] < room - (d.real ? 24 : 4) && o[0][0] !== last);
         if (!fit.length) break;
         let w = R() * fit.reduce((q, o) => q + o[2], 0),
           p = fit[0];
@@ -552,7 +562,7 @@ class Track {
             p = o;
             break;
           }
-        (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++);
+        (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++, last === 'L' && bigs++);
         let gap = ri(sx ? 5 : d.real ? 38 : 11, sx ? 11 : d.real ? 52 : 20);
         (out.push('.' + gap), (s += p[1] + gap));
       }
@@ -669,56 +679,101 @@ class Track {
          at about 60 km/h and gains speed at this rate. The gap ends a little before the spot where that rider comes down */
       from = [0, 280],
       held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - 14 * (this.B[this.ix(s)] - this.B[this.ix(from[0])]), 150, 730)),
-      size = { D: [1.2, 0.055, 1.15, 0.055], T: [1.6, 0.043, 1.5, 0.043], B: [1.25, 0.055, 1.25, 0.055], U: [1.6, 0.02, 2.4, 0.045] },
-      slope = (hl) => hl * 4.4 + 2.5,
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
           a2 = Math.atan((Math.tan(a) + (bl - B[this.ix(lip - 4)]) / 4) * 0.87),
           dh2 = dh + B[this.ix(lip + D - 1)] - bl;
-        return Math.sqrt((G * D * D) / (2 * Math.cos(a2) ** 2 * Math.max(0.6, D * Math.tan(a2) * 0.96 - dh2))) * (type === 'B' ? 0.92 : 0.96);
+        return Math.sqrt((G * D * D) / (2 * Math.cos(a2) ** 2 * Math.max(0.6, D * Math.tan(a2) * 0.96 - dh2))) * (type === 'B' || type === 'L' ? 0.92 : 0.96);
+      },
+      /* The kinds of jump on real maps, so that no two in a row ride the same.
+         h ramp, hl landing (both grow with the gap), deck: ground the ramp stands on, dn: length of the landing slope,
+         on: how far past the start of the landing the full gas rider comes down, k: ramp angles to try, steepest first */
+      KIND = {
+        /* the big one: a tabletop with a long landing slope */
+        L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.4 + 2.5, on: 10.5, far: 54, k: [1, 0.84] },
+        /* tabletop with a short, steep back side */
+        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 2.9 + 1.5, on: 7, far: 54, k: [1, 0.84, 0.7, 0.58] },
+        /* open double: nothing in between */
+        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 3.6 + 2, on: 6, far: 30, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 7 },
+        /* triple: open, with one or two smaller humps in the hole */
+        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 3.6 + 2, on: 6.5, far: 31, k: [0.9, 0.78, 0.66, 0.56], back: 8 },
+        /* step-up: onto a bank that stays high for a while and then runs out */
+        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 4, far: 27, k: [1, 0.84, 0.7, 0.58], back: 8 },
+        /* step-down: off a raised deck to a low landing */
+        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 4 + 2, on: 7, far: 42, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
+        /* single: one ramp, land on the flat */
+        S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 36, k: [0.5] },
+        /* rhythm: four humps in a row. Full gas clears the second one, a slower rider takes them one by one */
+        R: { h: [1.3, 0], hl: [1.15, 0], dn: (y) => y * 4 + 1, on: 2, far: 28, k: [0.66, 0.56, 0.47], back: 6 },
       },
       fitted = (s, e, type, less) => {
-        let [a, b, a2, b2] = size[type];
+        let K = KIND[type],
+          deck = K.deck || 0,
+          s0 = deck ? s + 24 : s,
+          long = !1;
         /* a short straight gets a flatter ramp, which throws the bike less far */
-        for (let k of [1, 0.84, 0.7, 0.58]) {
+        for (let k of K.k) {
           let ang = (d.ang * k * Math.PI) / 180,
+            m = K.k.length > 1 ? lerp(1, k, 0.7) : 1,
+            of = (g) => [(K.h[0] + K.h[1] * g) * m, (K.hl[0] + K.hl[1] * g) * m],
             best = 0;
-          for (let gap = 12; gap <= 46; gap += 0.5) {
-            let h = (a + b * gap) * lerp(1, k, 0.7),
-              hl = (a2 + b2 * gap) * lerp(1, k, 0.7),
-              lip = s + (P * h) / Math.tan(ang);
-            if (need(lip, ang, hl * 0.6 - h, gap + { B: 0.4, T: 0.35, D: 0.2, U: 0.12 }[type] * slope(hl), type) > held(lip)) break;
-            best = [gap, h, hl, ang];
+          for (let gap = 12; gap <= (type === 'B' || type === 'L' ? K.far : 60); gap += 0.5) {
+            let [h, hl] = of(gap),
+              lip = s0 + (P * h) / Math.tan(ang);
+            if (need(lip, ang, hl * 0.6 - h - deck, gap + K.on, type) > held(lip)) break;
+            best = gap;
           }
           if (!best) continue;
-          let gap = Math.max(10, best[0] + less),
-            h = (a + b * gap) * lerp(1, k, 0.7),
-            hl = (a2 + b2 * gap) * lerp(1, k, 0.7);
-          if (s + (P * h) / Math.tan(ang) + gap + slope(hl) + 30 < e) return jump(s, h, gap, hl, type, ang);
+          /* too long to leave open: try a flatter ramp, and after that make it a tabletop */
+          if (best > K.far) {
+            long = !0;
+            continue;
+          }
+          let gap = Math.max(10, best + less),
+            [h, hl] = of(gap),
+            up = (P * h) / Math.tan(ang),
+            lip = s0 + up,
+            land = lip + gap,
+            dn = K.dn(hl),
+            end = land + (type === 'R' ? gap / 2 + 7 : dn);
+          if (end + (type === 'U' ? 12 : 30) > e) continue;
+          if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
+          put(s0, (x) => deck + h * Math.pow(x / up, P), up);
+          if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
+          else {
+            put(lip, (x) => h * Math.pow(1 - x / 4, 2), 4);
+            K.back && put(land - K.back, (x) => hl * Math.sin((Math.PI * x) / K.back / 2), K.back);
+          }
+          let hump = (at, y, w) => put(at - w / 2, (x) => y * Math.sin((Math.PI * x) / w) ** 2, w);
+          if (type === 'T') for (let q = 1, n = gap > 30 ? 2 : 1; q <= n; q++) hump(lip + ((gap - 4) * q) / (n + 1), h * 0.6, 8);
+          if (type === 'R') (hump(lip + gap / 2, 1.05, 10), hump(land + gap / 2, 0.8, 11));
+          if (type === 'U') put(land, (x) => hl * (1 - smooth(13, 30, x)), 30);
+          else if (hl) put(land, (x) => hl * Math.pow(1 - x / dn, 1.35), dn);
+          let fast = held(lip) * (type === 'R' ? 0.87 : 0.95);
+          from = [end + 2, fast * fast];
+          this.jumps.push({ si, ti, s, lip, land, end, h: h + deck, gap, v: type === 'S' ? fast * 0.92 : need(lip, ang, hl - h - deck, gap + Math.min(4, K.on * 0.6), type), type });
+          return end;
         }
-        return 0;
+        return long && type !== 'B' ? fitted(s, e, 'B', less) : 0;
       },
-      jump = (s, h, gap, hl, type, fit) => {
-        let ang = fit || (d.ang * Math.PI) / 180,
-          up = (P * h) / Math.tan(ang),
+      jump = (s, h, gap, hl, type) => {
+        let ang = (d.ang * Math.PI) / 180,
+          up = face(h),
           lip = s + up,
           D = gap * 1.05 + 2.4,
           dh = hl - h,
-          dn = fit ? slope(hl) : hl * 2.9 + 1.5;
+          dn = hl * 2.9 + 1.5;
         if ((put(s, (x) => h * Math.pow(x / up, P), up), type === 'B')) put(lip, (x) => lerp(h, hl, x / gap), gap);
         else {
-          /* real maps: the near side of the landing is a slope, not a wall, so a rider who comes up short gets a hard knock and rides on */
-          let back = d.real ? Math.min(12, gap * 0.43) : Math.min(3, gap * 0.3);
+          let back = Math.min(3, gap * 0.3);
           if (
-            /* the hole in the middle is mostly filled in, so a slower rider drops into it and rolls out again */
-            (fit && put(lip, (x) => 0.72 * Math.min(h, hl) * Math.min(1, (gap - x) / back), gap),
-            put(lip, (x) => h * Math.pow(1 - x / (fit ? 4 : 2.2), 2) * (x < (fit ? 4 : 2.2)), fit ? 4 : 2.2),
-            put(lip + gap - back, (x) => hl * (d.real ? Math.sin((Math.PI * x) / back / 2) : Math.pow(x / back, 1.4)), back),
+            (put(lip, (x) => h * Math.pow(1 - x / 2.2, 2) * (x < 2.2), 2.2),
+            put(lip + gap - back, (x) => hl * Math.pow(x / back, 1.4), back),
             type === 'T')
           ) {
             let n = gap > 27 ? 2 : 1;
-            for (let q = 1; q <= n; q++) fit || put(lip + (gap * q) / (n + 1) - 3, (x) => h * 0.58 * Math.pow(Math.sin((Math.PI * x) / 6), 2), 6);
+            for (let q = 1; q <= n; q++) put(lip + (gap * q) / (n + 1) - 3, (x) => h * 0.58 * Math.pow(Math.sin((Math.PI * x) / 6), 2), 6);
           }
         }
         put(lip + gap, (x) => hl * Math.pow(1 - x / dn, 1.35), dn);
@@ -728,12 +783,6 @@ class Track {
           a2 = Math.atan((Math.tan(ang) + sl) * 0.87),
           dh2 = dh + B[this.ix(lip + gap + 1)] - bl,
           v = Math.sqrt((G * D * D) / (2 * Math.cos(a2) ** 2 * Math.max(0.6, D * Math.tan(a2) * 0.96 - dh2)));
-        /* measured on these maps: a bike flies further than the sum says, because the springs push it off the lip */
-        if (fit) {
-          v = need(lip, ang, dh, gap + 4.5, type);
-          let fast = held(lip) * 0.95;
-          from = [lip + gap + 8, fast * fast];
-        }
         return (this.jumps.push({ si, ti, s, lip, land: lip + gap, end: lip + gap + dn, h, gap, v, type }), lip + gap + dn);
       };
     (seq.forEach((line, q) => {
@@ -749,7 +798,7 @@ class Track {
           continue;
         }
         let at = s;
-        if (d.real && size[c]) {
+        if (d.real && KIND[c]) {
           s = fitted(at, e, c, Math.min(0, v || 0)) || s;
           continue;
         }
