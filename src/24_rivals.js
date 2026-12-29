@@ -36,13 +36,13 @@ class Plan {
     this.lat = this.L.corner * probe.mu * G;
     this.cap = new Float32Array(N).fill(40);
     for (let [a, b] of t.whoops) for (let s = a - 3; s < b; s += t.ds) this.cap[t.ix(s)] = 15.5;
-    /* where rows of bumps keep the wheels off the ground, the brakes do little */
+    /* where rows of bumps keep the wheels off the ground, the brakes do little, and that lasts a few metres past the last one */
     this.bumpy = new Uint8Array(N);
     let near = Math.round(4 / t.ds);
     for (let i = 0; i < N; i++) {
       let lo = 9,
         hi = -9;
-      for (let k = -near; k <= near; k += 2) {
+      for (let k = -near * 2; k <= near; k += 2) {
         let f = t.F[(i + k + N) % N];
         ((lo = Math.min(lo, f)), (hi = Math.max(hi, f)));
       }
@@ -138,7 +138,7 @@ class Plan {
           /* braking takes longer down a hill and less long up one */
           let n = v[(i + 1) % N],
             hill = (t.B[(i + 8) % N] - t.B[i]) / (8 * t.ds),
-            stop = clamp(this.L.brake + G * hill, 2, 9) * (this.bumpy[i] ? 0.3 : 1);
+            stop = clamp(this.L.brake + G * hill, 2, 9) * (this.bumpy[i] ? 0.15 : 1);
           v[i] = Math.min(v[i], Math.sqrt(n * n + (fly[i] ? 0 : 2 * stop * t.ds)));
         }
       return v;
