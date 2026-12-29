@@ -424,7 +424,7 @@ const TRACKS = {
     blend: 15,
     ang: 24,
     seed: 88,
-    soil: 'meadow',
+    soil: 'desert',
     laps: 2,
     big: 1.4,
     /* flat ground beside the track: the race village and the car park */
@@ -530,40 +530,53 @@ const TRACKS = {
   },
   compound: {
     env: 'meadow',
+    real: !0,
     name: 'The Compound',
     kind: 'Free ride park',
     open: !0,
-    blurb: 'A private ride park with no lap timer pressure. Ride the loop, or cut across the field and send the big ramps.',
+    blurb: 'A private ride park with no lap timer pressure. Ride the big loop, or cut across the field and send the ramps. They get bigger from one side to the other.',
     pts: [
-      [-170, -140, 34],
-      [150, -140, 34],
-      [176, -40, 34],
-      [168, 128, 36],
-      [20, 140, 40],
-      [-40, 122, 36],
-      [-172, 132, 36],
-      [-180, 0, 40],
+      [-285, -225, 32],
+      [70, -235, 30],
+      [120, -190, 30],
+      [285, -222, 34],
+      [300, -25, 38],
+      [262, 60, 34],
+      [298, 222, 34],
+      [70, 236, 30],
+      [0, 198, 30],
+      [-285, 228, 36],
+      [-300, 70, 36],
+      [-262, -40, 36],
     ],
-    size: [430, 350],
+    size: [700, 600],
     width: 8,
-    startAt: 16,
-    hills: 7,
-    blend: 13,
+    startAt: 112,
+    hills: 4,
+    land: [
+      [0, 380, 16, 420, 110],
+      [340, -60, 9, 90, 120],
+      [-350, 40, 8, 95, 130],
+    ],
+    blend: 15,
     ang: 24,
     seed: 52,
-    soil: 'meadow',
+    soil: 'desert',
     laps: 3,
     big: 1.5,
+    yards: [
+      [-90, -280, 340, 26, 'pits'],
+    ],
+    seq: ['', '', '.20 D', '.20 B', '.20 T', '.20 L', '.20 S', '.20 L', '.20 X', '.20 R', '', '.20 U'],
+    /* ramps in the field: x, z, direction, height, gap, half width, kind, how drawn out the ramp is. Sized for full gas with a 60 m run-up. Each lane has 100 m of run-up and is ridden one way */
     park: [
-      [-90, -70, 0, 3, 20, 5, 'B'],
-      [-62, 62, Math.PI, 3, 20, 5, 'B'],
-      [-28, -78, 0, 4.4, 27, 5.5, 'D'],
-      [2, 74, Math.PI, 4.4, 27, 5.5, 'D'],
-      [40, -84, 0, 5.8, 36, 6.5, 'D'],
-      [76, 78, Math.PI, 2.2, 13, 5, 'B'],
-      [104, -62, 0, 2.2, 13, 5, 'B'],
-      [-126, 40, Math.PI, 1.7, 9, 4.5, 'D'],
-      [118, 66, Math.PI, 3.6, 22, 5, 'D'],
+      [-215, -26, 0, 2, 22, 5.5, 'B', 7.8],
+      [-155, 30, Math.PI, 2.4, 28, 5.5, 'D', 6.4],
+      [-95, -35, 0, 3, 34, 6, 'B', 5.3],
+      [-35, 40, Math.PI, 3.6, 40, 6, 'D', 4.5],
+      [25, -44, 0, 4.3, 46, 6.5, 'B', 3.8],
+      [90, 50, Math.PI, 5.2, 52, 7, 'D', 3.24],
+      [160, -55, 0, 6, 58, 7.5, 'B', 2.8],
     ],
   },
 };
@@ -840,7 +853,7 @@ class Track {
       from = [0, 305],
       climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
       /* going down helps a bike at full speed much less than going up costs it */
-      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 710)),
+      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 820)),
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
@@ -855,11 +868,11 @@ class Track {
         /* the big one: a tabletop with a long landing slope */
         L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.6 + 4, on: 5, far: 50, k: [1, 0.84, 0.72, 0.62] },
         /* tabletop with a short, steep back side */
-        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 3.8 + 3, on: 3, far: 44, k: [1, 0.84, 0.7, 0.58] },
+        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 4.4 + 4.5, on: 3, far: 46, k: [1, 0.84, 0.7, 0.58, 0.5] },
         /* open double: nothing in between */
-        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 4 + 3, on: 3, far: 34, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
+        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 4.8 + 4.5, on: 3, far: 34, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
         /* triple: open, with one or two smaller humps in the hole */
-        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 4 + 3, on: 4, far: 34, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
+        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 4.8 + 4.5, on: 4, far: 34, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
         /* step-up: onto a bank that stays high for a while and then runs out */
         U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 2, far: 30, k: [1, 0.84, 0.7, 0.58], back: 12 },
         /* step-down: off a raised deck to a low landing */
@@ -900,10 +913,13 @@ class Track {
             up = (P * h) / Math.tan(ang),
             lip = s0 + up,
             land = lip + gap,
-            dn = K.dn(hl),
+            /* a jump that follows another one is reached much faster, by some bikes more than others: a longer landing and more room to brake */
+            next = from[0] > this.straights[si][0] + 5,
+            dn = K.dn(hl) * (next && hl && type !== 'U' ? 1.35 : 1),
+            stop = Math.max(0, held(lip) ** 2 - 560) * 0.065,
             end = land + (type === 'R' ? gap / 2 + 7 : dn);
           /* a fast rider lands about 10 m down the slope and needs 40 m more to slow down */
-          if (Math.max(end + 14, land + (type === 'S' ? 42 : 50)) > e) continue;
+          if (Math.max(end + (type === 'R' ? 36 : 14), land + (type === 'S' ? 42 : 50)) + stop > e) continue;
           if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
           put(s0, (x) => deck + h * Math.pow(x / up, P), up);
           if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
@@ -967,8 +983,10 @@ class Track {
         if (d.real && KIND[c]) {
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
           let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + 24, at - 30) : Math.max(st[si][0] + 13, at - 30),
+            /* the last jump of a straight goes as far down it as the braking room allows: a longer run-up evens out the speed */
+            last = line.slice(ti + 1).some((o) => KIND[o[0]]) ? at : at + (c === 'L' ? 6 : 15),
             done = 0;
-          for (let kind of [c, 'D', 'B', 'S']) for (let q = at; q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
+          for (let kind of [c, 'D', 'B', 'S']) for (let q = Math.max(at, last); q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
           s = done || s;
           continue;
         }
@@ -1127,11 +1145,11 @@ class Track {
   }
   stamp(d) {
     let D = (this.D = new Float32Array(this.nx * this.nz)),
-      run = 34;
+      run = d.real ? 80 : 34;
     this.ramps = [];
-    for (let [px, pz, yaw, h, gap, w, type] of d.park) {
-      let F = h * 3.1,
-        dn = h * 3.4 + 2,
+    for (let [px, pz, yaw, h, gap, w, type, long = 3.1] of d.park) {
+      let F = h * long,
+        dn = h * 5 + 5,
         L = F + gap + dn,
         sy = Math.sin(yaw),
         cy = Math.cos(yaw),
