@@ -570,7 +570,7 @@ ${
     let g = this.g;
     if (g.photo) return g.photo.action(a, el);
     if (a === 'photo') return new PhotoMode(this);
-    if (a === 'rev') return g.snd.rev(g.look.bike);
+    if (a === 'rev') return g.snd.rev(g.look);
     if (a === 'home') return this.home();
     if (a === 'setup')
       return (
