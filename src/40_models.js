@@ -1710,7 +1710,8 @@ class RiderModel {
       py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - wUp * 0.17 - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
-        lerp(-0.1, -0.2, st) +
+        lerp(-0.1, -0.2, st) -
+        0.04 * (1 - air) +
         fore -
         fold * 0.22 +
         clamp(pit, -0.6, 0.6) * 0.16 +
@@ -1720,13 +1721,15 @@ class RiderModel {
         A.br * 0.05;
     j.pel.set(px, py + O, pz);
     let fw = clamp(
-        lerp(0.42, 0.8, st) +
+        lerp(0.42, 0.8, st) -
+          // on the ground the rider sits and stands tall, chest up
+          lerp(0.2, 0.3, st) * (1 - air) +
           Math.abs(M) * 0.18 +
           Math.max(fore, 0) * 0.9 +
           Math.max(-fore, 0) * 0.75 +
           acl * 0.3 +
           brk * 0.1 +
-          fold * 1.15 -
+          fold * lerp(0.8, 1.15, air) -
           0.13 * air +
           wFold * 0.5 +
           A.br * 0.16 +
