@@ -424,10 +424,17 @@ const YOU = {
   hold: 170, // Nm per rad of balance on one wheel
   yaw: 0.8,
   float: 0.16, // how much the rider keeps the bike level in the air by feel
-  react: 0.85, // how much a speeding up or slowing down back wheel tips the bike in the air
+  react: 0.6, // how much a speeding up or slowing down back wheel tips the bike in the air
+  stop: 0.45, // the same for a back wheel stopped by the brake: arms and legs take up part of the jerk
   loose: 1.1, // how much of the bike's pitching the rider's loose arms and legs soak up in the air
   kick: 1500, // Nm per rad/s the knees give when the back wheel kicks up off a jump
-  gasUp: 1.1, // rad/s2 the front keeps coming up in the air while the gas is held
+  sitBack: 0.26, // m the hips slide back under full front brake
+  steady: 3000, // the same while springing up out of a preload
+  buck: 3500, // and when it is hit hard from below at speed
+  kickLo: 0.03, // rad of ramp where that starts to count, and where it counts in full
+  kickHi: 0.14,
+  pull: 0.5, // share of a preload's push the arms balance by pulling on the bars, so springing up lifts the whole bike and not just the back
+  gasUp: 0.9, // rad/s2 the front keeps coming up in the air while the gas is held
   brakeDown: 0.6, // and going down while the brake is held
   spin: 1.65, // rad/s the rider's body can pitch the bike in the air
   whip: 1.3, // rad the bike can be laid over in the air
@@ -456,6 +463,7 @@ const BOT = {
   yaw: 1.2,
   float: 1,
   react: 1.7,
+  stop: 1.7,
   spin: 2.3,
   whip: 1.22,
   back: 1.5,
@@ -822,7 +830,7 @@ class Sim {
         let Tb = rbk * 330 * clamp(w.om * 0.3, -1, 1);
         w.om += (dt * (Tc * g - Tb)) / (Jw + dt * 100 * rbk);
       }
-      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * lerp(R.react, 1.7, rbk), -Iair, Iair)));
+      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * lerp(R.react, R.stop, rbk), -Iair, Iair)));
     }
     let hip = R.hip * (wf.on ? (A ? 1.6 : 1) : A ? 4.5 : 1.2) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
     if ((wr.on && sp2 > 2 && (tyaw += clamp(42 * (wf.on || !A ? 9 : 24) * (-sg * this.rmax - this.r), -hip, hip)), A && sp2 > 3)) {
@@ -852,7 +860,12 @@ class Sim {
       /* a computer rider stuck in the hole of a jump gets their feet down and climbs out instead of flipping over */
       A && wr.on && !wf.on && rel > 0.35 && sp2 < 9 && (tp -= smooth(9, 6, sp2) * (4500 * (rel - 0.35) + 350 * Math.max(0, this.q)));
       /* the front has left the lip and the back wheel is still being pushed up the face: bent knees let it come up under the rider */
-      A || wf.on || !wr.on || this.q > 0 || (tp -= R.kick * this.q * smooth(0.08, 0.25, slopeG) * smooth(4, 8, sp2));
+      A || wf.on || !wr.on || this.q > 0 || (tp -= R.kick * this.q * smooth(R.kickLo, R.kickHi, slopeG) * smooth(4, 8, sp2));
+      /* springing up out of a preload the arms keep the front from being thrown up with it */
+      A || this.ext <= 0 || this.q < 0 || (tp -= R.steady * this.q);
+      /* the back wheel slams into something at speed, like the last bit of a ramp it was flying over: legs and arms soak up the buck.
+         Not when the front is way up, then it is welcome to come down */
+      A || !wr.on || this.q > 0 || (tp -= R.buck * this.q * smooth(2500, 6000, wr.N) * smooth(6, 11, sp2) * smooth(0.5, 0.25, rel));
     } else {
       let want = -this.leanY * R.spin,
         auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
@@ -866,10 +879,10 @@ class Sim {
       ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * R.loose * this.q));
       if (!A) {
         /* gas held in the air brings the front up, brake held drops it. The gas runs out of push once the nose is well up, the brake
-           does not, so holding that too long still ends on the front wheel. Too short a hop to matter is left alone */
+           once it is well down. What the bike already carries off the lip comes on top. Too short a hop to matter is left alone */
         let up = this.pitch - clamp(this.pl, -0.6, 0.45),
-          brk = Math.min(1, Math.max(fbk * 1.7, rbk));
-        tp += Iy * smooth(0.35, 0.7, this.airT + this.tl) * (thr * (1 - brk) * R.gasUp * smooth(0.5, 0.15, up) - brk * R.brakeDown);
+          brk = Math.min(1, Math.max(fbk * 2.2, rbk));
+        tp += Iy * smooth(0.35, 0.7, this.airT + this.tl) * (thr * (1 - brk) * R.gasUp * smooth(0.36, 0.05, up) - brk * R.brakeDown * smooth(-0.35, 0, up));
       }
     }
     let mb = m,
@@ -892,10 +905,11 @@ class Sim {
       (this.ry < B.low && (F += 9e4 * (B.low - this.ry)), this.ry > B.high && (F -= 4e4 * (this.ry - B.high)));
       this.legF = F;
       let to =
-        clamp(this.leanY, -1, 1) * B.reach + (this.grounded ? (wr.on ? thr * 0.1 : 0) - (wf.on ? fbk * 0.13 + rbk * 0.03 : 0) + turnIn * 0.07 : 0);
+        clamp(this.leanY, -1, 1) * B.reach + (this.grounded ? (wr.on ? thr * 0.1 : 0) - (wf.on ? fbk * R.sitBack + rbk * 0.03 : 0) + turnIn * 0.07 : 0);
       this.rxv += (90 * (clamp(to, -0.32, 0.32) - this.rx) - 17.5 * this.rxv) * dt;
       this.rx += this.rxv * dt;
-      this.grounded && (tp -= Math.max(F, 0) * this.rx);
+      /* springing up out of a preload: the push above the rider's own weight goes through feet and hands together */
+      this.grounded && (tp -= (this.ext > 0 ? Math.min(F, load) + Math.max(F - load, 0) * (1 - R.pull) : Math.max(F, 0)) * this.rx);
       ((mb = m - B.m), (push = load - F));
       this.rv += (F / B.m - G) * dt;
       this.ry = clamp(this.ry + (this.rv - v.y) * dt, -0.5, 0.3);

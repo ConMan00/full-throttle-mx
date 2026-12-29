@@ -354,7 +354,7 @@ const TRACKS = {
       [-312, -110, 36],
     ],
     size: [760, 690],
-    width: 6.8,
+    width: 8,
     startAt: 90,
     hills: 8,
     land: [
@@ -366,7 +366,7 @@ const TRACKS = {
     blend: 14,
     ang: 23,
     seed: 27,
-    soil: 'meadow',
+    soil: 'desert',
     laps: 2,
     yards: [
       [-60, -324, 350, 28, 'pits'],
@@ -377,18 +377,18 @@ const TRACKS = {
       '',
       '',
       '',
-      '.36 L',
-      '.18 U',
+      '.30 L',
+      '.16 U',
       '',
       '',
-      '.18 S',
+      '.16 S',
       '',
-      '.36 D',
+      '.34 D',
+      '',
       '.20 B',
-      '.20 X',
       '',
-      '.20 R',
-      '.26 T',
+      '.18 R',
+      '.24 T',
       '',
     ],
   },
@@ -454,7 +454,7 @@ const TRACKS = {
       [-312, 202, 32],
     ],
     size: [760, 590],
-    width: 7.4,
+    width: 8,
     startAt: 95,
     hills: 6,
     land: [
@@ -479,16 +479,16 @@ const TRACKS = {
       '',
       '',
       '',
-      '.20 S',
-      '',
-      '.18 B',
-      '.18 R',
-      '',
-      '.36 L',
+      '.18 S',
       '',
       '',
-      '.30 U',
-      '.24 T',
+      '.16 D',
+      '',
+      '.32 L',
+      '',
+      '',
+      '.28 U',
+      '.20 T',
       '',
       '',
       '',
@@ -890,16 +890,16 @@ class Track {
         /* on real maps only the kind is dealt, the size comes from the run-up. At most two big ones a lap */
         if (d.real)
           opt = [
-            ['L', 60, bigs < 2 && L > 125 ? 5 : 0],
-            ['B', 46, 1.6],
-            ['D', 46, 1.8],
-            ['T', 50, 1.6],
-            ['U', 50, 1.3],
-            ['X', 58, 1.5],
-            ['S', 42, 1.2],
-            ['R', 52, 1.3],
+            ['L', 104, bigs < 2 ? 5 : 0],
+            ['B', 84, 1.6],
+            ['D', 82, 1.8],
+            ['T', 88, 1.6],
+            ['U', 86, 1.3],
+            ['X', 96, 1.5],
+            ['S', 78, 1.2],
+            ['R', 80, 1.3],
           ];
-        let fit = opt.filter((o) => o[1] < room - (d.real ? 24 : 4) && o[0][0] !== last);
+        let fit = opt.filter((o) => o[1] < room + (d.real ? 6 : -4) && o[0][0] !== last);
         if (!fit.length) break;
         let w = R() * fit.reduce((q, o) => q + o[2], 0),
           p = fit[0];
@@ -910,7 +910,7 @@ class Track {
           }
         (out.push(p[0]), (last = p[0][0]), last === 'W' && whoops++, last === 'L' && bigs++);
         let gap = ri(sx ? 5 : d.real ? 38 : 11, sx ? 11 : d.real ? 52 : 20);
-        (out.push('.' + gap), (s += p[1] + gap));
+        (out.push('.' + gap), (s += (d.real ? p[1] - 34 : p[1]) + gap));
       }
       return out;
     });
@@ -1021,12 +1021,12 @@ class Track {
       tan = Math.tan((d.ang * Math.PI) / 180),
       P = 1.7,
       face = (h) => (P * h) / tan,
-      /* Real maps: every jump is made to fit the speed of a rider who holds the gas all the way. Measured on a 250: it leaves a turn
-         at about 60 km/h and gains speed at this rate. The gap ends a little before the spot where that rider comes down */
-      from = [0, 280],
+      /* Real maps: every jump is made for full speed. A 250 that carries its speed through the turn and holds the gas open comes down
+         at the start of the landing, and a 450 further down the same slope. After it there is room to brake for the next turn */
+      from = [0, 305],
       climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
       /* going down helps a bike at full speed much less than going up costs it */
-      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 730)),
+      held = (s) => Math.sqrt(clamp(from[1] + 6 * (s - from[0]) - climb(s) * (climb(s) > 0 ? 14 : 5), 150, 710)),
       need = (lip, a, dh, D, type) => {
         let B = this.B,
           bl = B[this.ix(lip)],
@@ -1039,21 +1039,21 @@ class Track {
          on: how far past the start of the landing the full gas rider comes down, k: ramp angles to try, steepest first */
       KIND = {
         /* the big one: a tabletop with a long landing slope */
-        L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.4 + 2.5, on: 10.5, far: 54, k: [1, 0.84] },
+        L: { h: [1.25, 0.055], hl: [1.25, 0.055], dn: (y) => y * 4.6 + 4, on: 5, far: 62, k: [1, 0.84] },
         /* tabletop with a short, steep back side */
-        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 2.9 + 1.5, on: 7, far: 54, k: [1, 0.84, 0.7, 0.58] },
+        B: { h: [1.25, 0.05], hl: [1.2, 0.045], dn: (y) => y * 3.8 + 3, on: 3, far: 60, k: [1, 0.84, 0.7, 0.58] },
         /* open double: nothing in between */
-        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 3.6 + 2, on: 6, far: 30, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
+        D: { h: [1.2, 0.055], hl: [1.2, 0.05], dn: (y) => y * 4 + 3, on: 3, far: 34, k: [0.92, 0.8, 0.68, 0.58, 0.5], back: 11 },
         /* triple: open, with one or two smaller humps in the hole */
-        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 3.6 + 2, on: 6.5, far: 31, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
+        T: { h: [1.6, 0.043], hl: [1.5, 0.043], dn: (y) => y * 4 + 3, on: 4, far: 34, k: [0.9, 0.78, 0.66, 0.56], back: 11 },
         /* step-up: onto a bank that stays high for a while and then runs out */
-        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 4, far: 27, k: [1, 0.84, 0.7, 0.58], back: 12 },
+        U: { h: [1.6, 0.02], hl: [1.9, 0.035], dn: () => 30, on: 2, far: 30, k: [1, 0.84, 0.7, 0.58], back: 12 },
         /* step-down: off a raised deck to a low landing */
-        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 3, on: 11, far: 37, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
+        X: { h: [0.9, 0.02], hl: [1.1, 0.012], dn: (y) => y * 6 + 5, on: 9, far: 46, k: [0.8, 0.66, 0.54], back: 6, deck: 1.7 },
         /* single: one ramp, land on the flat */
-        S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 36, k: [0.5] },
+        S: { h: [1.25, 0], hl: [0, 0], dn: () => 6, on: 0, far: 44, k: [0.5] },
         /* rhythm: four humps in a row. Full gas clears the second one, a slower rider takes them one by one */
-        R: { h: [1.3, 0], hl: [1.15, 0], dn: (y) => y * 4 + 1, on: 2, far: 28, k: [0.66, 0.56, 0.47], back: 6 },
+        R: { h: [1.3, 0], hl: [1.15, 0], dn: (y) => y * 4 + 1, on: 2, far: 34, k: [0.66, 0.56, 0.47], back: 6 },
       },
       fitted = (s, e, type, less) => {
         let K = KIND[type],
@@ -1068,7 +1068,7 @@ class Track {
             m = K.k.length > 1 ? lerp(1, k, 0.7) : 1,
             of = (g) => [(K.h[0] + K.h[1] * g) * m, (K.hl[0] + K.hl[1] * g) * m],
             best = 0;
-          for (let gap = 12; gap <= (type === 'B' || type === 'L' ? K.far : 60); gap += 0.5) {
+          for (let gap = 12; gap <= (type === 'B' || type === 'L' ? K.far : 66); gap += 0.5) {
             let [h, hl] = of(gap),
               lip = s0 + (P * h) / Math.tan(ang);
             if (need(lip, ang, hl * 0.6 - h - deck, gap + K.on, type) > held(lip)) break;
@@ -1087,7 +1087,8 @@ class Track {
             land = lip + gap,
             dn = K.dn(hl),
             end = land + (type === 'R' ? gap / 2 + 7 : dn);
-          if (end + (type === 'U' ? 12 : 30) > e) continue;
+          /* a fast rider lands about 10 m down the slope and needs 40 m more to slow down */
+          if (Math.max(end + 14, land + 50) > e) continue;
           if (deck) (put(s, (x) => deck * smooth(0, 18, x), 24), put(s0, () => deck, up), put(lip, (x) => deck * Math.pow(1 - x / 5, 2), 5));
           put(s0, (x) => deck + h * Math.pow(x / up, P), up);
           if (type === 'B' || type === 'L') put(lip, (x) => lerp(h, hl, x / gap), gap);
@@ -1100,7 +1101,7 @@ class Track {
           if (type === 'R') (hump(lip + gap / 2, 1.05, 10), hump(land + gap / 2, 0.8, 11));
           if (type === 'U') put(land, (x) => hl * (1 - smooth(13, 30, x)), 30);
           else if (hl) put(land, (x) => hl * Math.pow(1 - x / dn, 1.35), dn);
-          let fast = held(lip) * (type === 'R' || type === 'X' ? 0.87 : 0.95);
+          let fast = held(lip) * (type === 'R' || type === 'X' ? 0.84 : 0.93);
           from = [end + 2, fast * fast];
           this.jumps.push({ si, ti, s, lip, land, end, h: h + deck, gap, v: type === 'S' ? fast * 0.92 : need(lip, ang, hl - h - deck, gap + Math.min(4, K.on * 0.6), type), type });
           return end;
@@ -1138,7 +1139,7 @@ class Track {
     (seq.forEach((line, q) => {
       if (((si = q), !st[si])) return;
       let [s, e] = st[si];
-      for (si === 0 && (s = 0), from = [s, 280], s += 3, ti = 0; ti < line.length; ti++) {
+      for (si === 0 && (s = 0), from = [s, 305], s += 3, ti = 0; ti < line.length; ti++) {
         let tok = line[ti],
           c = tok[0],
           v = parseFloat(tok.slice(1)),
@@ -1149,7 +1150,11 @@ class Track {
         }
         let at = s;
         if (d.real && KIND[c]) {
-          s = fitted(at, e, c, Math.min(0, v || 0)) || s;
+          /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
+          let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? at : Math.max(st[si][0] + 13, at - 30),
+            done = 0;
+          for (let kind of [c, 'D', 'B', 'S']) for (let q = at; q >= first && !done; q -= 3) done = fitted(q, e, kind, Math.min(0, v || 0));
+          s = done || s;
           continue;
         }
         if (c === 'D') {
@@ -1889,10 +1894,17 @@ const YOU = {
   hold: 170, // Nm per rad of balance on one wheel
   yaw: 0.8,
   float: 0.16, // how much the rider keeps the bike level in the air by feel
-  react: 0.85, // how much a speeding up or slowing down back wheel tips the bike in the air
+  react: 0.6, // how much a speeding up or slowing down back wheel tips the bike in the air
+  stop: 0.45, // the same for a back wheel stopped by the brake: arms and legs take up part of the jerk
   loose: 1.1, // how much of the bike's pitching the rider's loose arms and legs soak up in the air
   kick: 1500, // Nm per rad/s the knees give when the back wheel kicks up off a jump
-  gasUp: 1.1, // rad/s2 the front keeps coming up in the air while the gas is held
+  sitBack: 0.26, // m the hips slide back under full front brake
+  steady: 3000, // the same while springing up out of a preload
+  buck: 3500, // and when it is hit hard from below at speed
+  kickLo: 0.03, // rad of ramp where that starts to count, and where it counts in full
+  kickHi: 0.14,
+  pull: 0.5, // share of a preload's push the arms balance by pulling on the bars, so springing up lifts the whole bike and not just the back
+  gasUp: 0.9, // rad/s2 the front keeps coming up in the air while the gas is held
   brakeDown: 0.6, // and going down while the brake is held
   spin: 1.65, // rad/s the rider's body can pitch the bike in the air
   whip: 1.3, // rad the bike can be laid over in the air
@@ -1921,6 +1933,7 @@ const BOT = {
   yaw: 1.2,
   float: 1,
   react: 1.7,
+  stop: 1.7,
   spin: 2.3,
   whip: 1.22,
   back: 1.5,
@@ -2287,7 +2300,7 @@ class Sim {
         let Tb = rbk * 330 * clamp(w.om * 0.3, -1, 1);
         w.om += (dt * (Tc * g - Tb)) / (Jw + dt * 100 * rbk);
       }
-      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * lerp(R.react, 1.7, rbk), -Iair, Iair)));
+      ((w.spin += w.om * dt), front || (tp += w.on ? ((w.om - om0) / dt) * Jw : clamp(((w.om - om0) / dt) * Jw * lerp(R.react, R.stop, rbk), -Iair, Iair)));
     }
     let hip = R.hip * (wf.on ? (A ? 1.6 : 1) : A ? 4.5 : 1.2) * clamp(1.6 - Math.abs(this.slide) * 2.4, 0.15, 1);
     if ((wr.on && sp2 > 2 && (tyaw += clamp(42 * (wf.on || !A ? 9 : 24) * (-sg * this.rmax - this.r), -hip, hip)), A && sp2 > 3)) {
@@ -2315,7 +2328,12 @@ class Sim {
         ? (tp += -K1 * (1 + (wr.on ? turnIn * 6 : 0)) * (rel - (wr.on ? 0.06 * (1 - turnIn) - turnIn * 0.05 : 0)) - D1 * this.q)
         : (tp -= D1 * 0.3 * this.q);
       /* the front has left the lip and the back wheel is still being pushed up the face: bent knees let it come up under the rider */
-      A || wf.on || !wr.on || this.q > 0 || (tp -= R.kick * this.q * smooth(0.08, 0.25, slopeG) * smooth(4, 8, sp2));
+      A || wf.on || !wr.on || this.q > 0 || (tp -= R.kick * this.q * smooth(R.kickLo, R.kickHi, slopeG) * smooth(4, 8, sp2));
+      /* springing up out of a preload the arms keep the front from being thrown up with it */
+      A || this.ext <= 0 || this.q < 0 || (tp -= R.steady * this.q);
+      /* the back wheel slams into something at speed, like the last bit of a ramp it was flying over: legs and arms soak up the buck.
+         Not when the front is way up, then it is welcome to come down */
+      A || !wr.on || this.q > 0 || (tp -= R.buck * this.q * smooth(2500, 6000, wr.N) * smooth(6, 11, sp2) * smooth(0.5, 0.25, rel));
     } else {
       let want = -this.leanY * R.spin,
         auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
@@ -2329,10 +2347,10 @@ class Sim {
       ((tp += auto * Iy * (kp * (this.pT - this.pitch) - 2 * Math.sqrt(kp) * 0.95 * this.q)), A || (tp -= Iy * R.loose * this.q));
       if (!A) {
         /* gas held in the air brings the front up, brake held drops it. The gas runs out of push once the nose is well up, the brake
-           does not, so holding that too long still ends on the front wheel. Too short a hop to matter is left alone */
+           once it is well down. What the bike already carries off the lip comes on top. Too short a hop to matter is left alone */
         let up = this.pitch - clamp(this.pl, -0.6, 0.45),
-          brk = Math.min(1, Math.max(fbk * 1.7, rbk));
-        tp += Iy * smooth(0.35, 0.7, this.airT + this.tl) * (thr * (1 - brk) * R.gasUp * smooth(0.5, 0.15, up) - brk * R.brakeDown);
+          brk = Math.min(1, Math.max(fbk * 2.2, rbk));
+        tp += Iy * smooth(0.35, 0.7, this.airT + this.tl) * (thr * (1 - brk) * R.gasUp * smooth(0.36, 0.05, up) - brk * R.brakeDown * smooth(-0.35, 0, up));
       }
     }
     let mb = m,
@@ -2355,10 +2373,11 @@ class Sim {
       (this.ry < B.low && (F += 9e4 * (B.low - this.ry)), this.ry > B.high && (F -= 4e4 * (this.ry - B.high)));
       this.legF = F;
       let to =
-        clamp(this.leanY, -1, 1) * B.reach + (this.grounded ? (wr.on ? thr * 0.1 : 0) - (wf.on ? fbk * 0.13 + rbk * 0.03 : 0) + turnIn * 0.07 : 0);
+        clamp(this.leanY, -1, 1) * B.reach + (this.grounded ? (wr.on ? thr * 0.1 : 0) - (wf.on ? fbk * R.sitBack + rbk * 0.03 : 0) + turnIn * 0.07 : 0);
       this.rxv += (90 * (clamp(to, -0.32, 0.32) - this.rx) - 17.5 * this.rxv) * dt;
       this.rx += this.rxv * dt;
-      this.grounded && (tp -= Math.max(F, 0) * this.rx);
+      /* springing up out of a preload: the push above the rider's own weight goes through feet and hands together */
+      this.grounded && (tp -= (this.ext > 0 ? Math.min(F, load) + Math.max(F - load, 0) * (1 - R.pull) : Math.max(F, 0)) * this.rx);
       ((mb = m - B.m), (push = load - F));
       this.rv += (F / B.m - G) * dt;
       this.ry = clamp(this.ry + (this.rv - v.y) * dt, -0.5, 0.3);
@@ -7133,7 +7152,8 @@ class RiderModel {
       py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - wUp * 0.17 - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
-        lerp(-0.1, -0.2, st) +
+        lerp(-0.1, -0.2, st) -
+        0.04 * (1 - air) +
         fore -
         fold * 0.22 +
         clamp(pit, -0.6, 0.6) * 0.16 +
@@ -7143,13 +7163,15 @@ class RiderModel {
         A.br * 0.05;
     j.pel.set(px, py + O, pz);
     let fw = clamp(
-        lerp(0.42, 0.8, st) +
+        lerp(0.42, 0.8, st) -
+          // on the ground the rider sits and stands tall, chest up
+          lerp(0.2, 0.3, st) * (1 - air) +
           Math.abs(M) * 0.18 +
           Math.max(fore, 0) * 0.9 +
           Math.max(-fore, 0) * 0.75 +
           acl * 0.3 +
           brk * 0.1 +
-          fold * 1.15 -
+          fold * lerp(0.8, 1.15, air) -
           0.13 * air +
           wFold * 0.5 +
           A.br * 0.16 +
@@ -10050,7 +10072,7 @@ const keyName = (c) =>
 
 /* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
    Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
-const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.6, rear: 0.35 };
+const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.45, rear: 0.55 };
 
 class Input {
   constructor() {

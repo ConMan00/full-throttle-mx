@@ -64,7 +64,7 @@ const keyName = (c) =>
 
 /* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
    Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
-const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.6, rear: 0.35 };
+const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.45, rear: 0.55 };
 
 class Input {
   constructor() {
