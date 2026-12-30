@@ -1198,7 +1198,7 @@ class BikeModel {
 }
 
 function partCanvas(r, part, e) {
-  let n = part ? 0.5 : 1;
+  let n = part ? 0.5 : 2;
   return canvas(r * n, 512 * n, (i) => {
     (i.scale(n, n), e(i, r, 512));
   });
@@ -1228,7 +1228,7 @@ function kitTex(L, t, e = !1) {
           for (let x = 0; x < 30; x++)
             ((c.fillStyle = b), c.beginPath(), c.arc(((x + (y % 2) / 2) * w) / 30, (y * h) / 30, (y / 30) * 13, 0, 7), c.fill());
       if (k === 'slash') for (let i = -3; i < 8; i++) pl(i % 2 ? b : d, [i * 0.2, 0], [i * 0.2 + 0.06, 0], [i * 0.2 + 0.4, 1], [i * 0.2 + 0.3, 1]);
-      (t === 'torso' && !(L.chest && ASSETS) && backPrint(c, w, h, L), kitSeams(c, w, h, t));
+      (kitTrim(c, w, h, L, t), t === 'torso' && !(L.chest && ASSETS) && backPrint(c, w, h, L), kitSeams(c, w, h, t));
     }),
   );
 }

@@ -1,22 +1,20 @@
-import sys,time
-exec(open('lib.py').read()+open('bike.py').read()+open('rider.py').read())
-bpy.ops.wm.read_factory_settings(use_empty=True); t=time.time()
-rider_mats(); obs,ao,parts,j=build_rider(1,'Rider'); print('hi',time.time()-t); obs2,ao2,parts2,_=build_rider(0,'Rider rivals',18)
+# blender -b --factory-startup -P run_rider.py -- [output folder] [hard|clothes|all] [hi|lo|both]
+# Run it from this folder. It writes rider_hi.glb (the player) and rider_lo.glb (the rivals); then run tools/pack_models.py.
+# The clothes take a few minutes, so they are kept in the output folder and used again by "hard".
+# hi and lo can be built at the same time in two Blenders.
+import sys,time,os
+exec(open('lib.py').read()+open('rider.py').read())
+a=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []; out=a[0] if a else '.'; what=a[1] if len(a)>1 else 'all'; which=a[2] if len(a)>2 else 'both'; t=time.time()
 tri=lambda o:sum(len(p.vertices)-2 for p in o.data.polygons)
-print('HI',{o.name:tri(o) for o in obs+parts}); print('LO',sum(map(tri,obs2+parts2)),[tri(o) for o in obs2],'t',time.time()-t)
 def exp(obs,f):
     bpy.ops.object.select_all(action='DESELECT')
     for o in obs: o.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=f,use_selection=True,export_apply=False,export_yup=True,export_animations=False)
-exp(obs+parts+[ao],'rider_hi.glb'); exp(obs2+parts2+[ao2],'rider_lo.glb')
-import mathutils
-for m,c in(('sleeve','#e9e9e9'),('pants','#3a3a44')): MATS[m].node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value=(*[(int(c[i:i+2],16)/255)**2.2 for i in(1,3,5)],1)
-sc=bpy.context.scene; w=bpy.data.worlds.new('w'); sc.world=w; w.use_nodes=True; w.node_tree.nodes['Background'].inputs[0].default_value=(.8,.8,.82,1); w.node_tree.nodes['Background'].inputs[1].default_value=.45
-L=bpy.data.lights.new('k','AREA'); L.energy=160; L.size=1.2; l=bpy.data.objects.new('k',L); l.location=(2.4,-2.2,3); sc.collection.objects.link(l); l.rotation_euler=mathutils.Vector((-2.4,2.2,-1.9)).to_track_quat('-Z','Y').to_euler()
-bpy.data.collections['Rider rivals'].hide_render=True
-for o in parts: o.hide_render=o.name.startswith('chest')
-cam=bpy.data.objects.new('c',bpy.data.cameras.new('c')); cam.data.lens=62; sc.collection.objects.link(cam); sc.camera=cam
-sc.render.engine='CYCLES'; sc.cycles.samples=16; sc.cycles.use_denoising=True; sc.render.resolution_x=800; sc.render.resolution_y=860; sc.render.image_settings.file_format='JPEG'
-for i,loc in enumerate([(2.2,-2.3,1.55),(1.9,2.2,1.9)]):
-    cam.location=loc; cam.rotation_euler=(mathutils.Vector((0,0,1.16))-mathutils.Vector(loc)).to_track_quat('-Z','Y').to_euler(); sc.render.filepath=f'/tmp/rd{i}.jpg'; bpy.ops.render.render(write_still=True)
-print('done',time.time()-t)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(out,f),use_selection=True,export_apply=False,export_yup=True,export_animations=False,export_vertex_color='ACTIVE')
+for q,n in((1,'hi'),(0,'lo')):
+    if which not in(n,'both'): continue
+    cache=os.path.abspath(os.path.join(out,f'clothes_{n}.blend')); PARTS.clear(); MATS.clear()
+    if what=='hard': bpy.ops.wm.open_mainfile(filepath=cache); rider_mats()
+    else:
+        bpy.ops.wm.read_factory_settings(use_empty=True); rider_mats(); col=bpy.data.collections.new('clothes'); bpy.context.scene.collection.children.link(col); obs,ao=build_clothes(q,col,20 if q else 16); print(n,[tri(o) for o in obs],round(time.time()-t),'s',flush=True); bpy.ops.wm.save_as_mainfile(filepath=cache)
+    if what!='clothes': col=bpy.data.collections.new('parts'); bpy.context.scene.collection.children.link(col); parts=build_hard(q,col); print(n,{o.name:tri(o) for o in parts},sum(map(tri,parts)),flush=True); exp(list(bpy.data.collections['clothes'].objects)+parts,f'rider_{n}.glb')
+print('done',round(time.time()-t),'s')

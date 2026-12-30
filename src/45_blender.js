@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 3910158;
+const MODEL_BYTES = 5154242;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -89,7 +89,8 @@ async function loadAssets(progress) {
             a = o.geometry.attributes.skinIndex;
           for (let k = 0; k < a.count; k++) for (let q = 0; q < 4; q++) a.setComponent(k, q, Math.max(0, map[a.getComponent(k, q)]));
           let u = o.geometry.attributes.uv;
-          for (let k = 0; k < u.count; k++) u.setY(k, mat === 'jersey' ? 1 - u.getY(k) : u.getY(k));
+          // canvases run from the neck, shoulder or hip downwards
+          if (mat !== 'sleeve') for (let k = 0; k < u.count; k++) (u.setY(k, 1 - u.getY(k)), mat === 'pants' && u.setX(k, 1 - u.getX(k)));
         }
         ((o.geometry.shared = !0), (m[nm + '__' + mat] = o.geometry));
       });
@@ -114,7 +115,7 @@ async function loadAssets(progress) {
       }
   for (let n of ['bike_hi', 'bike_lo'])
     Object.defineProperty(out[n], 'own', { value: new Set(Object.keys(out[n]).map((k) => k.split('__')[0])) });
-  for (let n of ['rider_hi', 'rider_lo']) out[n].head__helmet = helmetUV(out[n].head__helmet);
+  for (let n of ['rider_hi', 'rider_lo']) ((out[n].head__helmet = helmetUV(out[n].head__helmet)), strapUV(out[n].head__strap));
   ASSETS = out;
 }
 
@@ -153,6 +154,18 @@ function helmetUV(g) {
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
 }
 
+/* the goggle strap: once round the back of the helmet */
+function strapUV(g) {
+  let p = g.attributes.position,
+    u = new Float32Array(p.count * 2);
+  for (let i = 0; i < p.count; i++) {
+    let a = (Math.atan2(p.getX(i), p.getZ(i)) / 6.28318 + 1) % 1,
+      t = clamp((a - 0.1944) / 0.6111, 0, 1);
+    ((u[i * 2] = t), (u[i * 2 + 1] = clamp((p.getY(i) + 0.004 + 0.006 * Math.sin(t * Math.PI)) / 0.041 + 0.5, 0, 1)));
+  }
+  g.setAttribute('uv', new THREE.BufferAttribute(u, 2));
+}
+
 function fuse(list) {
   let n = 0,
     m = 0;
@@ -170,7 +183,12 @@ function fuse(list) {
     let R = Math.round(k.r * 255),
       G3 = Math.round(k.g * 255),
       B = Math.round(k.b * 255);
-    for (let i = 0; i < a; i++) ((C[(o + i) * 3] = R), (C[(o + i) * 3 + 1] = G3), (C[(o + i) * 3 + 2] = B));
+    // some models carry their own soft shading, which darkens the paint in the corners
+    let ao = g.attributes.color;
+    for (let i = 0; i < a; i++) {
+      let s = ao ? ao.getX(i) : 1;
+      ((C[(o + i) * 3] = R * s), (C[(o + i) * 3 + 1] = G3 * s), (C[(o + i) * 3 + 2] = B * s));
+    }
     let ix = g.index;
     if (ix) for (let i = 0; i < ix.count; i++) I[q++] = ix.array[i] + o;
     else for (let i = 0; i < a; i++) I[q++] = i + o;
@@ -350,7 +368,10 @@ RiderModel.prototype.buildGlb = function (L) {
   let S = ASSETS[this.lod ? 'rider_lo' : 'rider_hi'],
     g = this.g;
   (g.clear(), (this.L = L));
-  let cloth = (t) => ((t.wrapS = THREE.RepeatWrapping), new THREE.MeshStandardMaterial({ map: t, roughness: 0.86, side: THREE.DoubleSide })),
+  let cloth = (t) => ((t.wrapS = THREE.RepeatWrapping), this.lod
+        ? new THREE.MeshStandardMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide })
+        : // light catches the edges of the cloth
+          new THREE.MeshPhysicalMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide, sheen: 0.55, sheenRoughness: 0.45, sheenColor: C3('#8c93a0') })),
     ht = helmetTex(L, this.lod);
   ht.wrapS = THREE.RepeatWrapping;
   let M = (this.mats = {
@@ -358,8 +379,8 @@ RiderModel.prototype.buildGlb = function (L) {
     sleeve: cloth(kitTex(L, 'arm', this.lod)),
     pants: cloth(kitTex(L, 'pants', this.lod)),
     hel: this.lod
-      ? new THREE.MeshStandardMaterial({ map: ht, roughness: 0.22, side: THREE.DoubleSide })
-      : new THREE.MeshPhysicalMaterial({ map: ht, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide }),
+      ? new THREE.MeshStandardMaterial({ map: ht, vertexColors: !0, roughness: 0.22, side: THREE.DoubleSide })
+      : new THREE.MeshPhysicalMaterial({ map: ht, vertexColors: !0, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.06, side: THREE.DoubleSide }),
     hard: new THREE.MeshStandardMaterial({ vertexColors: !0, roughness: 0.5, side: THREE.DoubleSide }),
     lens: new THREE.MeshStandardMaterial({ color: L.lens, roughness: 0.06, metalness: 0.9, side: THREE.DoubleSide }),
   });
@@ -407,6 +428,7 @@ RiderModel.prototype.buildGlb = function (L) {
       j2: L.j2,
       gog: L.gog,
       peak: L.visor,
+      metal: '#a9aeb6',
     },
     part = (n, into = g) => {
       let l = [];
@@ -431,6 +453,7 @@ RiderModel.prototype.buildGlb = function (L) {
   for (let [k, m] of [
     ['head__helmet', M.hel],
     ['head__lens', M.lens],
+    ['head__strap', (M.strap = new THREE.MeshStandardMaterial({ map: strapTex(L), roughness: 0.89, side: THREE.DoubleSide }))],
   ]) {
     let o = new THREE.Mesh(S[k], m);
     ((o.castShadow = !0), (o.frustumCulled = !1), H.add(o));
@@ -465,7 +488,7 @@ RiderModel.prototype.drawGlb = function (b) {
       (x.lerp(this.fd, 0.36), x.addScaledVector(b2, -x.dot(b2)).normalize(), (y = V3().crossVectors(x, b2)));
     }
     let he = V3().copy(ha).addScaledVector(x, -0.05);
-    (this.seg(v, he, _d.copy(he).add(x), y), this.cuffL && poseCuff(this, s, v, ha, el));
+    (this.seg(v, he, _d.copy(he).add(x), y), poseCuff(this, s, v, ha, el));
   }
   let f2 = !this.look,
     f = (this.look ||= V3());

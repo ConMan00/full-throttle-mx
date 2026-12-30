@@ -21,6 +21,7 @@ def array(b, g, base, i):
 
 for n in ('bike_hi', 'bike_lo'):
     parts = [f for f in (f'{src}/{n}_base.glb', f'{src}/{n}_new.glb') if os.path.exists(f)] or [f'{src}/{n}.glb']; head = []; body = []
+    if not os.path.exists(parts[0]): out[n] = old[n]; print(n, 'kept'); continue
     for b, g, base, node in ((*r, node) for r in map(read, parts) for node in r[1]['nodes']):
         if 'mesh' not in node: continue
         for p in g['meshes'][node['mesh']]['primitives']:

@@ -172,79 +172,106 @@ function badge(r, t, e, n, i, s, a, o = '#ffffff') {
     r.restore());
 }
 
+/* black or white, whichever reads on this colour */
+const clearOn = (c) => {
+  let k = C3(c);
+  return k.r * 0.3 + k.g * 0.6 + k.b * 0.1 > 0.32 ? '#101319' : '#f7f8fa';
+};
+
+/* lettering that runs along an arm or a leg */
+function sideText(r, t, x, y, len, high, col, turn) {
+  (r.save(), r.translate(x, y), r.rotate((turn * Math.PI) / 2), fitText(r, t, 0, 0, len, high, col), r.restore());
+}
+
 function kitPanels(r, t, e, n, i) {
   let { j1: s, j2: a, j3: o, p1: A, p2: l } = n,
-    c = '#081020',
-    h = '#f6f9ff',
-    f = '#ffca2c',
-    u = (...m) => poly(r, ...m),
-    p = i === 'pants' ? A : s,
-    g = r.createLinearGradient(0, 0, 0, e);
-  if (
-    (g.addColorStop(0, p),
-    g.addColorStop(0.6, mixHex(p, '#000000', 0.36)),
-    g.addColorStop(1, p),
-    (r.fillStyle = g),
-    r.fillRect(0, 0, t, e),
-    i === 'torso')
-  )
-    for (let m of [0, t / 2, t]) {
-      (r.save(), r.translate(m, 0));
+    main = i === 'pants' ? A : s,
+    u = (c, ...m) => poly(r, c, ...m),
+    /* the same shape twice: a wider one behind makes the piping */
+    piped = (c, line, w, ...m) => {
+      (u(c, ...m), (r.strokeStyle = line), (r.lineWidth = w), (r.lineJoin = 'miter'), r.stroke());
+    },
+    mirror = (at, f) => {
+      for (let m of at)
+        for (let d of [1, -1]) (r.save(), r.translate(m, 0), r.scale(d, 1), f(), r.restore());
+    };
+  ((r.fillStyle = main), r.fillRect(0, 0, t, e));
+  // tone on tone print, fading out towards the top
+  if (i !== 'pants')
+    for (let y = 150; y < e; y += 9)
+      for (let x = (y / 9) % 2 ? 0 : 6; x < t; x += 12)
+        poly(r, mixHex(main, '#000000', 0.2 * smooth(150, 420, y)), x, y, x + 4.4, y + 3, x, y + 6, x - 4.4, y + 3);
+  if (i === 'torso')
+    mirror([0, t / 2, t], () => {
+      let side = mixHex(o, '#000000', 0.25);
+      (piped(side, a, 7, 262, 176, 214, 226, 186, 318, 128, 408, 118, 520, 262, 520),
+        piped(o, a, 8, -4, -9, 262, -9, 262, 92, 150, 116, 60, 132, -4, 146),
+        u(a, 236, 158, 206, 166, 152, 300, 166, 296),
+        u(a, 206, 158, 186, 164, 150, 252, 160, 248));
+      ((r.globalAlpha = 0.85), (r.fillStyle = side));
+      for (let q = 0; q < 6; q++) u(side, 0, 372 + q * 15, 122 - q * 3, 352 + q * 15, 122 - q * 3, 356 + q * 17, 0, 376 + q * 17);
+      r.globalAlpha = 1;
+    });
+  else if (i === 'arm')
+    mirror([0, t], () => {
+      (piped(o, a, 8, -4, -8, 262, -8, 262, 92, 120, 104, -4, 128),
+        piped(o, a, 8, -4, 338, 104, 300, 262, 286, 262, 520, -4, 520),
+        u(a, 118, 312, 150, 306, 88, 470, 62, 470),
+        u(mixHex(o, '#000000', 0.3), 0, 446, 256, 446, 256, 512, 0, 512));
+    });
+  else
+    mirror([0, t], () => {
+      let deep = mixHex(A, '#000000', 0.35);
+      (piped(l, n.j2, 7, 84, 60, 178, 40, 188, 190, 160, 292, 122, 330, 84, 214), u(deep, 178, 190, 206, 176, 182, 300, 128, 372, 118, 368, 164, 300));
+      u(l, 60, 372, 262, 352, 262, 384, 60, 404);
+    });
+}
+
+/* what every set of gear has, whatever its pattern: logos, a padded knee, stretch panels and a waist fastening */
+function kitTrim(r, t, e, n, i) {
+  let fac = n.kit === 'factory',
+    solid = n.kit === 'solid';
+  if (i === 'torso') {
+    let ink = solid ? n.j2 : clearOn(fac || n.kit === 'chevron' ? n.j1 : n.kit === 'block' ? n.j1 : n.j2),
+      edge = solid ? '' : clearOn(ink === '#101319' ? '#000000' : '#ffffff');
+    for (let m of [0, t]) {
+      (fitText(r, 'ROOST', m, 214, 216, 46, ink, fac || solid ? '' : edge, 8), fitText(r, 'FACTORY RACING', m, 251, 138, 12, ink));
+      solid || (badge(r, 'TORQUE', m - 62, 172, 58, 15, '#0b1326'), badge(r, 'MOTOLITE', m + 62, 172, 58, 15, '#1f4bbc'));
+    }
+    ((r.fillStyle = 'rgba(0,0,0,.35)'), r.fillRect(0, 34, t, 4));
+    n.chest || solid || badge(r, 'TORQUE LAB', t / 2, 356, 112, 18, '#0b1326');
+  } else if (i === 'arm') {
+    let ink = solid ? n.j2 : clearOn(fac ? n.j1 : n.kit === 'slash' || n.kit === 'fade' ? n.j2 : n.j1),
+      ink2 = solid ? n.j2 : clearOn(fac ? n.j3 : n.kit === 'block' ? n.j2 : n.j1);
+    for (let m of [0, t]) (sideText(r, 'ROOST', m, 174, 106, 56, ink, 1), solid || sideText(r, 'MOTOLITE', m, 388, 82, 26, ink2, 1));
+    // elbow
+    for (let m of [0, t])
+      for (let q = 0; q < 5; q++) ((r.fillStyle = 'rgba(0,0,0,.20)'), r.beginPath(), r.roundRect(m - 46 + q * 3, 272 + q * 8, 92 - q * 6, 4, 2), r.fill());
+    // cuff
+    ((r.fillStyle = 'rgba(0,0,0,.28)'), r.fillRect(0, 440, t, 5));
+    for (let x = 0; x < t; x += 7) ((r.fillStyle = 'rgba(0,0,0,.13)'), r.fillRect(x, 446, 3, 30));
+  } else {
+    let pad = mixHex(n.p1, '#17191e', 0.72),
+      c = fac ? n.p2 : n.kit === 'slash' || n.kit === 'fade' ? n.p1 : n.p1;
+    for (let m of [128, 384]) sideText(r, 'ROOST', m + (m < 256 ? 10 : -10), 176, 176, 62, solid ? n.p2 : clearOn(c), m < 256 ? -1 : 1);
+    // the seat stays plain, patterns would bunch up there
+    fac || ((r.fillStyle = n.p1), r.fillRect(0, 0, t, 64));
+    // knee panel, front
+    for (let m of [0, t])
       for (let d of [1, -1]) {
-        (r.save(),
-          r.scale(d, 1),
-          u(o, 0, 0, 256, 0, 256, 148, 160, 123, 40, 106, 0, 108),
-          u(a, 90, 106, 239, 16, 268, 50, 268, 125, 205, 102),
-          u(a, 256, 207, 167, 377, 35, 414, 240, 400),
-          u(o, 256, 248, 184, 377, 0, 425, 0, 512, 256, 512),
-          u(o, 256, 158, 223, 226, 185, 272, 230, 200));
-        for (let v = 0; v < 7; v++)
-          ((r.fillStyle = a), (r.globalAlpha = 0.57 - 0.08 * v), r.transform(1, 0, -0.1, 1, 0, 0), r.fillRect(247, 392 + 7 * v, 125, 3));
+        (r.save(), r.translate(m, 0), r.scale(d, 1), poly(r, pad, -1, 262, 44, 270, 80, 316, 76, 372, 40, 420, -1, 424));
+        for (let q = 0; q < 8; q++) poly(r, 'rgba(255,255,255,.10)', 0, 286 + q * 15, 46, 280 + q * 15, 50, 284 + q * 15, 0, 291 + q * 15);
         r.restore();
       }
-      (m !== t / 2
-        ? (badge(r, 'TORQUE', -74, 167, 86, 23, c),
-          badge(r, 'MOTOLITE', 68, 167, 85, 23, '#163d9e'),
-          badge(r, 'FT', 0, 157, 40, 32, f, c),
-          badge(r, 'DIRTWORX', 0, 298, 123, 24, f, c),
-          fitText(r, 'FACTORY RACING', 0, 338, 184, 15, h, c, 4))
-        : n.chest || badge(r, 'TORQUE LAB', 0, 373, 123, 21, c),
-        r.restore());
-    }
-  else if (i === 'arm') {
-    (u(o, 0, 0, t, 0, t, 132, 372, 198, 151, 205, 0, 132),
-      u(a, 0, 104, 246, 185, t, 104, t, 128, 246, 207, 0, 128),
-      u(o, 0, 287, 260, 346, t, 287, t, 512, 0, 512),
-      u(a, 0, 301, 260, 373, t, 301, t, 306, 260, 385, 0, 306));
-    for (let m of [0, t / 2, t])
-      (badge(r, 'MOTOLITE', m, 78, 140, 32, '#1f4bbc'),
-        fitText(r, 'ROOST', m, 188, 145, 42, h, c, 8),
-        fitText(r, 'FT', m, 249, 83, 38, h, c, 6),
-        badge(r, 'TORQUE LAB', m, 353, 144, 29, c),
-        badge(r, 'DIRTWORX', m, 396, 118, 22, f, c));
-    ((r.fillStyle = s), r.fillRect(0, 429, t, 12));
-  } else {
-    ((r.fillStyle = c), r.fillRect(0, 0, t, 184), r.fillRect(0, 445, t, 67));
-    for (let m of [0, t]) {
-      (r.save(),
-        r.translate(m, 0),
-        r.scale(m ? -1 : 1, 1),
-        u(c, 256, 0, 256, 501, 165, 435, 224, 311, 212, 0),
-        u(l, 65, 136, 205, 260, 164, 416, 122, 447, 157, 285),
-        u(h, 45, 155, 146, 274, 121, 400, 107, 423, 116, 284),
-        u(l, 50, 188, 88, 292, 0, 218, 0, 195));
-      for (let d = 0; d < 8; d++) u('#253043', 0, 130 + d * 7, 115, 141 + d * 7, 108, 145 + d * 7, 0, 134 + d * 7);
-      r.restore();
-    }
-    for (let m of [88, t - 88])
-      (r.save(), r.translate(m, 340), r.rotate(m > t / 2 ? 1.32 : -1.32), fitText(r, 'ROOST', 0, 0, 128, 38, h, c, 6), r.restore());
+    // stretch ribs behind the knee and over the seat
+    for (let [y, q, w] of [[276, 13, 62]])
+      for (let k = 0; k < q; k++) ((r.fillStyle = k % 2 ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.13)'), r.fillRect(256 - w, y + k * 6, w * 2, 3));
   }
 }
 
 function backPrint(r, t, e, n) {
   let i = '#080f1f',
     s = '#faffff';
-  for (let l of [0, t]) fitText(r, 'ROOST', l, 237, 245, 63, s, i, 12);
   let a = n.name.toUpperCase(),
     o = Math.min(245, Math.max(80, a.length * 28)),
     A = [0, 116, 217, 263][n.num.length] || 217;
@@ -290,201 +317,19 @@ function helmetShapes(r, t, e, n) {
   }
 }
 
-function addParts(r, t, e = !1) {
-  let n = r.geometry;
-  (e || t.unshift([n, '#ffffff']),
-    (r.geometry = fuse(t)),
-    e || r.geometry.attributes.color.array.set(n.attributes.color.array),
-    n.shared || n.dispose());
-}
-
-function braceParts(r, t) {
-  let e = (i, s, a, o) => {
-      let l = loft(
-          [
-            [-0.5, -7e-3],
-            [-0.37, -1e-3],
-            [0.1, 0],
-            [0.45, -3e-3],
-            [0.5, -0.013],
-            [0.36, -0.029],
-            [-0.26, -0.03],
-            [-0.5, -7e-3],
-          ].map(([h, f]) => [i + o * h, s + f, a + f, 0, -5e-3, 2.4]),
-          28,
-          !1,
-        ),
-        c = l.attributes.position;
-      for (let h = 0; h < c.count; h++) c.setY(h, c.getY(h) - 0.027 * (c.getZ(h) / a) ** 2);
-      return (l.computeVertexNormals(), l);
-    },
-    n = [
-      [e(0.469, 0.139, 0.128, 0.048), '#121522'],
-      [e(0.478, 0.141, 0.129, 9e-3), t.j2],
-      [e(0.488, 0.132, 0.124, 0.024), '#262933'],
-    ];
-  for (let i of [-1, 1]) {
-    let s = i < 0 ? -0.119 : 0.102;
-    (n.push([
-      loft(
-        [
-          [0.388, 0.032, 9e-3, 0, s, 3],
-          [0.405, 0.053, 0.014, 0, s, 4],
-          [0.453, 0.06, 0.017, 0, s * 0.96, 4],
-        ],
-        16,
-      ),
-      '#1a1c22',
-    ]),
-      n.push([box(0.059, 0.023, 9e-3, 0, 0.418, s + i * 0.015), t.j1]));
-    for (let a of [-1, 1]) n.push([rod([a * 0.04, 0.414, s], [a * 0.04, 0.414, s + i * 0.018], 4e-3), '#adb4c1']);
-  }
-  addParts(r, n, !0);
-}
-
-function bootParts(r, t) {
-  let e = [],
-    n = [],
-    i = '#1a1c23';
-  for (let s of [0.085, 0.165, 0.245, 0.32]) {
-    let a = (o, A, l) =>
-      loft(
-        [
-          [-0.5, -7e-3],
-          [-0.38, 0],
-          [0.38, 0],
-          [0.5, -7e-3],
-        ].map(([c, h]) => [o + A * c, 0.069 + h + l, 0.083 + h + l, 0, -3e-3, 2.7]),
-        20,
-        !1,
-      );
-    e.push(
-      [a(s, 0.023, 0), i],
-      [a(s + 2e-3, 6e-3, 1e-3), t.b2],
-      [box(0.014, 0.03, 0.049, -0.072, s, 0.017), '#30333c'],
-      [box(9e-3, 0.018, 0.038, -0.08, s, 0.018, 0.07), '#a9afb9'],
-      [box(8e-3, 0.011, 0.012, -0.085, s, 0.033, 0.07), i],
-    );
-  }
-  for (let s = 0; s < 5; s++) {
-    let a = 0.107 + s * 0.047;
-    e.push([box(0.059, 0.023, 0.018, 0, a, -0.078, -0.03), s % 2 ? i : t.b2]);
-  }
-  for (let s of [-1, 1]) {
-    let a = [
-      [s * 0.033, 0.05, -0.058],
-      [s * 0.038, 0.12, -0.074],
-      [s * 0.038, 0.31, -0.071],
-      [s * 0.027, 0.362, -0.064],
-    ];
-    (e.push([pipe(a, 7e-3, 6, 8), i]),
-      n.push(
-        [rod([s * 0.059, 0.018, -4e-3], [s * 0.068, 0.018, -4e-3], 0.015), i],
-        [rod([s * 0.068, 0.018, -4e-3], [s * 0.07, 0.018, -4e-3], 7e-3, 7e-3, 6), '#adbbc9'],
-      ));
-  }
-  n.push(
-    [
-      loft(
-        [
-          [-0.037, 0.047, 0.032, 0, -0.065, 3],
-          [1e-3, 0.052, 0.041, 0, -0.055, 3],
-          [0.042, 0.049, 0.037, 0, -0.04, 3],
-        ],
-        16,
-      ),
-      t.b2,
-    ],
-    [box(0.053, 0.016, 0.012, 0, -0.015, -0.095), i],
+function strapTex(t) {
+  return tex(
+    canvas(1024, 64, (d, v, x) => {
+      ((d.fillStyle = t.gog), d.fillRect(0, 0, v, x), (d.fillStyle = t.h2), d.fillRect(0, 3, v, 5), d.fillRect(0, x - 8, v, 5));
+      for (let y = 0; y < v; y += 15) poly(d, 'rgba(255,255,255,.09)', y, 8, y + 7, 8, y - 14, 56, y - 21, 56);
+      for (let y of [150, 512, 874]) fitText(d, 'ROOST', y, 32, 150, 34, '#ffffff', '#0b1018', 6);
+    }),
   );
-  for (let s of ['R', 'L']) (addParts(r['mBt' + s], e.slice()), addParts(r['mFt' + s], n.slice()));
-  r.mBtL.scale.x = r.mFtL.scale.x = -1;
 }
 
-function helmetParts(r, t) {
-  let e = r.mHead,
-    n = e.children.find((d) => d.material === r.mats.hard),
-    i = [],
-    s = '#0a0d16';
-  i.push([
-    loft(
-      [
-        [-0.134, 0.015, 7e-3, 0, 0.2, 2],
-        [-0.116, 0.03, 0.012, 0, 0.217, 2],
-        [-0.087, 0.047, 0.019, 0, 0.224, 2],
-        [-0.073, 0.048, 0.022, 0, 0.219, 2],
-        [-0.061, 0.049, 0.024, 0, 0.21, 2],
-        [-0.048, 0.034, 0.023, 0, 0.197, 2],
-      ],
-      18,
-    ),
-    s,
-  ]);
-  for (let d of [-1, 1]) {
-    i.push(
-      [rod([d * 0.14, 0.051, 5e-3], [d * 0.146, 0.051, 5e-3], 65e-4, 65e-4, 8), '#99a3ae'],
-      [rod([d * 0.144, 0.051, 5e-3], [d * 0.147, 0.051, 5e-3], 3e-3, 3e-3, 6), s],
-    );
-    for (let [v, x, y] of [
-      [-0.071, 0.241, 0.037],
-      [-0.085, 0.244, 0.032],
-      [-0.099, 0.239, 0.028],
-      [-0.112, 0.23, 0.021],
-    ])
-      i.push([
-        pipe(
-          [
-            [d * 3e-3, v, x],
-            [d * 0.016, v + 1e-3, x - 2e-3],
-            [d * y, v + 6e-3, x - 0.011],
-          ],
-          24e-4,
-          5,
-          6,
-        ),
-        '#555e71',
-      ]);
-    (i.push([
-      pipe(
-        [
-          [d * 0.107, 0.041, 0.048],
-          [d * 0.083, 0.072, 0.109],
-          [d * 0.065, 0.103, 0.2],
-          [d * 0.046, 0.126, 0.254],
-        ],
-        5e-3,
-        6,
-        12,
-      ),
-      s,
-    ]),
-      i.push([
-        pipe(
-          [
-            [d * 0.104, 3e-3, 0.098],
-            [d * 0.124, 3e-3, 0.08],
-            [d * 0.137, 2e-3, 0.042],
-          ],
-          0.016,
-          8,
-          8,
-        ),
-        t.gog,
-      ]));
-  }
-  addParts(n, i);
-  let a = tex(
-      canvas(1024, 64, (d, v, x) => {
-        ((d.fillStyle = t.gog), d.fillRect(0, 0, v, x), (d.fillStyle = t.h2), d.fillRect(0, 3, v, 5), d.fillRect(0, x - 8, v, 5));
-        for (let y = 0; y < v; y += 15) poly(d, 'rgba(255,255,255,.09)', y, 8, y + 7, 8, y - 14, 56, y - 21, 56);
-        for (let y of [166, 512, 858]) fitText(d, 'ROOST', y, 32, 173, 36, '#ffffff', '#0b1018', 6);
-      }),
-    ),
-    o = new THREE.CylinderGeometry(1, 1, 0.042, 42, 1, !0, 1.085, Math.PI * 2 - 2.17);
-  o.scale(0.144, 1, 0.183);
-  let A = new THREE.Mesh(o, (r.mats.strap = new THREE.MeshStandardMaterial({ map: a, roughness: 0.89, side: THREE.DoubleSide })));
-  (A.position.set(0, 2e-3, -2e-3), e.add(A));
-  let l = e.children.find((d) => d.material === r.mats.lens),
+/* mirrored goggle lens: darker at the top, warmer low down */
+function lensTint(r, t) {
+  let l = r.mHead.children.find((d) => d.material === r.mats.lens),
     c = (l.geometry = l.geometry.clone()),
     h = c.attributes.position,
     f = new Float32Array(h.count * 3),
@@ -494,61 +339,53 @@ function helmetParts(r, t) {
     m = C3('#34144f');
   for (let d = 0; d < h.count; d++) {
     let v = Math.abs(h.getX(d)) / 0.116,
-      x = clamp(h.getY(d) / 0.07 + 0.5, 0, 1);
+      x = clamp(h.getY(d) / 0.085 + 0.5, 0, 1);
     (p
       .copy(u)
-      .lerp(g, 0.48 * (1 - x) ** 3)
+      .lerp(g, 0.4 * (1 - x) ** 3)
       .lerp(m, 0.55 * v ** 2)
-      .multiplyScalar(1.2 - 0.95 * x ** 3),
+      .multiplyScalar(1.15 - 0.8 * x ** 2),
       p.toArray(f, d * 3));
   }
   (c.setAttribute('color', new THREE.BufferAttribute(f, 3)),
+    (c.shared = !1),
     l.material.color.set('#ffffff'),
     (l.material.vertexColors = !0),
-    (l.material.metalness = 0.68),
-    (l.material.roughness = 0.11));
+    (l.material.metalness = 0.72),
+    (l.material.roughness = 0.09));
 }
 
-function gloveParts(r, t) {
-  let n = loft(
-      [
-        [0, 0.039],
-        [0.015, 0.041],
-        [0.031, 0.038],
-        [0.064, 0.035],
-        [0.095, 0.03],
-        [0.1, 0.024],
-      ].map(([a, o]) => [a, o, o * 0.96, 0, 0, 2.35]),
-      12,
-    ),
-    i = loft(
-      [
-        [0.011, 0.041, 0.041],
-        [0.018, 0.042, 0.042],
-        [0.022, 0.04, 0.04],
-      ],
-      12,
-      !1,
-    ),
-    s = fuse([
-      [n, '#1d2029'],
-      [i, t.j2],
-    ]);
+/* the glove's stretchy cuff: it runs from the wrist up inside the sleeve, whichever way the hand is turned */
+function gloveCuffs(r, t) {
+  let g = fuse([
+    [
+      loft(
+        [
+          [0, 0.027, 0.028],
+          [0.05, 0.0305, 0.031],
+          [0.08, 0.0325, 0.031],
+          [0.1, 0.031, 0.028],
+        ],
+        r.lod ? 9 : 18,
+      ),
+      '#1b1d22',
+    ],
+  ]);
   for (let a of ['L', 'R']) {
-    let o = (r['cuff' + a] = new THREE.Mesh(a === 'L' ? s : s.clone(), r.mats.hard));
-    r.g.add(o);
-    let A = [[box(0.067, 0.028, 9e-3, 0, 0.013, 0.044, 0.22), t.j1]];
-    for (let h = 0; h < 3; h++) A.push([box(0.011, 0.021, 8e-3, (h - 1) * 0.016, 0.016, 0.048, 0.22, 0, -0.24), t.glove]);
-    let l = r['mHa' + a],
-      c = l.geometry.attributes.position;
-    for (let h = 0; h < c.count; h++) {
-      if (c.getY(h) >= 0) continue;
-      let f = 1 - 0.23 * smooth(0, -0.038, c.getY(h));
-      c.setXYZ(h, c.getX(h) * f, c.getY(h) * 0.32, c.getZ(h) * f);
-    }
-    (l.geometry.computeVertexNormals(), addParts(l, A));
+    let m = (r['cuff' + a] = new THREE.Mesh(g, r.mats.hard));
+    ((m.castShadow = !0), (m.frustumCulled = !1), r.g.add(m));
   }
   ((r.cuffStart = V3()), (r.cuffEnd = V3()), (r.cuffNormal = V3()));
+}
+
+function poseCuff(r, t, e, n, i) {
+  let s = r.cuffStart,
+    a = r.cuffEnd,
+    o = r.cuffNormal;
+  (s.copy(i).sub(n).setLength(0.13).add(n),
+    a.set(0, -0.047, 4e-3).applyQuaternion(e.quaternion).add(e.position),
+    o.set(0, 0, 1).applyQuaternion(e.quaternion),
+    r.seg(r['cuff' + t], s, a, o, 0, 0.1));
 }
 
 function fabricTex() {
@@ -565,21 +402,14 @@ function fabricTex() {
 }
 
 function dressRider(r, t) {
-  if ((r.mHead.scale.set(0.96, 0.96, 0.96), r.mBrace && braceParts(r.mBrace, t), r.mChest && chestParts(r, t), r.lod)) return;
-  (helmetParts(r, t), bootParts(r, t), gloveParts(r, t));
+  // the boots are modelled as a right foot
+  ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.set(0.96, 0.96, 0.96), r.mChest && chestParts(r, t));
+  gloveCuffs(r, t);
+  if (r.lod) return;
+  lensTint(r, t);
   let e = fabricTex();
   for (let n of [r.mats.jersey, r.mats.sleeve, r.mats.pants]) ((n.bumpMap = e), (n.bumpScale = 38e-5), (n.roughness = 0.76));
   r.mats.jersey.addEventListener('dispose', () => e.dispose());
-}
-
-function poseCuff(r, t, e, n, i) {
-  let s = r.cuffStart,
-    a = r.cuffEnd,
-    o = r.cuffNormal;
-  (s.copy(i).sub(n).setLength(0.135).add(n),
-    a.set(0, -0.01, 6e-3).applyQuaternion(e.quaternion).add(e.position),
-    o.set(0, 0, 1).applyQuaternion(e.quaternion),
-    r.seg(r['cuff' + t], s, a, o, 0, 0.1));
 }
 
 function chestParts(r, t) {
