@@ -89,7 +89,7 @@ function rivalLook(i, cls) {
     b1: r() < 0.5 ? '#f2f2f0' : '#1b1b1f',
     b2: q[0],
     glove: q[1],
-    brace: r() < 0.6,
+    brace: r() < 0.2,
     chest: r() < 0.3,
   });
 }
@@ -100,6 +100,11 @@ function newColours(L) {
     old = { rk: '#b9bdc2', vantor: '#1f2226', tsuro: '#c4c8cd', kestrel: '#1c1e22', solara: '#a8adb3', borealis: '#8f979f', volta: '#3a3e44' }[L.make];
   if (m && L.frame === old && L.seat === '#17171a' && L.rim === '#1b1b1e' && L.plateBg === '#ffffff')
     Object.assign(L, { frame: m.frame, rim: m.rim, seat: m.seat, plateBg: m.plate[0], plateNum: m.plate[1] });
+  // riders still in the old standard gear move to the new one; anything picked by hand stays
+  if (L.kit === 'factory' && L.j1 === '#d7182a' && L.j3 === '#091837' && L.p1 === '#101c35') {
+    let d = DEFAULT_LOOK;
+    for (let k of ['j1', 'j2', 'j3', 'p1', 'p2', 'glove', 'b2', 'brace']) L[k] = d[k];
+  }
   return L;
 }
 

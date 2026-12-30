@@ -5781,15 +5781,15 @@ const DEFAULT_LOOK = {
   lens: '#e8742c',
   gog: '#16161a',
   kit: 'factory',
-  j1: '#d7182a',
-  j2: '#ffffff',
-  j3: '#091837',
-  p1: '#101c35',
+  j1: '#eeeeeb',
+  j2: '#d7182a',
+  j3: '#17181b',
+  p1: '#eeeeeb',
   p2: '#d7182a',
-  glove: '#ffffff',
-  b1: '#ffffff',
-  b2: '#d7182a',
-  brace: !0,
+  glove: '#eeeeeb',
+  b1: '#f2f2f0',
+  b2: '#1b1c20',
+  brace: !1,
   chest: !1,
   name: 'RIDER',
   setup: {},
@@ -5820,6 +5820,7 @@ const KITS = {
 };
 
 const SUITS = {
+  works: ['Works white', 'factory', '#eeeeeb', '#d7182a', '#17181b', '#eeeeeb', '#d7182a', '#eeeeeb'],
   factory: ['Factory red', 'factory', '#d7182a', '#ffffff', '#091837', '#101c35', '#d7182a', '#ffffff'],
   cobalt: ['Cobalt', 'factory', '#1245b8', '#ff2339', '#091334', '#123e9e', '#ff2339', '#ff2339'],
   blackout: ['Blackout', 'solid', '#17181a', '#2b2e33', '#3d4147', '#17181a', '#2b2e33', '#17181a'],
@@ -7009,9 +7010,10 @@ function helmetTex(L, c = !1) {
         };
       if (
         (k === 'jet' &&
-          (pl(L.h2, [0.04, 0.3], [0.2, 0.16], [0.5, 0.3], [0.5, 0.44], [0.24, 0.36], [0.08, 0.62]),
-          pl(L.h3, [0.06, 0.66], [0.24, 0.42], [0.5, 0.52], [0.5, 0.58], [0.26, 0.52], [0.1, 0.8]),
-          pl(L.h2, [0.1, 0.95], [0.2, 0.68], [0.5, 0.75], [0.5, 0.95])),
+          (pl(L.h2, [0, 0], [0, 0.34], [0.1, 0.3], [0.2, 0.2], [0.34, 0.2], [0.5, 0.27], [0.5, 0]),
+          pl(L.h3, [0, 0], [0, 0.32], [0.09, 0.28], [0.2, 0.17], [0.34, 0.17], [0.5, 0.24], [0.5, 0]),
+          pl(L.h3, [0.05, 1], [0.13, 0.76], [0.27, 0.6], [0.5, 0.52], [0.5, 0.78], [0.36, 0.8], [0.26, 0.9], [0.22, 1]),
+          pl(L.h2, [0.12, 1], [0.18, 0.82], [0.3, 0.68], [0.5, 0.61], [0.5, 0.7], [0.33, 0.76], [0.23, 0.87], [0.19, 1])),
         k === 'split' &&
           ((c2.fillStyle = L.h2),
           c2.fillRect(0, 0, w / 2, h),
@@ -7808,7 +7810,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5154242;
+const MODEL_BYTES = 5177522;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -8157,7 +8159,7 @@ RiderModel.prototype.buildGlb = function (L) {
   let cloth = (t) => ((t.wrapS = THREE.RepeatWrapping), this.lod
         ? new THREE.MeshStandardMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide })
         : // light catches the edges of the cloth
-          new THREE.MeshPhysicalMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide, sheen: 0.55, sheenRoughness: 0.45, sheenColor: C3('#8c93a0') })),
+          new THREE.MeshPhysicalMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide, sheen: 0.25, sheenRoughness: 0.45, sheenColor: C3('#8c93a0') })),
     ht = helmetTex(L, this.lod);
   ht.wrapS = THREE.RepeatWrapping;
   let M = (this.mats = {
@@ -8210,11 +8212,13 @@ RiderModel.prototype.buildGlb = function (L) {
       bootB: L.b2,
       bootC: mixHex(L.b1, '#000000', 0.5),
       glove: L.glove,
-      gloveJ: L.j1,
+      gloveJ: L.kit === 'factory' ? L.j3 : L.j1,
       j2: L.j2,
       gog: L.gog,
       peak: L.visor,
       metal: '#a9aeb6',
+      skin: '#b98262',
+      collar: L.kit === 'factory' ? L.j3 : L.j2,
     },
     part = (n, into = g) => {
       let l = [];
@@ -8478,54 +8482,80 @@ function sideText(r, t, x, y, len, high, col, turn) {
   (r.save(), r.translate(x, y), r.rotate((turn * Math.PI) / 2), fitText(r, t, 0, 0, len, high, col), r.restore());
 }
 
+/* a touch darker, or a touch lighter when it is already nearly black */
+const shadeOf = (c, k) => (C3(c).getHSL({}).l < 0.03 ? mixHex(c, '#ffffff', k * 0.7) : mixHex(c, '#000000', k));
+
 function kitPanels(r, t, e, n, i) {
-  let { j1: s, j2: a, j3: o, p1: A, p2: l } = n,
+  let { j1: s, j2: a, j3: o, p1: A } = n,
     main = i === 'pants' ? A : s,
     u = (c, ...m) => poly(r, c, ...m),
-    /* the same shape twice: a wider one behind makes the piping */
-    piped = (c, line, w, ...m) => {
-      (u(c, ...m), (r.strokeStyle = line), (r.lineWidth = w), (r.lineJoin = 'miter'), r.stroke());
-    },
+    tone = shadeOf(main, 0.07),
+    shape = (c, f) => ((r.fillStyle = c), r.beginPath(), f(), r.fill()),
     mirror = (at, f) => {
       for (let m of at)
         for (let d of [1, -1]) (r.save(), r.translate(m, 0), r.scale(d, 1), f(), r.restore());
     };
   ((r.fillStyle = main), r.fillRect(0, 0, t, e));
-  // tone on tone print, fading out towards the top
-  if (i !== 'pants')
-    for (let y = 150; y < e; y += 9)
-      for (let x = (y / 9) % 2 ? 0 : 6; x < t; x += 12)
-        poly(r, mixHex(main, '#000000', 0.2 * smooth(150, 420, y)), x, y, x + 4.4, y + 3, x, y + 6, x - 4.4, y + 3);
   if (i === 'torso')
     mirror([0, t / 2, t], () => {
-      let side = mixHex(o, '#000000', 0.25);
-      (piped(side, a, 7, 262, 176, 214, 226, 186, 318, 128, 408, 118, 520, 262, 520),
-        piped(o, a, 8, -4, -9, 262, -9, 262, 92, 150, 116, 60, 132, -4, 146),
-        u(a, 236, 158, 206, 166, 152, 300, 166, 296),
-        u(a, 206, 158, 186, 164, 150, 252, 160, 248));
-      ((r.globalAlpha = 0.85), (r.fillStyle = side));
-      for (let q = 0; q < 6; q++) u(side, 0, 372 + q * 15, 122 - q * 3, 352 + q * 15, 122 - q * 3, 356 + q * 17, 0, 376 + q * 17);
-      r.globalAlpha = 1;
+      // quiet print low on the body
+      for (let q = 0; q < 4; q++) u(tone, 24 + q * 44, 420, 50 + q * 44, 420, 118 + q * 44, 270 + q * 14, 100 + q * 44, 270 + q * 14);
+      // yoke over the shoulders, with a thin accent under it
+      let yoke = (d) => () => {
+        (r.moveTo(-2, -9), r.lineTo(264, -9), r.lineTo(264, 150 + d), r.bezierCurveTo(206, 146 + d, 178, 112 + d, 132, 100 + d), r.lineTo(-2, 78 + d));
+      };
+      (shape(a, yoke(5)), shape(o, yoke(0)));
+      // stretch panel down each side
+      shape(shadeOf(main, 0.16), () => (r.moveTo(264, 236), r.bezierCurveTo(232, 262, 222, 330, 216, 520), r.lineTo(264, 520)));
     });
   else if (i === 'arm')
     mirror([0, t], () => {
-      (piped(o, a, 8, -4, -8, 262, -8, 262, 92, 120, 104, -4, 128),
-        piped(o, a, 8, -4, 338, 104, 300, 262, 286, 262, 520, -4, 520),
-        u(a, 118, 312, 150, 306, 88, 470, 62, 470),
-        u(mixHex(o, '#000000', 0.3), 0, 446, 256, 446, 256, 512, 0, 512));
+      let cap = (d) => () => (r.moveTo(-2, -8), r.lineTo(204 + d, -8), r.bezierCurveTo(186 + d, 58 + d, 100, 84 + d, -2, 84 + d));
+      (shape(a, cap(5)), shape(o, cap(0)));
+      shape(o, () => (r.moveTo(262, 236), r.bezierCurveTo(170, 262, 140, 330, 118, 520), r.lineTo(262, 520)));
+      u(a, -2, 428, 150, 428, 150, 433, -2, 433);
     });
   else
     mirror([0, t], () => {
-      let deep = mixHex(A, '#000000', 0.35);
-      (piped(l, n.j2, 7, 84, 60, 178, 40, 188, 190, 160, 292, 122, 330, 84, 214), u(deep, 178, 190, 206, 176, 182, 300, 128, 372, 118, 368, 164, 300));
-      u(l, 60, 372, 262, 352, 262, 384, 60, 404);
+      // seams that follow the leg, a stretch panel behind
+      shape(shadeOf(A, 0.1), () => (r.moveTo(196, 60), r.bezierCurveTo(184, 180, 206, 260, 196, 420), r.lineTo(262, 420), r.lineTo(262, 60)));
     });
+}
+
+/* the maker's mark: a six sided badge with three roost streaks */
+function mark(r, x, y, s, c, c2) {
+  (r.save(), r.translate(x, y), r.scale(s, s), poly(r, c, -1, 0, -0.55, -0.8, 0.55, -0.8, 1, 0, 0.55, 0.8, -0.55, 0.8));
+  for (let q = 0; q < 3; q++) poly(r, c2, -0.55 + q * 0.12, 0.42 - q * 0.36, 0.3 + q * 0.12, 0.2 - q * 0.36, 0.42 + q * 0.12, 0 - q * 0.36, -0.43 + q * 0.12, 0.22 - q * 0.36);
+  r.restore();
 }
 
 /* what every set of gear has, whatever its pattern: logos, a padded knee, stretch panels and a waist fastening */
 function kitTrim(r, t, e, n, i) {
   let fac = n.kit === 'factory',
     solid = n.kit === 'solid';
+  if (fac) {
+    let ink = clearOn(n.j1);
+    if (i === 'torso') {
+      for (let m of [0, t]) (fitText(r, 'ROOST', m, 196, 186, 40, ink), mark(r, m, 146, 15, n.j2, n.j1), fitText(r, 'TORQUE LAB', m, 232, 70, 9, ink));
+      ((r.fillStyle = 'rgba(0,0,0,.30)'), r.fillRect(0, 34, t, 3));
+    } else if (i === 'arm') {
+      for (let m of [0, t]) (sideText(r, 'ROOST', m, 158, 96, 40, ink, 1), sideText(r, 'MOTOLITE', m, 372, 74, 17, ink, 1), mark(r, m, 54, 15, n.j2, n.j3));
+      ((r.fillStyle = 'rgba(0,0,0,.24)'), r.fillRect(0, 440, t, 4));
+    } else {
+      let ink3 = clearOn(n.p1);
+      for (let m of [128, 384]) (sideText(r, 'ROOST', m + (m < 256 ? 10 : -10), 160, 140, 46, ink3, m < 256 ? -1 : 1), mark(r, m + (m < 256 ? 10 : -10), 262, 15, n.p2, n.p1));
+      // knee: a tougher fabric in nearly the same colour, with a stitched edge
+      for (let m of [0, t])
+        for (let d of [1, -1]) {
+          (r.save(), r.translate(m, 0), r.scale(d, 1), poly(r, shadeOf(n.p1, 0.13), -1, 252, 40, 258, 78, 306, 76, 376, 46, 424, -1, 430));
+          ((r.strokeStyle = 'rgba(0,0,0,.35)'), (r.lineWidth = 2), r.stroke());
+          for (let q = 0; q < 5; q++) poly(r, 'rgba(0,0,0,.16)', 0, 296 + q * 22, 50, 288 + q * 22, 52, 291 + q * 22, 0, 300 + q * 22);
+          r.restore();
+        }
+      for (let k = 0; k < 13; k++) ((r.fillStyle = k % 2 ? 'rgba(0,0,0,.20)' : 'rgba(255,255,255,.10)'), r.fillRect(194, 276 + k * 6, 124, 3));
+    }
+    return;
+  }
   if (i === 'torso') {
     let ink = solid ? n.j2 : clearOn(fac || n.kit === 'chevron' ? n.j1 : n.kit === 'block' ? n.j1 : n.j2),
       edge = solid ? '' : clearOn(ink === '#101319' ? '#000000' : '#ffffff');
@@ -8570,6 +8600,11 @@ function backPrint(r, t, e, n) {
   let a = n.name.toUpperCase(),
     o = Math.min(245, Math.max(80, a.length * 28)),
     A = [0, 116, 217, 263][n.num.length] || 217;
+  if (n.kit === 'factory') {
+    let c = clearOn(n.j1);
+    (fitText(r, a, t / 2, 140, o * 0.8, 24, c), fitText(r, n.num, t / 2, 256, A * 0.92, 140, c), mark(r, t / 2, 66, 12, n.j2, n.j3));
+    return;
+  }
   (fitText(r, a, t / 2, 159, o, 35, s, i, 8), fitText(r, n.num, t / 2, 267, A, 134, s, s, 23), fitText(r, n.num, t / 2, 267, A, 134, s, i, 16));
 }
 
@@ -8577,14 +8612,14 @@ function kitSeams(r, t, e, n) {
   r.save();
   let i = n === 'torso';
   for (let a of i ? [0.245, 0.755] : [0.29, 0.71])
-    ((r.strokeStyle = 'rgba(0,0,0,.32)'),
-      (r.lineWidth = 5),
+    ((r.strokeStyle = 'rgba(0,0,0,.26)'),
+      (r.lineWidth = 2.5),
       r.beginPath(),
       r.moveTo(a * t, 0),
       r.bezierCurveTo((a + 0.03) * t, e * 0.4, (a - 0.06) * t, e * 0.5, a * t, e),
       r.stroke(),
       r.setLineDash([3, 2]),
-      (r.strokeStyle = 'rgba(255,255,255,.43)'),
+      (r.strokeStyle = 'rgba(255,255,255,.20)'),
       (r.lineWidth = 1),
       r.stroke(),
       r.setLineDash([]));
@@ -8596,19 +8631,8 @@ function kitSeams(r, t, e, n) {
 
 function helmetShapes(r, t, e, n) {
   if (n.helmet !== 'solid') {
-    if (n.helmet === 'jet')
-      for (let i of [-1, 1])
-        (r.save(),
-          r.translate(t / 2, 0),
-          r.scale(i, 1),
-          poly(r, n.h3, 0, 16, 160, 35, 375, 160, 311, 157, 152, 77, 0, 94),
-          poly(r, n.h2, 0, 58, 141, 46, 292, 128, 116, 76, 0, 108),
-          poly(r, n.h3, 0, 118, 86, 131, 238, 69, 187, 101, 81, 149, 0, 132),
-          poly(r, n.h3, 0, 358, 120, 322, 236, 393, 130, 341, 0, 384),
-          poly(r, n.h2, 0, 364, 120, 344, 241, 419, 77, 365, 0, 405),
-          r.restore());
-    for (let i of [0.29, 0.71]) fitText(r, 'FT-X', i * t, 179, 112, 31, '#ffffff', '#071020', 7);
-    (fitText(r, n.num, t / 2, 192, 115, 54, '#ffffff', '#071020', 10), badge(r, 'FT', t / 2, 346, 54, 37, '#0b1023'));
+    for (let i of [0.29, 0.71]) fitText(r, 'FT-X', i * t, 196, 78, 20, clearOn(n.helmet === 'jet' ? n.h1 : n.h2));
+    (fitText(r, n.num, t / 2, 186, 92, 44, clearOn(n.helmet === 'jet' ? n.h1 : n.h2)), badge(r, 'FT', t / 2, 346, 54, 37, '#0b1023'));
   }
 }
 
@@ -8622,32 +8646,32 @@ function strapTex(t) {
   );
 }
 
-/* mirrored goggle lens: darker at the top, warmer low down */
+/* mirrored goggle lens: the coating's colour with the sky, a treeline and the ground caught in it */
 function lensTint(r, t) {
   let l = r.mHead.children.find((d) => d.material === r.mats.lens),
     c = (l.geometry = l.geometry.clone()),
     h = c.attributes.position,
-    f = new Float32Array(h.count * 3),
-    u = C3(t.lens),
-    p = C3('#fff'),
-    g = C3('#ffe0aa'),
-    m = C3('#34144f');
-  for (let d = 0; d < h.count; d++) {
-    let v = Math.abs(h.getX(d)) / 0.116,
-      x = clamp(h.getY(d) / 0.085 + 0.5, 0, 1);
-    (p
-      .copy(u)
-      .lerp(g, 0.4 * (1 - x) ** 3)
-      .lerp(m, 0.55 * v ** 2)
-      .multiplyScalar(1.15 - 0.8 * x ** 2),
-      p.toArray(f, d * 3));
-  }
-  (c.setAttribute('color', new THREE.BufferAttribute(f, 3)),
-    (c.shared = !1),
-    l.material.color.set('#ffffff'),
-    (l.material.vertexColors = !0),
-    (l.material.metalness = 0.72),
-    (l.material.roughness = 0.09));
+    f = new Float32Array(h.count * 2);
+  for (let d = 0; d < h.count; d++) ((f[d * 2] = h.getX(d) / 0.24 + 0.5), (f[d * 2 + 1] = clamp(h.getY(d) / 0.1 + 0.5, 0, 1)));
+  (c.setAttribute('uv', new THREE.BufferAttribute(f, 2)), (c.shared = !1));
+  let map = tex(
+    canvas(512, 256, (d, w, x) => {
+      let R = rng(11),
+        sky = d.createLinearGradient(0, 0, 0, 150),
+        gr = d.createLinearGradient(0, 130, 0, x);
+      (sky.addColorStop(0, mixHex(t.lens, '#0b1020', 0.45)), sky.addColorStop(0.55, t.lens), sky.addColorStop(1, mixHex(t.lens, '#fff4dc', 0.42)));
+      (gr.addColorStop(0, mixHex(t.lens, '#1a120c', 0.72)), gr.addColorStop(1, mixHex(t.lens, '#3a2a1c', 0.35)));
+      ((d.fillStyle = sky), d.fillRect(0, 0, w, x), (d.fillStyle = gr), d.beginPath(), d.moveTo(0, x));
+      for (let y = 0; y <= w; y += 4) d.lineTo(y, 150 - 16 * Math.sin((y / w) * Math.PI) - 7 * Math.sin(y * 0.021) - R() * 5);
+      (d.lineTo(w, x), d.fill());
+      // light sliding across the curve
+      (poly(d, 'rgba(255,255,255,.20)', 96, 0, 150, 0, 92, x, 38, x), poly(d, 'rgba(255,255,255,.13)', 164, 0, 178, 0, 120, x, 106, x));
+      let e = d.createLinearGradient(0, 0, w, 0);
+      (e.addColorStop(0, 'rgba(10,6,20,.7)'), e.addColorStop(0.2, 'rgba(10,6,20,0)'), e.addColorStop(0.8, 'rgba(10,6,20,0)'), e.addColorStop(1, 'rgba(10,6,20,.7)'), (d.fillStyle = e), d.fillRect(0, 0, w, x));
+    }),
+  );
+  let m = l.material;
+  (m.color.set('#ffffff'), (m.map = map), (m.metalness = 0.45), (m.roughness = 0.07), (m.needsUpdate = !0));
 }
 
 /* the glove's stretchy cuff: it runs from the wrist up inside the sleeve, whichever way the hand is turned */
@@ -10494,7 +10518,7 @@ function rivalLook(i, cls) {
     b1: r() < 0.5 ? '#f2f2f0' : '#1b1b1f',
     b2: q[0],
     glove: q[1],
-    brace: r() < 0.6,
+    brace: r() < 0.2,
     chest: r() < 0.3,
   });
 }
@@ -10505,6 +10529,11 @@ function newColours(L) {
     old = { rk: '#b9bdc2', vantor: '#1f2226', tsuro: '#c4c8cd', kestrel: '#1c1e22', solara: '#a8adb3', borealis: '#8f979f', volta: '#3a3e44' }[L.make];
   if (m && L.frame === old && L.seat === '#17171a' && L.rim === '#1b1b1e' && L.plateBg === '#ffffff')
     Object.assign(L, { frame: m.frame, rim: m.rim, seat: m.seat, plateBg: m.plate[0], plateNum: m.plate[1] });
+  // riders still in the old standard gear move to the new one; anything picked by hand stays
+  if (L.kit === 'factory' && L.j1 === '#d7182a' && L.j3 === '#091837' && L.p1 === '#101c35') {
+    let d = DEFAULT_LOOK;
+    for (let k of ['j1', 'j2', 'j3', 'p1', 'p2', 'glove', 'b2', 'brace']) L[k] = d[k];
+  }
   return L;
 }
 

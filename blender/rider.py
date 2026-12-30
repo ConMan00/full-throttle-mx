@@ -7,7 +7,7 @@ import json, numpy as np
 from mathutils.bvhtree import BVHTree
 UA,FA,TH,SHN,TOR=.295,.275,.43,.435,.5
 def rider_mats():
-    for n,c,me,r in [('jersey','#d7182a',0,.8),('sleeve','#c9c9c9',0,.8),('pants','#26262a',0,.8),('helmet','#f4f4f2',0,.2),('peak','#d7182a',0,.35),('gog','#16161a',0,.4),('lens','#e8742c',.8,.08),('strap','#16161a',0,.8),('black','#141416',0,.6),('bootA','#f0f0ee',0,.42),('bootB','#d7182a',0,.4),('bootC','#7a7a7a',0,.45),('metal','#b4b9c0',.8,.3),('glove','#f4f4f2',0,.7),('gloveJ','#d7182a',0,.6),('j2','#ffffff',0,.5)]: mat(n,c,me,r)
+    for n,c,me,r in [('jersey','#d7182a',0,.8),('sleeve','#c9c9c9',0,.8),('pants','#26262a',0,.8),('helmet','#f4f4f2',0,.2),('peak','#d7182a',0,.35),('gog','#16161a',0,.4),('lens','#e8742c',.8,.08),('strap','#16161a',0,.8),('black','#141416',0,.6),('bootA','#f0f0ee',0,.42),('bootB','#d7182a',0,.4),('bootC','#7a7a7a',0,.45),('metal','#b4b9c0',.8,.3),('glove','#f4f4f2',0,.7),('gloveJ','#d7182a',0,.6),('j2','#ffffff',0,.5),('skin','#c08a68',0,.6),('collar','#16161a',0,.8)]: mat(n,c,me,r)
 def J(): return {k:V(v) for k,v in json.load(open('rest.json')).items()}
 
 # ---------------------------------------------------------------- helpers
@@ -47,13 +47,13 @@ def blob(c,X,Y,Z,r,g='t'):
 def shapes(j,vox):
     T,F=torso_axis(j); X=V((1,0,0)); p=j['pel']; a=lambda t,f=0,x=0:p+T*t+F*f+X*x
     # jersey: waist, rib cage, chest, back, shoulders. The back rounds a little, the way it does on a bike
-    limb([a(-.09,-.004),a(.05,-.014),a(.17,-.024),a(.29,-.026),a(.40,-.016),a(.47,-.004),a(.545,.014)],[(0,.150,.118),(.2,.150,.118),(.38,.153,.113),(.58,.167,.117),(.74,.166,.110),(.87,.114,.086),(1,.066,.066)])
+    limb([a(-.09,-.004),a(.05,-.014),a(.17,-.024),a(.29,-.026),a(.40,-.016),a(.47,-.004),a(.545,.014)],[(0,.153,.121),(.2,.158,.124),(.38,.162,.121),(.58,.168,.119),(.74,.163,.110),(.87,.110,.085),(1,.063,.063)])
     for s,k in(('L',1),('R',-1)):
         blob(a(.365,.046,k*.070),X,T,F,(.082,.082,.040)); blob(a(.27,-.030,k*.112),X,T,F,(.060,.150,.076)); blob(a(.375,-.080,k*.082),X,T,F,(.086,.105,.042))
         sh,el,ha=j['sh'+s],j['el'+s],j['ha'+s]; d=(ha-el).normalized(); u=(el-sh).normalized()
-        limb([a(.530,-.006,k*.030),a(.474,-.014,k*.090),sh+T*.016-F*.008],[(0,.050,.050),(.5,.046,.046),(1,.048,.050)]) # neck into shoulder
-        blob(sh+u*.022+T*.004,X,T,F,(.071,.069,.070))
-        limb([a(.40,-.005,k*.10),sh+u*.0,sh.lerp(el,.45),el,el.lerp(ha,.40),ha-d*.050],[(0,.062,.080),(.14,.060,.070),(.36,.0560,.0600),(.58,.0480,.0510),(.74,.0520,.0535),(.92,.0400,.0420),(1,.0345,.0365)])
+        limb([a(.530,-.006,k*.030),a(.474,-.014,k*.090),sh+T*.016-F*.008],[(0,.046,.046),(.5,.043,.043),(1,.046,.048)]) # neck into shoulder
+        blob(sh+u*.022+T*.004,X,T,F,(.065,.064,.066))
+        limb([a(.40,-.005,k*.10),sh+u*.0,sh.lerp(el,.45),el,el.lerp(ha,.40),ha-d*.050],[(0,.060,.077),(.14,.059,.067),(.36,.0580,.0610),(.58,.0535,.0560),(.74,.0545,.0560),(.92,.0450,.0470),(1,.0355,.0375)])
         pole=(el-(sh+ha)/2).normalized(); blob(el+pole*.012-d*.0,u,(d-u).normalized(),pole,(.046,.040,.036))
     jersey=remesh(take(),vox,5)
     # trousers: hips, seat, thighs and room for knee braces, tucked into the boots
@@ -61,18 +61,12 @@ def shapes(j,vox):
     for s,k in(('L',1),('R',-1)):
         hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; d=(ft-kn).normalized(); u=(kn-hi).normalized(); pole=(kn-(hi+ft)/2).normalized(); side=V((k,0,0))
         blob(a(-.050,-.040,k*.068),X,T,F,(.086,.096,.070))
-        limb([hi+T*.02,hi.lerp(kn,.22)+side*.010,hi.lerp(kn,.6),kn+pole*.002,kn+d*.12,kn+d*.27],[(0,.090,.098),(.2,.098,.106),(.44,.086,.094),(.66,.073,.079),(.8,.069,.071),(1,.054,.057)])
+        limb([hi+T*.02,hi.lerp(kn,.22)+side*.010,hi.lerp(kn,.6),kn+pole*.002,kn+d*.12,kn+d*.27],[(0,.090,.098),(.2,.099,.107),(.44,.092,.099),(.66,.080,.086),(.8,.075,.077),(1,.056,.059)])
         blob(kn+pole*.026+d*.012,side,(d-u*.55).normalized(),pole,(.063,.098,.050)); blob(kn+side*.030+d*.01,pole,(d-u*.3).normalized(),side,(.050,.090,.046)) # knee brace under the cloth
     return jersey,remesh(take(),vox,5)
-def cloth(o,pin,frames,grow,stiff,bend):
-    """make the garment a little too big and let it settle on the body: that is what makes the folds"""
-    sc=bpy.context.scene; body=o.copy(); body.data=o.data.copy(); sc.collection.objects.link(body); m=body.modifiers.new('d','DISPLACE'); m.strength=-.010; m.mid_level=0; apply(body); m=body.modifiers.new('c','COLLISION'); body.collision.thickness_outer=.003; body.collision.cloth_friction=12
-    g=o.vertex_groups.new(name='pin')
-    for v in o.data.vertices: g.add([v.index],pin(v.co),'REPLACE')
-    m=o.modifiers.new('cl','CLOTH'); c=m.settings; c.quality=7; c.mass=.2; c.tension_stiffness=c.compression_stiffness=stiff; c.shear_stiffness=stiff*.35; c.bending_stiffness=bend; c.shrink_min=-grow; c.vertex_group_mass='pin'; c.air_damping=3; m.collision_settings.distance_min=.003; m.collision_settings.collision_quality=3; m.collision_settings.use_self_collision=False
-    sc.gravity=(0,-6,0); sc.frame_start=1; sc.frame_end=frames; m.point_cache.frame_start=1; m.point_cache.frame_end=frames
-    for f in range(1,frames+1): sc.frame_set(f)
-    apply(o); bpy.data.objects.remove(body); sc.frame_set(1); m=o.modifiers.new('s','SMOOTH'); m.iterations=1; m.factor=.4; apply(o); o.vertex_groups.clear(); return o
+def ease(o,room):
+    """a little room between body and cloth, and an even surface for the creases"""
+    m=o.modifiers.new('s','SMOOTH'); m.iterations=6; m.factor=.5; m=o.modifiers.new('d','DISPLACE'); m.strength=room; m.mid_level=0; return apply(o)
 def folds(o,j,kind):
     """creases where real riding gear bunches up: inside the elbows, over the waistband, behind the knees, above the boots"""
     from mathutils import noise
@@ -80,9 +74,9 @@ def folds(o,j,kind):
     ridge=lambda ph:max(0,.5+.5*math.cos(ph))**1.7-.36; bump=lambda x,c,w:math.exp(-((x-c)/w)**2); L=2*math.pi; mv=[]
     def limb_at(p,a,b,c): # distance along the limb and how far round to the inside of the bend
         u=(b-a).normalized(); w=(c-b).normalized(); pole=(b-(a+c)/2).normalized(); l1=(b-a).length; bis=(u+w).normalized()
-        if (p-b).dot(bis)<0: l=(p-a).dot(u); ax=a+u*l; d=u
-        else: l=(p-b).dot(w); ax=b+w*l; l+=l1; d=w
-        r=p-ax; n=r.normalized(); return l,.5-.5*n.dot((pole-d*pole.dot(d)).normalized()),n.dot(V((0,0,1))),r.length
+        # both halves of the limb are blended through the joint, so nothing jumps at the bend
+        f=smooth(-.055,.055,(p-b).dot(bis)); la,lb=(p-a).dot(u),(p-b).dot(w); ra,rb=p-(a+u*la),p-(b+w*lb); g=lambda r,d:(r.normalized(),.5-.5*r.normalized().dot((pole-d*pole.dot(d)).normalized()),r.length)
+        A,B=g(ra,u),g(rb,w); return la*(1-f)+(lb+l1)*f,A[1]*(1-f)+B[1]*f,0,A[2]*(1-f)+B[2]*f
     for v in o.data.vertices:
         p=v.co; s='L' if p.x>=0 else 'R'; k=1 if p.x>=0 else -1; q=p-j['pel']; t=q.dot(T); f=q.dot(F); x=abs(p.x); w1=nz(p,7,3.1); w2=nz(p,15,9.7); h=0
         gate=lambda sd,lo=-.18:smooth(lo,lo+.42,nz(p,8.5,sd))
@@ -93,14 +87,20 @@ def folds(o,j,kind):
                 h+=arm*end*A*(ridge(L*(l/.050+.55*ins+w1*.75))*gate(1.7)+.55*ridge(L*(l/.030-.8*ins+w1*.9+w2*.2))*gate(5.3,-.05))
             b=1-arm; side=smooth(.05,.14,x); A=.0012+.0040*bump(t,.13,.075)+.0030*side*bump(t,.27,.13)
             h+=b*A*(ridge(L*((t*.86+x*.75*(1 if f>0 else .8))/.060+w1*.85))*gate(8.1)+.6*ridge(L*((t*.95-x*.55)/.040+w1*.9+w2*.2))*gate(2.2,-.05))
-            h+=b*.011*bump(t,.125,.040)*(1-smooth(.0,.06,.085-t)) # blouses over the waistband
+            h+=b*.011*bump(t,.155,.046)*(1-smooth(.0,.06,.110-t)) # blouses over the waistband
         else:
-            l,ins,_,r=limb_at(p,j['hi'+s],j['kn'+s],j['ft'+s]); sh=l-TH; leg=smooth(.03,.14,l); end=1-smooth(.095,.125,sh)
-            A=.0016+.0056*bump(sh,-.015,.085)*max(0,ins)**1.3+.0046*bump(sh,.070,.035)+.0036*bump(l,.09,.075)
+            l,ins,_,r=limb_at(p,j['hi'+s],j['kn'+s],j['ft'+s]); sh=l-TH; leg=smooth(.07,.20,l); end=1-smooth(.095,.125,sh)
+            A=.0016+.0056*bump(sh,-.015,.085)*max(0,ins)**1.3+.0046*bump(sh,.070,.035)
             h+=leg*end*A*(ridge(L*(l/.054+.5*ins+w1*.8))*gate(4.4)+.55*ridge(L*(l/.032-.7*ins+w1*.9+w2*.2))*gate(7.9,-.05))
             h+=(1-leg)*.0026*ridge(L*((t*.7+x)/.062+w1*.8))*gate(6.6)*(1-smooth(.03,.07,t))
-        mv.append(v.normal*h*1.5)
+        mv.append(v.normal*h*(1.95 if kind=='jersey' else 1.8))
     for v,d in zip(o.data.vertices,mv): v.co+=d
+    if kind=='pants': # the front of the hip is a tight crease on the bike and opens up when the rider stands, so keep it soft
+        g=o.vertex_groups.new(name='soft')
+        for v in o.data.vertices:
+            S='L' if v.co.x>=0 else 'R'; c=j['hi'+S]+F*.085-T*.02; c2=j['hi'+S]-T*.105+F*.015; knee=j['kn'+S]+(j['kn'+S]-(j['hi'+S]+j['ft'+S])/2).normalized()*.075; w=max(1-smooth(.05,.13,(v.co-c).length),1-smooth(.06,.13,(v.co-c2).length),1-smooth(.05,.095,(v.co-knee).length)) # and the fold under the seat
+            if w>0: g.add([v.index],w,'REPLACE')
+        m=o.modifiers.new('h','SMOOTH'); m.iterations=30 if len(o.data.vertices)>12000 else 10; m.factor=.5; m.vertex_group='soft'; apply(o); o.vertex_groups.clear()
     m=o.modifiers.new('s','SMOOTH'); m.iterations=1; m.factor=.3; apply(o)
 BN=['hip','torso','uaL','uaR','faL','faR','thL','thR','shL','shR']
 def weights(o,j,kind):
@@ -112,10 +112,10 @@ def weights(o,j,kind):
             arm=smooth(-.02,.085,d)*(1-smooth(.082,.115,min(dl,d2))); arm=max(arm,1-smooth(.072,.092,d2)); bis=((ha-el).normalized()+D).normalized(); fo=smooth(-.05,.05,(p-el).dot(bis))
             h=1-smooth(-.02,.16,(p-j['pel']).dot(T)); w[BN.index('ua'+s)]=arm*(1-fo); w[BN.index('fa'+s)]=arm*fo; w[0]=(1-arm)*h; w[1]=(1-arm)*(1-h)
         else:
-            hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; D=(kn-hi).normalized(); d=(p-hi).dot(D); bis=((ft-kn).normalized()+D).normalized(); fo=smooth(-.055,.055,(p-kn).dot(bis)); leg=smooth(-.04,.14,d)*smooth(0,.035,abs(p.x)+max(0,d-.10)); up=smooth(.03,.13,(p-j['pel']).dot(T))
-            w[BN.index('th'+s)]=leg*(1-fo); w[BN.index('sh'+s)]=leg*fo; w[0]=(1-leg)*(1-up*.6); w[1]=(1-leg)*up*.6
+            hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; D=(kn-hi).normalized(); d=(p-hi).dot(D); bis=((ft-kn).normalized()+D).normalized(); fo=smooth(-.105,.105,(p-kn).dot(bis)); leg=smooth(-.04,.14,d)*smooth(0,.035,abs(p.x)+max(0,d-.10)); tt=(p-j['pel']).dot(T); up=smooth(-.02,.16,tt)*smooth(-.03,.03,tt); leg*=1-smooth(.055,.105,tt)*(1-smooth(.15,.23,(p-j['pel']).dot(F))) # the waistband stays with the body
+            w[BN.index('th'+s)]=leg*(1-fo); w[BN.index('sh'+s)]=leg*fo; w[0]=(1-leg)*(1-up); w[1]=(1-leg)*up
     E=np.array([e.vertices[:] for e in o.data.edges]); deg=np.bincount(E.ravel(),minlength=n)[:,None]
-    for _ in range(10): S=np.zeros_like(W); np.add.at(S,E[:,0],W[E[:,1]]); np.add.at(S,E[:,1],W[E[:,0]]); W=.4*W+.6*S/np.maximum(deg,1)
+    for _ in range(10 if kind=='jersey' else 22): S=np.zeros_like(W); np.add.at(S,E[:,0],W[E[:,1]]); np.add.at(S,E[:,1],W[E[:,0]]); W=.4*W+.6*S/np.maximum(deg,1)
     ix=np.argsort(-W,1)[:,:4]; R=np.zeros_like(W); np.put_along_axis(R,ix,np.take_along_axis(W,ix,1),1); R/=R.sum(1,keepdims=True)
     for b,nm in enumerate(BN):
         g=o.vertex_groups.new(name=nm)
@@ -126,6 +126,8 @@ def uvs(o,j,kind,W):
     T,F=torso_axis(j); uv=o.data.uv_layers.new(name='UVMap'); names=['jersey','sleeve'] if kind=='jersey' else ['pants']
     for n in names: o.data.materials.append(MATS[n])
     def frame(p,a,b,ref): Y=(b-a).normalized(); Z=(ref-Y*ref.dot(Y)).normalized(); X=Y.cross(Z); q=p-a; return (math.atan2(q.dot(X),q.dot(Z))/(2*math.pi))%1, q.dot(Y)
+    def both(a,b,L_,wa,wb):
+        k=wb/(wa+wb) if wa+wb>1e-4 else 0; d=(b[0]-a[0]+.5)%1-.5; return (a[0]+d*k)%1,a[1]*(1-k)+(b[1]+L_)*k
     for f in o.data.polygons:
         c=f.center; s='L' if c.x>=0 else 'R'; w=W[list(f.vertices)].mean(0); D_=(j['el'+s]-j['sh'+s]).normalized(); q_=c-j['sh'+s]; dd=q_.dot(D_); arm=kind=='jersey' and ((dd>.03 and dd<.12 and (q_-D_*dd).length<.115) or w[2:6].sum()>.72)
         if arm: f.material_index=1
@@ -133,10 +135,10 @@ def uvs(o,j,kind,W):
         for li in f.loop_indices:
             p=o.data.vertices[o.data.loops[li].vertex_index].co
             if arm:
-                sh,el,ha=j['sh'+s],j['el'+s],j['ha'+s]; pole=el-(sh+ha)/2; up=w[2:4].sum()>w[4:6].sum(); u,l=frame(p,sh,el,pole) if up else frame(p,el,ha,pole); u=(1-u)%1; v_=(l if up else l+UA)/(UA+FA)
+                sh,el,ha=j['sh'+s],j['el'+s],j['ha'+s]; pole=el-(sh+ha)/2; wv=W[o.data.loops[li].vertex_index]; u,l=both(frame(p,sh,el,pole),frame(p,el,ha,pole),UA,wv[2:4].sum(),wv[4:6].sum()); u=(1-u)%1; v_=l/(UA+FA)
             elif kind=='jersey': u,l=frame(p,j['pel'],j['neck'],F); v_=(l+.06)/.62
             else:
-                hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; sh_=w[8:10].sum()>.5; pole=kn-(hi+ft)/2; u,l=frame(p,kn,ft,pole) if sh_ else frame(p,hi,kn,pole); v_=1-(l+TH if sh_ else l)/(TH+.23)
+                hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; wv=W[o.data.loops[li].vertex_index]; pole=kn-(hi+ft)/2; u,l=both(frame(p,hi,kn,pole),frame(p,kn,ft,pole),TH,wv[6:8].sum(),wv[8:10].sum()); v_=1-l/(TH+.23)
             US.append([li,u,v_])
         if max(q[1] for q in US)-min(q[1] for q in US)>.5:
             for q in US:
@@ -178,25 +180,22 @@ def shade(o,others,rays=40,reach=.22,cavity=1.0,floor=.42):
     ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT')
     for i in range(n): ca.data[i].color=(k[i],k[i],k[i],1)
     me.color_attributes.active_color=ca
-def clothes(q,frames):
+def clothes(q):
     j=J(); T,F=torso_axis(j); jer,pan=shapes(j,.0068 if q else .0125)
     ends=[(j['ha'+s],(j['ha'+s]-j['el'+s]).normalized()) for s in 'LR']
     for e,d in ends: cut(jer,e-d*.062,d,lambda c,e=e:(c-e).length<.13)
-    cut(jer,j['neck']+T*.012-F*.004,(T-F*.30).normalized(),lambda c:abs(c.x)<.10 and (c-j['neck']).length<.2); cut(jer,j['pel']-T*.050,-T,lambda c:(c-j['pel']).length<.3 and abs(c.x)<.2)
-    pj=lambda p:max([1-smooth(.0,.045,(e-d*.062-p).dot(d)) if (p-e).length<.16 else 0 for e,d in ends]+[(1-smooth(.0,.05,-(p-j['neck']-T*.012).dot(T))) if abs(p.x)<.11 else 0,.75*(1-smooth(.0,.05,(p-j['pel']).dot(T)+.045))])
-    cloth(jer,pj,frames,.07,14,.08); folds(jer,j,'jersey')
+    cut(jer,j['neck']+T*.004-F*.004,(T+F*.42).normalized(),lambda c:abs(c.x)<.10 and (c-j['neck']).length<.2); cut(jer,j['pel']+T*.035,-T,lambda c:(c-j['pel']).length<.3 and abs(c.x)<.2)
+    ease(jer,.004); folds(jer,j,'jersey')
     kk=[(j['kn'+s]+(j['ft'+s]-j['kn'+s]).normalized()*.235,(j['ft'+s]-j['kn'+s]).normalized()) for s in 'LR']
     for e,d in kk: cut(pan,e,d,lambda c,e=e:(c-e).length<.13)
-    waist=lambda c:(c-j['pel']).length<.25 and (c-j['pel']).dot(F)<.112
-    cut(pan,j['pel']+T*.085,T,waist)
-    pp=lambda p:max([1-smooth(0,.06,(e-p).dot(d)) if (p-e).length<.15 else 0 for e,d in kk]+[(1-smooth(0,.05,.085-(p-j['pel']).dot(T))) if (p-j['pel']).dot(F)<.125 else 0])
-    cloth(pan,pp,frames,.05,26,.3); folds(pan,j,'pants')
+    cut(pan,j['pel']+T*.105,(T-F*.12).normalized(),lambda c:(c-j['pel']).length<.30) # the waistband clears the top of the thighs
+    ease(pan,.004); folds(pan,j,'pants')
     for v in jer.data.vertices: # jersey tucked into the trousers
-        t=(v.co-j['pel']).dot(T); ax=j['pel']+T*t; d=v.co-ax; k=1-smooth(.075,.115,t)
-        if d.length<.25: v.co-=d.normalized()*(.018*k)
+        t=(v.co-j['pel']).dot(T); ax=j['pel']+T*t; d=v.co-ax; k=1-smooth(.100,.140,t)
+        if d.length<.25: v.co-=d.normalized()*(.024*k)
     for v in pan.data.vertices: # waistband sits outside, cuffs go down inside the boots
         qv=v.co-j['pel']; t=qv.dot(T)
-        if qv.dot(F)<.125 and qv.length<.22: d=qv-T*t; v.co+=d.normalized()*(.007*smooth(.03,.08,t))
+        if qv.length<.24: d=qv-T*t; v.co+=d.normalized()*(.009*smooth(.075,.105,t))
         S='L' if v.co.x>=0 else 'R'; D=(j['ft'+S]-j['kn'+S]).normalized(); l=(v.co-j['kn'+S]).dot(D); d=(v.co-j['kn'+S])-D*l
         if d.length<.13: v.co-=d.normalized()*(.016*smooth(.07,.12,l))
     out=[]
@@ -279,8 +278,8 @@ def helmet():
     S=Skin([0,20,40,65,90,135,180],[
         (.1470,[.0004]*7),(.1420,[.050,.050,.048,.044,.042,.048,.054]),(.1240,[.096,.094,.088,.079,.075,.088,.100]),(.0930,[.128,.124,.114,.102,.098,.116,.135]),
         (.0540,[.147,.142,.130,.117,.113,.134,.158]),(.0100,[.155,.149,.136,.1245,.1205,.143,.170]),(-.0350,[.160,.153,.138,.1265,.1225,.1415,.1660]),
-        (-.0640,[.204,.180,.147,.1275,.1220,.1370,.1555]),(-.0880,[.2380,.2010,.1520,.1275,.1205,.1320,.1460]),
-        ([-.1160,-.1160,-.1150,-.1130,-.1110,-.1050,-.1030],[.2430,.2020,.1500,.1250,.1175,.1270,.1390]),([-.1390,-.1385,-.1360,-.1310,-.1260,-.1160,-.1130],[.2300,.1900,.1420,.1190,.1120,.1210,.1310])])
+        (-.0640,[.210,.182,.147,.1275,.1220,.1370,.1555]),(-.0880,[.2510,.2030,.1515,.1275,.1205,.1320,.1460]),
+        ([-.1160,-.1160,-.1150,-.1130,-.1110,-.1050,-.1030],[.2520,.2020,.1490,.1250,.1175,.1270,.1390]),([-.1430,-.1415,-.1375,-.1315,-.1260,-.1160,-.1130],[.2330,.1880,.1420,.1190,.1120,.1210,.1310])])
     # shell with a clean cut eye opening
     shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0500,0),(.05,.0520,0),(.086,.0470,0),(.106,.0290,0),(.113,-.002,0),(.108,-.031,0),(.088,-.0500,0),(.050,-.0570,0),(0,-.0550,0),(-.050,-.0570,0),(-.088,-.0500,0),(-.108,-.031,0),(-.113,-.002,0),(-.106,.0290,0),(-.086,.0470,0),(-.05,.0520,0)],5 if Q else 2,True)
     sc=bpy.context.scene; me=bpy.data.meshes.new('cut'); n=len(port); me.from_pydata([(p.x,p.y,z) for z in(.026,.34) for p in port],[],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]); me.update()
@@ -307,7 +306,8 @@ def helmet():
         if lip: raised(lambda u,v,o:f(lerp(-.10,1.10,u),lerp(-.28,1.28,v),o),10,8,G,'helmet',h=.0034,edge=.16)
         raised(f,8,6,G,mat_,h=(.0040 if lip else .0009),edge=.10,base=(.001 if lip else -.002))
     for s in(1,-1):
-        for k in range(3): slot(s*rad(27+k*7.5),-.0910-.0015*k,rad(4.6),.026-.004*k,s*-.006,lip=False)
+        raised(lambda u,v,o:S.on(lerp(-.0860,-.0965,u)+(v-.5)*lerp(.0150,.0040,u),s*rad(lerp(25,56,u)),o),14,6,G,'black',h=.0010,edge=.10)
+        raised(lambda u,v,o:S.on(lerp(-.1150,-.1130,u)+(v-.5)*lerp(.0085,.0030,u),s*rad(lerp(24,47,u)),o),12,5,G,'black',h=.0010,edge=.10)
         # crown strakes with an intake at the front
         c=[(12,.118),(15,.133),(30,.1405),(120,.1395),(158,.127),(163,.108)]
         if Q:
@@ -328,14 +328,22 @@ def helmet():
         raised(lambda u,v,o:S.on(lerp(.058,.040,u)+(v-.5)*lerp(.034,.014,u),s*rad(lerp(112,166,u)),o),14,8,G,'helmet',h=.0075,edge=.16)
         raised(lambda u,v,o:S.on(lerp(.047,.040,u)+(v-.5)*lerp(.010,.007,u),s*rad(lerp(142,164,u)),o),8,5,G,'black',h=.0084,edge=.12,base=.004)
     raised(lambda u,v,o:S.on(lerp(-.070,-.098,v)+0*u,rad(lerp(138,222,u)),o),20,8,G,'helmet',h=.0060,edge=.16); raised(lambda u,v,o:S.on(lerp(-.079,-.090,v),rad(lerp(156,204,u)),o),12,5,G,'black',h=.0068,edge=.12,base=.004)
-    # mouth vent: dark mesh set in the chin with a painted bar across it
-    raised(lambda u,v,o:S.on(lerp(-.0715,-.1270,v),(u-.5)*2*rad(lerp(17.5,11.5,abs(v-.35)*1.4)),o),12,10,G,'black',h=(.0022 if Q else .0075),edge=.08)
+    # mouth vent: a six sided opening with dark mesh, set in a painted frame
+    hexw=lambda v:table([(0,8.0),(.34,15.5),(.42,15.8),(1,8.5)],v)[0]
+    mouth=lambda g:lambda u,v,o:S.on(lerp(-.0745+.0055*g,-.1285-.0045*g,v),(u-.5)*2*rad(hexw(v)+2.6*g),o)
+    raised(mouth(1),14,12,G,'helmet',h=.0042,edge=.07); raised(mouth(0),14,12,G,'black',h=.0050,edge=.05,base=.003)
     if Q:
-        for k in range(4): y=-.080-k*.0115; w=rad(14.0-k*1.3); P=[S.on(y,-w+2*w*i/10,.0024) for i in range(11)]; ribbon(P,[V((p.x*.6,0,p.z)).normalized() for p in P],[(-.0014,0),(-.0009,.0022),(.0009,.0022),(.0014,0)],G,'black')
+        for d in(1,-1):
+            for k in range(-7,8):
+                P=[]
+                for i in range(13):
+                    v=i/12; u=.5+k*.10+d*(v-.5)*.62
+                    if .04<u<.96 and .03<v<.97: P.append(mouth(0)(u,v,.0052))
+                if len(P)>2: ribbon(P,[V((p.x*.6,0,p.z)).normalized() for p in P],[(-.0007,0),(0,.0011),(.0007,0)],G,'black')
     # visor: long, flat in the middle with a raised centre, wings run back to the side screws
     def pk(u,v):
-        s=v*2-1; a=abs(s); w=table([(0,.1180),(.25,.1120),(.6,.1040),(.9,.0920),(1,.0780)],u)[0]; z=table([(0,.046),(.25,.108),(.6,.196),(1,.292)],u)[0]-a**2.4*lerp(.050,.034,u); y=table([(0,.0980),(.25,.1160),(.6,.1300),(1,.1370)],u)[0]
-        y-=a**2.6*lerp(.054,.024,u); y+=.0065*smooth(.34,.24,a)*smooth(.02,.2,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
+        s=v*2-1; a=abs(s); w=table([(0,.1190),(.25,.1160),(.6,.1090),(.88,.1010),(1,.0900)],u)[0]; z=table([(0,.046),(.25,.106),(.6,.184),(1,.262)],u)[0]-a**2.8*lerp(.050,.022,u); y=table([(0,.1000),(.25,.1210),(.6,.1330),(.85,.1300),(1,.1235)],u)[0]
+        y-=a**2.5*lerp(.054,.024,u); y+=.0060*smooth(.34,.24,a)*smooth(.02,.2,u)*smooth(1,.80,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
     def pk2(u,v): p=pk(u,v); q=bvh.find_nearest(p); d=(p-q[0]).dot(q[1] if q[1].dot(q[0])>0 else -q[1]); return p if d>.004 or u>.55 else p+(q[1] if q[1].dot(q[0])>0 else -q[1])*(.004-d)
     patch(pk2,18 if Q else 7,30 if Q else 10,G,'peak',solid=.0032,sub=1 if Q else 0,angle=50)
     for s in(1,-1):
@@ -344,9 +352,9 @@ def helmet():
         raised(lambda u,v,o:S.on(table([(0,.080),(.5,.066),(1,.057)],u)[0]+(v-.5)*lerp(.046,.022,u),s*rad(lerp(40,96,u)),o),14,8,G,'peak',h=.0062,edge=.12)
         p=S.on(.0580,s*rad(89),.006); q=S.on(.0580,s*rad(89),.0100); cyl(p,q,.0085,G,'black',n=20,bevel=.0015); cyl(q,q+(q-p).normalized()*.0014,.0052,G,'metal',n=6)
     # goggles
-    top=cat([(-1.15,.010,0),(-1.03,.0300,0),(-.72,.0400,0),(-.36,.0420,0),(0,.0405,0),(.36,.0420,0),(.72,.0400,0),(1.03,.0300,0),(1.15,.010,0)],4 if Q else 2); bot=cat([(1.15,.010,0),(1.12,-.015,0),(.93,-.0360,0),(.60,-.0450,0),(.33,-.0430,0),(.15,-.0270,0),(0,-.0195,0),(-.15,-.0270,0),(-.33,-.0430,0),(-.60,-.0450,0),(-.93,-.0360,0),(-1.12,-.015,0),(-1.15,.010,0)],4 if Q else 2)
+    top=cat([(-1.15,.010,0),(-1.03,.0300,0),(-.72,.0400,0),(-.36,.0445,0),(0,.0435,0),(.36,.0445,0),(.72,.0400,0),(1.03,.0300,0),(1.15,.010,0)],4 if Q else 2); bot=cat([(1.15,.010,0),(1.12,-.015,0),(.93,-.0360,0),(.60,-.0470,0),(.33,-.0455,0),(.15,-.0270,0),(0,-.0195,0),(-.15,-.0270,0),(-.33,-.0455,0),(-.60,-.0470,0),(-.93,-.0360,0),(-1.12,-.015,0),(-1.15,.010,0)],4 if Q else 2)
     ln=top[:-1]+bot[:-1]; P=[arc(p.x,p.y,.004) for p in ln]; O=[V((p.x,0,p.z-.030)).normalized() for p in P]
-    ribbon(P,O,[(-.0062,-.013),(-.0066,.0030),(-.0040,.0066),(.0010,.0066),(.0046,.0032),(.0048,-.013)],G,'gog',closed=True,sub=1 if Q else 0)
+    ribbon(P,O,[(-.0040,-.013),(-.0042,.0030),(-.0024,.0058),(.0018,.0058),(.0046,.0030),(.0048,-.013)],G,'gog',closed=True,sub=1 if Q else 0)
     ribbon([p-o*.013 for p,o in zip(P,O)],O,[(-.0085,-.010),(-.0085,.001),(.0050,.001),(.0050,-.010)],G,'black',closed=True)
     ed=lambda L_,a:next((lerp(p.y,q.y,(a-p.x)/(q.x-p.x or 1)) for p,q in zip(L_,L_[1:]) if p.x<=a<=q.x),L_[-1].y); bt_=sorted([V(p) for p in bot],key=lambda p:p.x)
     def lens(u,v): a=(u*2-1)*1.12; y=lerp(ed(bt_,a)+.002,ed(top,a)-.002,v); return arc(a,y,.0058+.0035*math.sin(v*math.pi))
@@ -415,18 +423,31 @@ def gloves():
         for i in range(4):
             x=(-.0325+i*.0215)*-m; k=abs(i-1.35); r=.0104-.0006*k; R=.0262+r*.30; L=[1.86-q*.30 for q in range(12 if i<3 else 11)]; pts=[V((x,.050+math.cos(a)*R,math.sin(a)*R)) for a in L]
             sweep(pts,lambda t,r=r:(r*(1-.10*t)*(1+.05*math.cos(t*18.8)),r*(1-.16*t)*(1+.09*math.cos(t*18.8)),2.3),G,'glove',n=14,per=3,sub=0,angle=70)
-            kn=pts[0]; raised(lambda u,v,o:V((x+(u-.5)*.0165,.050,0))+V((0,math.cos(1.90-v*.62),math.sin(1.90-v*.62)))*(R+r*1.02+o-.0045*(2*u-1)**2),7,8,G,'gloveJ',h=.0034,edge=.18,base=-.003)
-            if Q: raised(lambda u,v,o:V((x+(u-.5)*.0135,.050,0))+V((0,math.cos(1.16-v*.46),math.sin(1.16-v*.46)))*(R+r*.98+o-.0045*(2*u-1)**2),6,7,G,'black',h=.0022,edge=.18,base=-.003)
+            if Q: # a seam line and two soft creases on each finger
+                for w_ in(1.52,.92): P=[V((x+(q/6-.5)*2*r*.86,.050,0))+V((0,math.cos(w_),math.sin(w_)))*(R+r*(1-.10*(q/3-1)**4)-.0040*(q/3-1)**2) for q in range(7)]; ribbon(P,[V((0,math.cos(w_),math.sin(w_)))]*7,[(-.0007,-.001),(0,.0006),(.0007,-.001)],G,'glove')
         x=.0425*m; sweep([V((x*.62,-.004,.010)),V((x*.95,.012,-.006)),V((x*1.04,.032,-.0240)),V((x*.92,.056,-.0315)),V((x*.72,.074,-.0260))],lambda t:(.0140-.0030*t,.0130-.0035*t,2.3),G,'glove',n=14,per=4,sub=0,angle=70)
         # back of the hand: moulded pad, wrist strap and a snug cuff
         top_=lambda u,v,o:V(((u-.5)*lerp(.050,.068,v)*1.0,lerp(-.022,.028,v),lerp(.0315,.0465,v)-.010*abs(2*u-1)**2.2))+V((0,-.34,.94))*o
-        raised(top_,10,10,G,'gloveJ',h=.0030,edge=.14,base=-.005); raised(lambda u,v,o:top_(lerp(.24,.76,u),lerp(.25,.85,v),o),8,8,G,'black',h=.0052,edge=.16,base=.001)
+        raised(lambda u,v,o:top_(lerp(.10,.90,u),lerp(.62,.96,v)-.10*abs(2*u-1),o),12,6,G,'gloveJ',h=.0026,edge=.10,base=-.004)
         sweep([(0,-.062,.0005),(0,-.050,.0035),(0,-.036,.0065)],lambda t:(lerp(.0325,.0322,t),lerp(.0290,.0275,t),2.3),G,'glove',n=24,per=4,sub=0,angle=70)
-        sweep([(0,-.060,.0015),(0,-.052,.003),(0,-.044,.0050)],(.0345,.0305,2.3),G,'black',n=24,per=2,angle=50); box((0,-.052,.0335),(.026,.013,.004),G,'gloveJ',rot=Matrix.Rotation(-.2,3,'X'),bevel=.0015)
+        sweep([(0,-.060,.0015),(0,-.052,.003),(0,-.044,.0050)],(.0345,.0305,2.3),G,'glove',n=24,per=2,angle=50); box((0,-.052,.0318),(.020,.010,.0022),G,'gloveJ',rot=Matrix.Rotation(-.2,3,'X'),bevel=.001)
 
 # ---------------------------------------------------------------- neck, neck brace and roost guard, in the torso frame: y up the spine, z out of the chest
 def extras():
-    G='neck'; sweep([(0,.45,.000),(0,.51,.006),(0,.56,.020),(0,.63,.044)],lambda t:(lerp(.066,.058,smooth(0,.6,t)),lerp(.066,.060,smooth(0,.6,t)),2.05),G,'black',n=28,per=5)
+    G='neck'; sweep([(0,.45,.000),(0,.51,.006),(0,.56,.020),(0,.63,.044)],lambda t:(lerp(.060,.0535,smooth(0,.6,t)),lerp(.061,.0565,smooth(0,.6,t)),2.05),G,'skin',n=28,per=5)
+    # the collar follows the real edge of the jersey
+    j=J(); T_,F_=torso_axis(j); X_=V((1,0,0)); jo=[o for o in bpy.data.objects if o.name.startswith('skin__jersey')][0]; me=jo.data; Ci=C.inverted(); cnt={}
+    for p_ in me.polygons:
+        for e_ in p_.edge_keys: cnt[e_]=cnt.get(e_,0)+1
+    pos={}
+    for e_,n_ in cnt.items():
+        if n_==1:
+            for i in e_: q=Ci@me.vertices[i].co-j['pel']; pos[i]=V((q.dot(X_),q.dot(T_),q.dot(F_)))
+    L_=[v for v in pos.values() if v.y>.40 and abs(v.x)<.12]; N=48 if Q else 20; an=lambda v:math.atan2(v.x,v.z+.006); P=[];O=[]
+    for i in range(N):
+        a_=i/N*2*math.pi; W_=[(math.exp(-(((an(v)-a_+math.pi)%(2*math.pi)-math.pi)/.13)**2),v) for v in L_]; s_=sum(w for w,_ in W_); P.append(sum((v*w for w,v in W_),V((0,0,0)))/s_)
+    for i in range(N): O.append(V((P[i].x,.045,P[i].z+.006)).normalized())
+    ribbon(P,O,[(-.0100,-.007),(-.0095,.0014),(-.0060,.0030),(.0060,.0030),(.0088,.0012),(.0088,-.007)],G,'collar',closed=True)
     # brace: a slim yoke that rests on the shoulders, open at the sides, with a pad down the back
     G='brace'
     def yo(a): c,s_=math.cos(a),math.sin(a); return V((s_*.116,.503-.014*c+.012*abs(s_)**2-.030*max(0,c)**3,c*(.098 if c<0 else .092)+.004))
@@ -466,5 +487,5 @@ def shade_parts(parts):
             if o.name.split('__')[1].split('.')[0] not in('lens','strap'): shade(o,[x for x in l if x is not o],28 if Q else 14,.05,.25,.40)
 def build_hard(q,col):
     global Q; Q=q; helmet(); boots(); gloves(); extras(); parts=join_all(col,rider_groups(J())); shade_parts(parts); return parts
-def build_clothes(q,col,frames):
-    global Q; Q=q; obs,j=clothes(q,frames); return obs,rig(obs,j,col,'Rider rig' if q else 'Rider rig low')
+def build_clothes(q,col):
+    global Q; Q=q; obs,j=clothes(q); return obs,rig(obs,j,col,'Rider rig' if q else 'Rider rig low')

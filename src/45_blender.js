@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5154242;
+const MODEL_BYTES = 5177522;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -371,7 +371,7 @@ RiderModel.prototype.buildGlb = function (L) {
   let cloth = (t) => ((t.wrapS = THREE.RepeatWrapping), this.lod
         ? new THREE.MeshStandardMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide })
         : // light catches the edges of the cloth
-          new THREE.MeshPhysicalMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide, sheen: 0.55, sheenRoughness: 0.45, sheenColor: C3('#8c93a0') })),
+          new THREE.MeshPhysicalMaterial({ map: t, vertexColors: !0, roughness: 0.86, side: THREE.DoubleSide, sheen: 0.25, sheenRoughness: 0.45, sheenColor: C3('#8c93a0') })),
     ht = helmetTex(L, this.lod);
   ht.wrapS = THREE.RepeatWrapping;
   let M = (this.mats = {
@@ -424,11 +424,13 @@ RiderModel.prototype.buildGlb = function (L) {
       bootB: L.b2,
       bootC: mixHex(L.b1, '#000000', 0.5),
       glove: L.glove,
-      gloveJ: L.j1,
+      gloveJ: L.kit === 'factory' ? L.j3 : L.j1,
       j2: L.j2,
       gog: L.gog,
       peak: L.visor,
       metal: '#a9aeb6',
+      skin: '#b98262',
+      collar: L.kit === 'factory' ? L.j3 : L.j2,
     },
     part = (n, into = g) => {
       let l = [];

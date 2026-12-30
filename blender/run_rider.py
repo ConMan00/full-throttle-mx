@@ -1,6 +1,6 @@
 # blender -b --factory-startup -P run_rider.py -- [output folder] [hard|clothes|all] [hi|lo|both]
 # Run it from this folder. It writes rider_hi.glb (the player) and rider_lo.glb (the rivals); then run tools/pack_models.py.
-# The clothes take a few minutes, so they are kept in the output folder and used again by "hard".
+# The clothes take about a minute, so they are kept in the output folder and used again by "hard".
 # hi and lo can be built at the same time in two Blenders.
 import sys,time,os
 exec(open('lib.py').read()+open('rider.py').read())
@@ -15,6 +15,6 @@ for q,n in((1,'hi'),(0,'lo')):
     cache=os.path.abspath(os.path.join(out,f'clothes_{n}.blend')); PARTS.clear(); MATS.clear()
     if what=='hard': bpy.ops.wm.open_mainfile(filepath=cache); rider_mats()
     else:
-        bpy.ops.wm.read_factory_settings(use_empty=True); rider_mats(); col=bpy.data.collections.new('clothes'); bpy.context.scene.collection.children.link(col); obs,ao=build_clothes(q,col,20 if q else 16); print(n,[tri(o) for o in obs],round(time.time()-t),'s',flush=True); bpy.ops.wm.save_as_mainfile(filepath=cache)
+        bpy.ops.wm.read_factory_settings(use_empty=True); rider_mats(); col=bpy.data.collections.new('clothes'); bpy.context.scene.collection.children.link(col); obs,ao=build_clothes(q,col); print(n,[tri(o) for o in obs],round(time.time()-t),'s',flush=True); bpy.ops.wm.save_as_mainfile(filepath=cache)
     if what!='clothes': col=bpy.data.collections.new('parts'); bpy.context.scene.collection.children.link(col); parts=build_hard(q,col); print(n,{o.name:tri(o) for o in parts},sum(map(tri,parts)),flush=True); exp(list(bpy.data.collections['clothes'].objects)+parts,f'rider_{n}.glb')
 print('done',round(time.time()-t),'s')
