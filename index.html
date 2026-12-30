@@ -10529,11 +10529,19 @@ function newColours(L) {
     old = { rk: '#b9bdc2', vantor: '#1f2226', tsuro: '#c4c8cd', kestrel: '#1c1e22', solara: '#a8adb3', borealis: '#8f979f', volta: '#3a3e44' }[L.make];
   if (m && L.frame === old && L.seat === '#17171a' && L.rim === '#1b1b1e' && L.plateBg === '#ffffff')
     Object.assign(L, { frame: m.frame, rim: m.rim, seat: m.seat, plateBg: m.plate[0], plateNum: m.plate[1] });
-  // riders still in the old standard gear move to the new one; anything picked by hand stays
-  if (L.kit === 'factory' && L.j1 === '#d7182a' && L.j3 === '#091837' && L.p1 === '#101c35') {
-    let d = DEFAULT_LOOK;
-    for (let k of ['j1', 'j2', 'j3', 'p1', 'p2', 'glove', 'b2', 'brace']) L[k] = d[k];
+  return L;
+}
+
+/* riders still wearing every piece of the old standard gear get the new one. This happens once, so the same colours picked later on stay */
+const OLD_GEAR = { kit: 'factory', j1: '#d7182a', j2: '#ffffff', j3: '#091837', p1: '#101c35', p2: '#d7182a', glove: '#ffffff', b1: '#ffffff', b2: '#d7182a', brace: !0 };
+
+function newGear(L) {
+  if (store.get('gear', 1) >= 2) return L;
+  if (Object.keys(OLD_GEAR).every((k) => L[k] === OLD_GEAR[k])) {
+    for (let k in OLD_GEAR) L[k] = DEFAULT_LOOK[k];
+    store.set('look', L);
   }
+  store.set('gear', 2);
   return L;
 }
 
@@ -10543,7 +10551,7 @@ class Game {
       { q: 1, vol: 0.7, motor: 1, rivals: 0.8, world: 1, mouse: !0, sens: 1, rumble: !0, dz: 0.1, cam: 0, shake: 1, units: 'mph' },
       store.get('settings', {}),
     )),
-      (this.look = newColours(Object.assign({}, DEFAULT_LOOK, store.get('look', {})))));
+      (this.look = newGear(newColours(Object.assign({}, DEFAULT_LOOK, store.get('look', {}))))));
     {
       let o = this.look.setup || {},
         n2 = (this.look.setup = {});
