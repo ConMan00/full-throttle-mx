@@ -68,6 +68,8 @@ const TRACKS = {
     /* sized for full gas, like the outdoor maps, but for a stadium's shorter straights. grow: how much the floor picture is stretched */
     fast: !0,
     grow: 1.65,
+    /* its hairpins are as tight as the lanes allow */
+    bend: 1,
     startAt: 6,
     hills: 0,
     blend: 2.4,
@@ -465,6 +467,7 @@ const TRACKS = {
   frost: {
     env: 'snow',
     real: !0,
+    level: !0,
     name: 'Whiteout Pass',
     kind: 'National',
     blurb: 'A ski hill in winter. Switchbacks up through the pines, over the summit, then a long run back down between the snow banks.',
@@ -591,6 +594,9 @@ const TRACKS = {
 const DS = 0.25;
 
 const CELL = 0.5;
+
+/* how sharp the turns are: share of the radius drawn in the map, and the least and most it may be, outdoors and in the stadiums */
+const BEND = { out: [0.58, 13.5, 20], in: [0.76, 10, 14] };
 
 for (let k in TRACKS) TRACKS[k].size = TRACKS[k].size.map((v) => Math.ceil(v / 25) * 25);
 
@@ -781,7 +787,7 @@ class Track {
         lv = Math.hypot(vx, vz);
       ((ux /= lu), (uz /= lu), (vx /= lv), (vz /= lv));
       let half = Math.acos(clamp(ux * vx + uz * vz, -1, 1)) / 2,
-        t = Math.min(b[2] / Math.tan(half), lu * 0.5, lv * 0.5),
+        t = Math.min(this.sharp(b[2], d) / Math.tan(half), lu * 0.5, lv * 0.5),
         r = t * Math.tan(half),
         bx = ux + vx,
         bz = uz + vz,
@@ -835,13 +841,17 @@ class Track {
         : d.width + 4.6 * smooth(-14, -6, t) * (1 - smooth(10, 46, t));
     }
     {
-      let wide = d.night ? 1.3 : 2,
-        a = new Float64Array(N);
-      for (let i = 0; i < N; i++) a[i] = wide * smooth(d.night ? 0.02 : 0.01, d.night ? 0.055 : 0.03, Math.abs(this.K[i]));
+      /* every turn is the same width, a little wider than the lane, so it stays a turn and not an open field */
+      let a = new Float64Array(N);
+      for (let i = 0; i < N; i++) a[i] = smooth(0.01, 0.04, Math.abs(this.K[i]));
       let b = this.blur(a, Math.round(4 / this.ds), 2);
-      for (let i = 0; i < N; i++) this.W[i] += b[i];
+      for (let i = 0; i < N; i++) this.W[i] = lerp(this.W[i], d.width + 0.6, b[i]);
     }
     this.W = this.blur(this.W, 10, 2);
+  }
+  sharp(r, d) {
+    let [k, lo, hi] = d.real ? BEND.out : BEND.in;
+    return clamp(r * (d.bend || k), Math.min(lo, r), hi);
   }
   blur(A, r, p) {
     let N = A.length,
@@ -875,7 +885,7 @@ class Track {
       /* Real maps: every jump is made for full speed. A 250 that carries its speed through the turn and holds the gas open comes down
          at the start of the landing, and a 450 further down the same slope. After it there is room to brake for the next turn */
       sx = !!d.fast,
-      out = sx ? 145 : 305,
+      out = sx ? 145 : 195,
       room = sx ? 30 : 50,
       from = [0, out],
       climb = (s) => this.B[this.ix(s)] - this.B[this.ix(from[0])],
@@ -1079,7 +1089,7 @@ class Track {
       wob = vnoise(u * 0.55, s * 0.09, 31),
       y = 0;
     /* braking bumps are longer than the chop the back wheel digs */
-    y += this.brake[i] * 0.15 * (0.35 + 0.65 * vnoise(u * 0.3 + 5, s * 0.05, 32)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * s) / 2.7 + wob * 3.4)) * inside;
+    y += this.brake[i] * (1 - turn) * 0.11 * (0.35 + 0.65 * vnoise(u * 0.3 + 5, s * 0.05, 32)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * s) / 2.7 + wob * 3.4)) * inside;
     y += this.gas[i] * 0.085 * (0.3 + 0.7 * vnoise(u * 0.4 + 9, s * 0.07, 33)) * (0.5 + 0.5 * Math.sin((2 * Math.PI * s) / 2.05 + wob * 4)) * inside;
     /* ruts follow the bend. Between turns only shallow ones are left */
     let o = turn > 0.05 ? u * Math.sign(bk) : u,
@@ -1217,16 +1227,18 @@ class Track {
         }
     }
   }
+  /* across a turn, x from -1 at the inside edge to 1 at the outside: a low ridge that splits the two lines, and a bank that starts flat
+     and gets steeper all the way out, so a bike that runs wide is turned back instead of thrown off */
   lines(x, past) {
     let h = this.def.hills;
     return (
-      (h ? 0.9 : 0.78) * smooth(-0.5, -0.06, x) * (1 - smooth(-0.01, 0.36, x)) +
-      (h ? 1.45 : 1.25) * smooth(0.26, 1, x) * (1 - smooth(h ? 2 : 2.8, h ? 13 : 7.5, past))
+      (h ? 0.3 : 0.26) * smooth(-0.42, -0.12, x) * (1 - smooth(-0.12, 0.2, x)) +
+      ((h ? 1.5 : 1.15) * clamp((x + 0.1) / 1.1, 0, 1) ** 2 + (h ? 1.5 : 0.95) * smooth(-1.4, 2, past)) * (1 - smooth(h ? 2.6 : 2.4, h ? 13 : 7.5, past))
     );
   }
   tint(x) {
     let g = (a, b) => Math.exp(-(((x - a) / b) ** 2));
-    return 1 * g(-0.03, 0.085) + 0.75 * g(0.97, 0.1) - 0.95 * g(-0.36, 0.15) - 0.95 * g(0.6, 0.17);
+    return 0.55 * g(-0.12, 0.1) + 0.75 * g(1.32, 0.12) - 0.95 * g(-0.4, 0.15) - 0.95 * g(0.62, 0.22);
   }
   line(k, w, inner) {
     let x = inner ? -0.3 : 0.68,
