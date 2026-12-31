@@ -76,6 +76,18 @@ const keyName = (c) =>
   ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', Escape: 'Esc' })[c] ||
   c.replace(/^(Key|Digit)/, '').replace('Numpad', 'Num ');
 
+/* A trick never shares its key or button with another control. The one the player just set wins; without one, the other control
+   wins, because the player had it there before there were tricks. Pause always stays */
+const isTrick = (n) => n === 'flip' || /^t\d$/.test(n);
+
+function freeKeys(map, none, set) {
+  for (let a in map)
+    for (let b in map) {
+      if (a === b || map[a] === none || map[a] !== map[b] || !isTrick(a)) continue;
+      map[set === a && b !== 'pause' ? b : a] = none;
+    }
+}
+
 /* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
    Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
 const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.45, rear: 0.55 };
@@ -245,6 +257,6 @@ class Input {
     this.hit.clear();
   }
   label(n) {
-    return this.last === 'pad' ? GLYPH[this.kind][this.pads[n]] : keyName(this.keys[n] || '');
+    return this.last === 'pad' ? GLYPH[this.kind][this.pads[n]] ?? 'None' : keyName(this.keys[n] || '');
   }
 }

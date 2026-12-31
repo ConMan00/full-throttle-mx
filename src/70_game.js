@@ -198,6 +198,8 @@ class Game {
       (i.dz = s.dz),
       Object.assign(i.keys, store.get('keys', {})),
       Object.assign(i.pads, store.get('pads', {})),
+      freeKeys(i.keys, 'None'),
+      freeKeys(i.pads, -1),
       this.quality !== s.q &&
         ((s[this.software ? 'softwareQuality' : 'gpuQuality'] = s.q),
         (this.quality = s.q),

@@ -587,6 +587,33 @@ RiderModel.prototype.buildGlb = function (L) {
 
 const NECK_BASE = 0.46;
 const NECK_STAY = 0.38;
+/* how far the helmet can tip on the neck, in degrees: forward and back, to the side, and turned */
+const NECK_TIP = { lo: 12, hi: 25, side: 7, turn: 8, soft: 4 };
+
+/* the rider tries to keep the helmet level, but past what a neck allows it goes along with the chest */
+function capHead(r, j, up, fr, free) {
+  let D = Math.PI / 180,
+    { lo, hi, side, turn, soft } = NECK_TIP,
+    lim = (v, a, b) => (v > b ? b + soft * Math.tanh((v - b) / soft) : v < a ? a - soft * Math.tanh((a - v) / soft) : v),
+    H = r.mHead.quaternion,
+    was = H.clone(),
+    inv = _q.copy(H).invert(),
+    n = V3().copy(j.head).sub(j.pel).addScaledVector(up, -NECK_BASE).normalize().applyQuaternion(inv),
+    len = Math.hypot(n.y, n.z),
+    p = Math.atan2(n.z, n.y) / D,
+    s = Math.atan2(n.x, len) / D,
+    p2 = lim(p, lo, hi) * D,
+    s2 = lim(s, -side, side) * D,
+    to = V3(Math.sin(s2), Math.cos(s2) * Math.cos(p2), Math.cos(s2) * Math.sin(p2));
+  // the turn that puts the neck where it may be, seen from the helmet
+  H.multiply(_q.setFromUnitVectors(to, n));
+  let f = V3().copy(fr).applyQuaternion(_q.copy(H).invert());
+  f.addScaledVector(to, -f.dot(to));
+  let z = V3(0, 0, 1).addScaledVector(to, -to.z).normalize(),
+    x = V3().crossVectors(to, z),
+    y = Math.atan2(f.dot(x), f.dot(z)) / D;
+  H.multiply(_q.setFromAxisAngle(to, (y - lim(y, -turn, turn)) * D)).normalize().slerp(was, free);
+}
 
 RiderModel.prototype.drawGlb = function (b) {
   swingCloth(this, b);
@@ -654,6 +681,10 @@ RiderModel.prototype.drawGlb = function (b) {
     _m.makeBasis(r, u, f),
     isFinite(this.mHead.quaternion.x) || this.mHead.quaternion.identity(),
     this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), !f2 && b && !b.crashed ? 0.35 : 1),
+    // in a trick the head goes where the trick needs it
+    b && capHead(this, j, up, fr, X ? smooth(0, 0.2, X.k) : 0),
+    u.set(0, 1, 0).applyQuaternion(this.mHead.quaternion),
+    f2 || f.set(0, 0, 1).applyQuaternion(this.mHead.quaternion),
     // the chin just clears the collar
     this.mHead.position.copy(j.head).addScaledVector(u, 0.008).addScaledVector(f, -0.004));
 };

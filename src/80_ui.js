@@ -688,7 +688,7 @@ ${
         ((el.textContent = 'Press a key'),
           (g.input.capture = {
             kb: (c) => {
-              ((g.input.keys[v] = c), store.set('keys', g.input.keys), this.opts());
+              ((g.input.keys[v] = c), freeKeys(g.input.keys, 'None', v), store.set('keys', g.input.keys), this.opts());
             },
           }));
         return;
@@ -697,7 +697,7 @@ ${
         ((el.textContent = 'Press a button'),
           (g.input.capture = {
             pad: (c) => {
-              ((g.input.pads[v] = c), store.set('pads', g.input.pads), this.opts());
+              ((g.input.pads[v] = c), freeKeys(g.input.pads, -1, v), store.set('pads', g.input.pads), this.opts());
             },
           }));
         return;

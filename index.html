@@ -8821,6 +8821,33 @@ RiderModel.prototype.buildGlb = function (L) {
 
 const NECK_BASE = 0.46;
 const NECK_STAY = 0.38;
+/* how far the helmet can tip on the neck, in degrees: forward and back, to the side, and turned */
+const NECK_TIP = { lo: 12, hi: 25, side: 7, turn: 8, soft: 4 };
+
+/* the rider tries to keep the helmet level, but past what a neck allows it goes along with the chest */
+function capHead(r, j, up, fr, free) {
+  let D = Math.PI / 180,
+    { lo, hi, side, turn, soft } = NECK_TIP,
+    lim = (v, a, b) => (v > b ? b + soft * Math.tanh((v - b) / soft) : v < a ? a - soft * Math.tanh((a - v) / soft) : v),
+    H = r.mHead.quaternion,
+    was = H.clone(),
+    inv = _q.copy(H).invert(),
+    n = V3().copy(j.head).sub(j.pel).addScaledVector(up, -NECK_BASE).normalize().applyQuaternion(inv),
+    len = Math.hypot(n.y, n.z),
+    p = Math.atan2(n.z, n.y) / D,
+    s = Math.atan2(n.x, len) / D,
+    p2 = lim(p, lo, hi) * D,
+    s2 = lim(s, -side, side) * D,
+    to = V3(Math.sin(s2), Math.cos(s2) * Math.cos(p2), Math.cos(s2) * Math.sin(p2));
+  // the turn that puts the neck where it may be, seen from the helmet
+  H.multiply(_q.setFromUnitVectors(to, n));
+  let f = V3().copy(fr).applyQuaternion(_q.copy(H).invert());
+  f.addScaledVector(to, -f.dot(to));
+  let z = V3(0, 0, 1).addScaledVector(to, -to.z).normalize(),
+    x = V3().crossVectors(to, z),
+    y = Math.atan2(f.dot(x), f.dot(z)) / D;
+  H.multiply(_q.setFromAxisAngle(to, (y - lim(y, -turn, turn)) * D)).normalize().slerp(was, free);
+}
 
 RiderModel.prototype.drawGlb = function (b) {
   swingCloth(this, b);
@@ -8888,6 +8915,10 @@ RiderModel.prototype.drawGlb = function (b) {
     _m.makeBasis(r, u, f),
     isFinite(this.mHead.quaternion.x) || this.mHead.quaternion.identity(),
     this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), !f2 && b && !b.crashed ? 0.35 : 1),
+    // in a trick the head goes where the trick needs it
+    b && capHead(this, j, up, fr, X ? smooth(0, 0.2, X.k) : 0),
+    u.set(0, 1, 0).applyQuaternion(this.mHead.quaternion),
+    f2 || f.set(0, 0, 1).applyQuaternion(this.mHead.quaternion),
     // the chin just clears the collar
     this.mHead.position.copy(j.head).addScaledVector(u, 0.008).addScaledVector(f, -0.004));
 };
@@ -11406,6 +11437,18 @@ const keyName = (c) =>
   ({ ArrowUp: '↑', ArrowDown: '↓', ArrowLeft: '←', ArrowRight: '→', ShiftLeft: 'L Shift', ShiftRight: 'R Shift', Escape: 'Esc' })[c] ||
   c.replace(/^(Key|Digit)/, '').replace('Numpad', 'Num ');
 
+/* A trick never shares its key or button with another control. The one the player just set wins; without one, the other control
+   wins, because the player had it there before there were tricks. Pause always stays */
+const isTrick = (n) => n === 'flip' || /^t\d$/.test(n);
+
+function freeKeys(map, none, set) {
+  for (let a in map)
+    for (let b in map) {
+      if (a === b || map[a] === none || map[a] !== map[b] || !isTrick(a)) continue;
+      map[set === a && b !== 'pause' ? b : a] = none;
+    }
+}
+
 /* Keys are on or off, so they ease in and out like a wrist and a finger do. Tap them to feather the throttle and brakes.
    Front brake on the keys stops short of the point where the back wheel lifts on the flat; a trigger has the full range. */
 const HANDS = { thrOn: 3.4, thrOff: 10, brkOn: 3.6, brkOff: 12, front: 0.45, rear: 0.55 };
@@ -11575,7 +11618,7 @@ class Input {
     this.hit.clear();
   }
   label(n) {
-    return this.last === 'pad' ? GLYPH[this.kind][this.pads[n]] : keyName(this.keys[n] || '');
+    return this.last === 'pad' ? GLYPH[this.kind][this.pads[n]] ?? 'None' : keyName(this.keys[n] || '');
   }
 }
 /* The race itself: starting, riding, crashes, cameras */
@@ -11778,6 +11821,8 @@ class Game {
       (i.dz = s.dz),
       Object.assign(i.keys, store.get('keys', {})),
       Object.assign(i.pads, store.get('pads', {})),
+      freeKeys(i.keys, 'None'),
+      freeKeys(i.pads, -1),
       this.quality !== s.q &&
         ((s[this.software ? 'softwareQuality' : 'gpuQuality'] = s.q),
         (this.quality = s.q),
@@ -13060,7 +13105,7 @@ class Net {
     if (down) { if (!s.crashed) { this.snap(q, d); s.crash(d[26]); } return; } if (s.crashed) { s.crashed = false; q.bk = null; s.ev.length = 0; q.rd.legL = q.rd.legR = 0; q.rd.pv = undefined; this.snap(q, d); }
     const age = clamp(g.T - d[0], 0, .4), gr = !!(f & 1), p = s.p, a = d[10] * age * .5, cs = Math.cos(a), sn = Math.sin(a), vx = d[4] * cs + d[6] * sn, vz = d[6] * cs - d[4] * sn, x = d[1] + vx * age, z = d[3] + vz * age; let y = d[2] + d[5] * age - (gr ? 0 : 4.9 * age * age); if (gr) y = t.h(x, z) + d[2] - t.h(d[1], d[3]); else y = Math.max(y, t.h(x, z) + HB - .25);
     const far = Math.hypot(x - p.x, y - p.y, z - p.z), k = 1 - Math.exp(-dt * 11), k2 = 1 - Math.exp(-dt * 14); if (far > 7) { p.x = x; p.y = y; p.z = z; s.yaw = d[7]; q.rd.pv = undefined; } else { p.x += vx * dt; p.z += vz * dt; if (!gr) p.y += (d[5] - 9.8 * age) * dt; p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.y += (y - p.y) * (gr ? 1 - Math.exp(-dt * 30) : k); }
-    s.v.x = vx; s.v.z = vz; s.v.y = d[5] - (gr ? 0 : 9.8 * age); s.yaw += wrapPi(d[7] + d[10] * age - s.yaw) * k2; s.pitch += wrapPi(d[8] - s.pitch) * k2; s.roll += wrapPi(d[9] - s.roll) * k2; s.r = d[10]; for (const [n, i] of [['delta', 11], ['lean', 12], ['leanY', 13], ['crouch', 14], ['steerV', 15]]) s[n] += (d[i] - s[n]) * k2; s.we += (d[16] * .10472 - s.we) * k; s.load = d[17];
+    s.v.x = vx; s.v.z = vz; s.v.y = d[5] - (gr ? 0 : 9.8 * age); s.yaw += wrapPi(d[7] + d[10] * age - s.yaw) * k2; s.pitch = wrapPi(s.pitch + wrapPi(d[8] - s.pitch) * k2); s.roll += wrapPi(d[9] - s.roll) * k2; s.r = d[10]; for (const [n, i] of [['delta', 11], ['lean', 12], ['leanY', 13], ['crouch', 14], ['steerV', 15]]) s[n] += (d[i] - s[n]) * k2; s.we += (d[16] * .10472 - s.we) * k; s.load = d[17];
     if (gr && !s.grounded && s.v.y < -1.5) g.puff(s, 4 + clamp(-s.v.y / 9, 0, 1) * 14, clamp(-s.v.y / 9, 0, 1)); s.grounded = gr; const tk = (f >> 5) & 15; if (TRICKS[tk]) { s.tk !== tk && (s.tk = tk, s.tu = 0); s.tu += (((f >> 9) & 31) / 31 - s.tu) * k2; } else s.tk = s.tu = 0; s.w.forEach((w, i) => { w.on = !!(f & (8 << i)); w.c += (d[19 + i] - w.c) * k2; w.om = Math.hypot(vx, vz) / RW * (i ? 1 + d[21] : 1); w.spin += w.om * dt; w.slip = i ? d[21] : 0; w.N = 900; w.cx = p.x + Math.sin(s.yaw) * w.x; w.cz = p.z + Math.cos(s.yaw) * w.x; w.cy = t.h(w.cx, w.cz); }); t.locate(p.x, p.z, s.loc); if (!gr) s.predict();
   }
   snap(q, d) { const s = q.s; Object.assign(s.p, { x: d[1], y: d[2], z: d[3] }); Object.assign(s.v, { x: d[4], y: d[5], z: d[6] }); s.yaw = d[7]; s.pitch = d[8]; s.roll = d[9]; s.grounded = !!(d[18] & 1); q.why = d[26]; }
@@ -13848,7 +13893,7 @@ ${
         ((el.textContent = 'Press a key'),
           (g.input.capture = {
             kb: (c) => {
-              ((g.input.keys[v] = c), store.set('keys', g.input.keys), this.opts());
+              ((g.input.keys[v] = c), freeKeys(g.input.keys, 'None', v), store.set('keys', g.input.keys), this.opts());
             },
           }));
         return;
@@ -13857,7 +13902,7 @@ ${
         ((el.textContent = 'Press a button'),
           (g.input.capture = {
             pad: (c) => {
-              ((g.input.pads[v] = c), store.set('pads', g.input.pads), this.opts());
+              ((g.input.pads[v] = c), freeKeys(g.input.pads, -1, v), store.set('pads', g.input.pads), this.opts());
             },
           }));
         return;
