@@ -2016,6 +2016,9 @@ const ENV = [
   [0.26, 0.219],
 ];
 
+/* slower than this, in m/s, counts as standing still: well under walking pace */
+const STILL = 0.5;
+
 const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1, tk: 0, flip: !1 });
 
 const LEAD = 1.5;
@@ -2618,7 +2621,10 @@ class Sim {
     let latA = latF / m,
       slide = sp2 > 3 ? wrapPi(Math.atan2(v.x, v.z) - this.yaw) : 0;
     if (((this.slide = slide), (this.latA = latA), Nt > 0)) {
-      ((this.r += (tyaw / 42) * dt), (this.r *= 1 - dt * (R.yaw + this.yd)), (this.yaw = wrapPi(this.yaw + this.r * dt)));
+      ((this.r += (tyaw / 42) * dt), (this.r *= 1 - dt * (R.yaw + this.yd)));
+      // standing still with a foot down and nobody touching the bars or the gas: the bike stays pointing where it is
+      A || sp2 > STILL || Math.abs(I.steer) > 0.01 || I.thr > 0.01 || (this.r *= smooth(STILL / 2, STILL, sp2));
+      this.yaw = wrapPi(this.yaw + this.r * dt);
       let eq = Math.atan2(latA, Math.max(5, ay / m + G)),
         face = onFace;
       this.setup += (clamp((I.raw ?? st) + this.lean * 0.7, -1, 1) * face - this.setup) * Math.min(1, dt * (face > 0.05 ? 6 : 4));
