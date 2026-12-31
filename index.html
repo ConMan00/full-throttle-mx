@@ -2006,7 +2006,7 @@ const ENV = [
   [0.26, 0.219],
 ];
 
-const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1 });
+const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1, tk: 0, flip: !1 });
 
 const LEAD = 1.5;
 
@@ -2188,6 +2188,9 @@ class Sim {
       (this.grounded = !0),
       (this.load = 0),
       (this.wh = 0),
+      (this.tk = this.tu = this.tuv = this.tHeld = this.tPeak = this.tFl = this.spun = 0),
+      (this.did = []),
+      (this.flipping = !1),
       (this.wg = 0), (this.sw = 1),
       (this.pT = this.pitch),
       (this.slide = 0),
@@ -2217,12 +2220,35 @@ class Sim {
   crash(why, sev = 1) {
     this.crashed || ((this.crashed = !0), this.ev.push({ t: 'crash', why, sev }));
   }
+  /* stretching a trick out and getting back on, see 48_tricks.js */
+  trickStep(dt, I) {
+    let fly = !this.grounded && this.air > 0.06,
+      T = TRICKS[this.tk];
+    if (!this.tk || this.tu < 0.04) {
+      if (fly && I.tk && I.tk !== this.tk) ((this.tk = I.tk), (this.tHeld = this.tPeak = this.tFl = 0), (T = TRICKS[this.tk]));
+      else if (this.tk && !(fly && I.tk) && this.tu < 0.002) this.tk = this.tu = this.tuv = 0;
+    }
+    if (this.tk) {
+      let out = fly && I.tk === this.tk,
+        w = out ? T.w : TRICK.back;
+      ((this.tuv += (w * w * ((out ? 1.02 : 0) - this.tu) - 2 * w * this.tuv) * dt), (this.tu += this.tuv * dt));
+      this.tu > 1 && ((this.tu = 1), (this.tuv = Math.min(0, this.tuv)));
+      this.tu < 0 && (this.tu = this.tuv = 0);
+      this.tPeak = Math.max(this.tPeak, this.tu);
+      this.tu > TRICK.done && (this.tHeld += dt);
+      this.flipping && this.tu > 0.5 && (this.tFl = 1);
+      if (this.tPeak > TRICK.done && this.tu < TRICK.off) (this.did.push({ id: this.tk, held: this.tHeld, flip: this.tFl }), (this.tPeak = this.tHeld = this.tFl = 0));
+    }
+    // on its back there is no landing it
+    let c = Math.cos(this.pitch);
+    c < 0.25 && !this.grounded && this.p.y - this.t.h(this.p.x, this.p.z) < 0.55 + Math.max(0, -c) * 0.75 && this.crash(this.spun > 1 ? 'Under-rotated' : 'Landed upside down', 1);
+  }
   predict() {
     let { p, v, t } = this,
       vh = Math.hypot(v.x, v.z),
       k = 0,
       hh = HB - 0.15;
-    for (k = 0.04; k < 3.4; k += 0.04) {
+    for (k = 0.04; k < 5; k += 0.04) {
       let x2 = p.x + v.x * k,
         z2 = p.z + v.z * k;
       if (p.y + v.y * k - 0.5 * G * k * k - hh < t.h(x2, z2)) break;
@@ -2499,7 +2525,15 @@ class Sim {
       A || !wr.on || this.q > 0 || (tp -= R.buck * this.q * smooth(2500, 6000, wr.N) * smooth(6, 11, sp2) * smooth(0.5, 0.25, rel));
     } else {
       let want = -this.leanY * R.spin,
-        auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
+        auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6)) * smooth(1.5, 0.9, Math.abs(this.pitch));
+      if (I.flip && !A) {
+        (this.air > 0.04 || this.flipping) && ((this.flipping = !0), (tp += Iy * TRICK.pull * (TRICK.flip - this.q)), (auto = 0));
+      } else if (this.flipping) {
+        // letting go only slows the flip down. Where it stops is up to the rider
+        ((tp -= Iy * TRICK.open * this.q), (auto = 0));
+        Math.abs(this.q) < 0.5 && Math.abs(this.pitch) < 0.9 && (this.flipping = !1);
+      }
+      this.spun += this.q * dt;
       ((this.pt -= dt),
         this.pt <= 0 && (this.predict(), (this.pt = 0.06)),
         (tp += Iy * (Math.abs(this.leanY) > 0.05 ? (A ? 6.5 : 4.5) * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
@@ -2569,6 +2603,8 @@ class Sim {
       (p.z += v.z * dt),
       (this.q = clamp(this.q + (tp / Iy) * dt, -7, 7)),
       (this.pitch += this.q * dt));
+    Math.abs(this.pitch) > Math.PI && (this.pitch = wrapPi(this.pitch));
+    A || this.trickStep(dt, I);
     let latA = latF / m,
       slide = sp2 > 3 ? wrapPi(Math.atan2(v.x, v.z) - this.yaw) : 0;
     if (((this.slide = slide), (this.latA = latA), Nt > 0)) {
@@ -2639,9 +2675,13 @@ class Sim {
           air: this.air,
           whip: this.maxW,
           rel,
+          did: this.did,
+          flips: Math.max(0, Math.round((this.spun - 0.9) / 6.2832 + 0.2)),
           dist: this.dist0 ? Math.hypot(p.x - this.dist0.x, p.z - this.dist0.z) : 0,
         }),
-          Math.abs(slide) > lim || Math.abs(this.roll) > lim + 0.1
+          this.tu > TRICK.off
+            ? this.crash('Still in the ' + TRICKS[this.tk].name, 1)
+            : Math.abs(slide) > lim || Math.abs(this.roll) > lim + 0.1
             ? this.crash('Landed sideways', 0.9)
             : rel < -R.nose
               ? this.crash('Nosedived', 1)
@@ -2649,7 +2689,10 @@ class Sim {
                 ? this.crash('Looped out', 1)
                 : vI > R.flat + (t.def.open ? 5 : 0) && this.crash('Landed flat', 1));
       }
-      ((this.air = 0),
+      ((this.spun = 0),
+        this.did.length && (this.did = []),
+        (this.flipping = !1),
+        (this.air = 0),
         (this.soak = Math.max(0, this.soak - dt / SOAK.time)),
         (this.airT = 0),
         (this.maxW = 0),
@@ -7799,17 +7842,18 @@ class RiderModel {
     let A = (this.a ||= { k: 0, p: b.pitch, r: b.roll, py: 0, br: 0, t: 0 });
     ((A.t += dt),
       (A.k += ((b.grounded ? 0 : 1) - A.k) * Math.min(1, dt * (b.grounded ? 9 : 4))),
-      (A.p += (b.pitch - A.p) * Math.min(1, dt * 4.5)),
+      (A.p = wrapPi(A.p + wrapPi(b.pitch - A.p) * Math.min(1, dt * 4.5))),
       (A.r += (b.roll - A.r) * Math.min(1, dt * 4)));
     let land = b.grounded ? 0 : smooth(0.42, 0.08, b.tl ?? 9),
       rise = b.grounded ? 0 : clamp(b.v.y / 7, -1, 1);
     ((A.br += (land - A.br) * Math.min(1, dt * 9)), (A.py += ((b.grounded ? 0 : 0.085) - A.py) * Math.min(1, dt * 5)));
-    let lagP = clamp(b.pitch - A.p, -0.5, 0.5),
+    let lagP = clamp(wrapPi(b.pitch - A.p), -0.5, 0.5),
       lagR = clamp(b.roll - A.r, -0.7, 0.7) * 0.35,
       sway = Math.sin(A.t * 2.3) * 0.01 * A.k,
       st = 1 - this.sit,
       air = A.k,
-      pit = b.pitch,
+      // past the point where the rider would lean with it, a flip takes them along as they are
+      pit = b.pitch * smooth(1.6, 0.8, Math.abs(b.pitch)) * (this.fp ? 1 - 0.7 * air : 1),
       gnd = b.grounded ? 1 : 0,
       acl = clamp(b.load * 0.22 + Math.max(0, this.gs) * 0.045, 0, 0.6) * gnd,
       brk = clamp(-this.gs * 0.11 - 0.15, 0, 1) * gnd,
@@ -7965,6 +8009,8 @@ class RiderModel {
         _c.set(sgn * lerp(0.18, 0.5, l) + wKnee * (wKnee * sgn > 0 ? 0.6 : 0.22), 0.25, 1),
         ik(h, f, TH, SHN, _c, kn));
     }
+    this.trickPose(b, dt);
+    this.tr.m = mat;
     for (let n of JN) j[n].applyMatrix4(mat);
     ((this.up = _e.setFromMatrixColumn(mat, 1).clone()), (this.fd = _e.setFromMatrixColumn(mat, 2).clone()), this.draw(b));
   }
@@ -8811,7 +8857,11 @@ RiderModel.prototype.drawGlb = function (b) {
       y = fr;
     if (this.fd) {
       let b2 = V3().subVectors(j.haL, j.haR).normalize();
+      let free = (b && !b.crashed && this.tr && this.tr['off' + s]) || 0,
+        x0 = V3().copy(x);
       (x.lerp(this.fd, 0.36), x.addScaledVector(b2, -x.dot(b2)).normalize(), (y = V3().crossVectors(x, b2)));
+      // a hand that let go of the bars follows its arm
+      free && (x.lerp(x0, free).normalize(), y.lerp(fr, free * 0.6));
     }
     let he = V3().copy(ha).addScaledVector(x, -0.05);
     (this.seg(v, he, _d.copy(he).add(x), y), poseCuff(this, s, v, ha, el));
@@ -8822,9 +8872,16 @@ RiderModel.prototype.drawGlb = function (b) {
     let y = b.yaw + (this.hy || 0);
     f.set(Math.sin(y), clamp(b.v.y * 0.02 - 0.1, -0.35, 0.2), Math.cos(y)).normalize();
   } else f.copy(fr);
+  let X = b && !b.crashed && this.tr?.m ? this.tr : null,
+    way = X ? Math.max(X.k, X.inv) : 0;
+  if (way) {
+    let l = X.k ? V3().copy(X.look) : V3(0, 0.12, 1);
+    f.lerp(l.transformDirection(X.m), way).normalize();
+  }
   let u = V3()
       .copy(up)
       .lerp(_d.set(0, 1, 0), 0.75)
+      .lerp(way ? _d.copy(X.up).multiplyScalar(X.k ? 1 : 0).add(_a.set(0, X.k ? 0 : 1, 0)).transformDirection(X.m) : _d, way)
       .normalize(),
     r = V3().crossVectors(u, f).normalize();
   (u.crossVectors(f, r),
@@ -9630,6 +9687,278 @@ function sewn(r, path, two = 0) {
     (r.setLineDash([3.4, 2.4]), (r.strokeStyle = 'rgba(235,235,240,.42)'), (r.lineWidth = 0.9), r.stroke(), r.restore());
   }
   r.restore();
+}
+/* Freestyle tricks. Hold the button in the air to stretch the trick out, let go to get back on the bike. Land while still off it and you crash.
+
+   A trick is a set of paths for the hips, neck, feet and hands, in metres in the bike's own space (x to the rider's left, y up from the ground, z forward).
+   They start from wherever the rider is at that moment (0) and end in the full trick (1). `both` is written for the left side and mirrored.
+   'on' keeps that hand on the bars or that foot on the peg */
+const TRICKS = [
+  null,
+  {
+    id: 'nac',
+    name: 'Nac-Nac',
+    pts: 300,
+    w: 10,
+    pel: [[0.5, 0.08, 1.33, -0.22], [1, 0.19, 1.24, -0.28]],
+    neck: [[1, 0.17, 1.66, 0.02]],
+    ftR: [[0.3, -0.32, 0.88, -0.6], [0.6, -0.06, 1.32, -0.98], [1, 0.52, 1.06, -1.0]],
+    knR: [[1, 0.3, -0.5, 0.6]],
+    toR: [[1, 0.5, -0.35, -0.6]],
+    look: [[1, 0.75, -0.12, 0.5]],
+  },
+  {
+    id: 'heel',
+    name: 'Heelclicker',
+    pts: 350,
+    w: 10,
+    pel: [[0.5, 0, 1.3, -0.24], [1, 0, 1.27, -0.18]],
+    neck: [[1, 0, 1.73, -0.02]],
+    both: {
+      ft: [[0.3, 0.44, 0.86, 0.04], [0.6, 0.6, 1.3, 0.3], [0.85, 0.36, 1.54, 0.55], [1, 0.05, 1.56, 0.56]],
+      kn: [[0.4, 1, 0.4, 0.3], [1, 1, 0.5, -0.1]],
+      to: [[0.6, 0.2, 0.5, 0.8], [1, -0.25, 0.75, 0.5]],
+    },
+    look: [[1, 0, -0.12, 1]],
+  },
+  {
+    id: 'superman',
+    name: 'Superman',
+    pts: 450,
+    w: 9.5,
+    pel: [[0.35, 0, 1.42, -0.42], [1, 0, 1.72, -0.8]],
+    neck: [[0.35, 0, 1.64, -0.04], [1, 0, 1.6, -0.31]],
+    both: {
+      ft: [[0.3, 0.24, 1.0, -0.58], [0.6, 0.2, 1.48, -1.2], [1, 0.1, 1.9, -1.62]],
+      kn: [[0.4, 0.4, -0.6, 0.5], [1, 0.2, -1, 0.2]],
+      to: [[0.4, 0, -0.6, -0.6], [1, 0, 0.1, -1]],
+    },
+    look: [[1, 0, -0.2, 1]],
+  },
+  {
+    id: 'grab',
+    name: 'Seat Grab Indian Air',
+    pts: 650,
+    w: 8.8,
+    pel: [[0.35, 0, 1.42, -0.42], [1, 0.04, 1.74, -0.82]],
+    neck: [[0.35, 0, 1.62, -0.06], [1, 0.02, 1.47, -0.38]],
+    both: {
+      ft: [[0.3, 0.24, 1.0, -0.58], [0.6, 0.24, 1.5, -1.2]],
+      kn: [[0.4, 0.4, -0.6, 0.5], [1, 0.5, -1, 0.2]],
+      to: [[0.4, 0, -0.6, -0.6], [1, 0, 0.1, -1]],
+    },
+    ftL: [[0.3, 0.24, 1.0, -0.58], [0.6, 0.24, 1.5, -1.2], [1, -0.17, 2.02, -1.56]],
+    ftR: [[0.3, -0.24, 1.0, -0.58], [0.6, -0.24, 1.5, -1.2], [1, 0.17, 1.86, -1.6]],
+    haR: [[0.45, 'on'], [0.72, -0.24, 1.08, -0.2], [1, -0.16, 0.99, -0.42]],
+    look: [[1, 0.1, -0.2, 1]],
+  },
+  {
+    id: 'cliff',
+    name: 'Cliffhanger',
+    pts: 700,
+    w: 8.6,
+    pel: [[0.35, 0, 1.24, -0.36], [0.6, 0, 1.45, -0.3], [1, 0, 1.92, -0.13]],
+    neck: [[0.35, 0, 1.66, -0.08], [0.6, 0, 1.9, -0.12], [1, 0, 2.41, -0.05]],
+    both: {
+      ft: [[0.25, 0.36, 0.8, 0.02], [0.45, 0.27, 1.05, 0.06], [0.6, 0.21, 1.1, 0.09], [1, 0.21, 1.1, 0.09]],
+      kn: [[0.3, 0.8, 0.3, 0.7], [1, 0.35, 0, 1]],
+      to: [[0.5, 0.1, 0.2, 1], [1, 0.05, 0.25, 1]],
+      ha: [[0.56, 'on'], [0.76, 0.46, 1.78, 0.16], [1, 0.56, 2.76, 0.02]],
+      el: [[0.6, 1, 0, -0.4], [1, 0.6, -0.4, -0.6]],
+    },
+    look: [[1, 0, -0.35, 1]],
+  },
+  {
+    id: 'hart',
+    name: 'Hart Attack',
+    pts: 800,
+    w: 8.6,
+    pel: [[0.4, 0, 1.47, -0.45], [1, 0.03, 1.83, -0.5]],
+    neck: [[0.4, 0, 1.58, -0.08], [1, 0.02, 1.36, -0.33]],
+    both: {
+      ft: [[0.32, 0.22, 1.12, -0.82], [0.68, 0.17, 2.0, -1.2], [1, 0.09, 2.67, -0.66]],
+      kn: [[0.4, 0.4, -0.6, 0.2], [1, 0.3, -0.2, -1]],
+      to: [[0.4, 0, -0.5, -0.7], [1, 0, 1, -0.15]],
+    },
+    haR: [[0.45, 'on'], [0.72, -0.24, 1.08, -0.2], [1, -0.16, 0.99, -0.42]],
+    look: [[1, 0, -0.1, 1]],
+  },
+  {
+    id: 'lazy',
+    name: 'Lazy Boy',
+    pts: 600,
+    w: 8.8,
+    pel: [[0.4, 0, 1.3, -0.24], [1, 0, 1.13, -0.16]],
+    neck: [[0.4, 0, 1.68, -0.2], [1, 0, 1.27, -0.64]],
+    both: {
+      ft: [[0.3, 0.36, 0.76, 0.14], [0.6, 0.34, 0.98, 0.46], [1, 0.2, 1.2, 0.64]],
+      kn: [[1, 0.35, 1, 0]],
+      to: [[1, 0.15, 0.9, 0.45]],
+      ha: [[0.4, 'on'], [0.66, 0.54, 1.5, -0.24], [1, 0.4, 1.36, -1.02]],
+      el: [[0.45, 0.9, -0.5, -0.5], [0.66, 0.4, -1, -0.3], [1, 0.7, -0.7, 0]],
+    },
+    look: [[1, 0, 0.5, 0.86]],
+  },
+  {
+    id: 'solid',
+    name: 'Rock Solid',
+    pts: 1000,
+    w: 8.2,
+    pel: [[0.3, 0, 1.42, -0.42], [0.6, 0, 1.72, -0.78], [1, 0, 2.06, -0.92]],
+    neck: [[0.3, 0, 1.64, -0.04], [0.6, 0, 1.6, -0.31], [1, 0, 1.92, -0.44]],
+    both: {
+      ft: [[0.26, 0.24, 1.0, -0.58], [0.45, 0.2, 1.48, -1.2], [0.62, 0.12, 1.86, -1.6], [1, 0.22, 2.2, -1.74]],
+      kn: [[0.4, 0.4, -0.6, 0.5], [1, 0.3, -1, 0.2]],
+      to: [[0.4, 0, -0.6, -0.6], [1, 0, 0.1, -1]],
+      ha: [[0.6, 'on'], [1, 0.72, 2.02, -0.3]],
+      el: [[0.6, 1, 0, -0.4], [1, 0.4, -0.5, -0.6]],
+    },
+    look: [[1, 0, -0.3, 1]],
+  },
+];
+
+for (let t of TRICKS)
+  if (t?.both) for (let k in t.both) ((t[k + 'L'] ||= t.both[k]), (t[k + 'R'] ||= t.both[k].map((q) => (q[1] === 'on' ? q : [q[0], -q[1], q[2], q[3]]))));
+
+/* how a trick feels, in the riding simulation */
+const TRICK = {
+  back: 10.5, // how quickly the rider gets back on
+  off: 0.3, // still this far off the bike at touchdown is a crash
+  done: 0.85, // stretched out this far, it counts
+  flip: 5, // rad/s of a backflip
+  pull: 8, // how quickly it winds up
+  open: 5, // and how quickly the rider slows it down by stretching out again
+};
+
+/* smooth path through the points of one track, starting at `o` */
+function trickPath(tr, u, o, out) {
+  let n = tr.length,
+    P = (i) => (i < 0 || tr[i][1] === 'on' ? o : _tp[i & 1].set(tr[i][1], tr[i][2], tr[i][3])),
+    U = (i) => (i < 0 ? 0 : tr[i][0]),
+    i = 0;
+  while (i < n - 1 && u > U(i)) i++;
+  if (u >= U(n - 1)) return out.copy(P(n - 1));
+  let c = ['x', 'y', 'z'],
+    h = U(i) - U(i - 1),
+    t = clamp((u - U(i - 1)) / h, 0, 1),
+    val = (k, a) => (k < 0 || tr[k][1] === 'on' ? o[a] : tr[k][c.indexOf(a) + 1]),
+    // speed at a point: none at either end or where it doesn't move on, else no faster than keeps it from swinging past
+    sl = (k, a) => {
+      if (k < 0 || k >= n - 1) return 0;
+      let d0 = (val(k, a) - val(k - 1, a)) / (U(k) - U(k - 1)),
+        d1 = (val(k + 1, a) - val(k, a)) / (U(k + 1) - U(k));
+      return d0 * d1 <= 0 ? 0 : (2 * d0 * d1) / (d0 + d1);
+    };
+  let r = {};
+  for (let a of c) {
+    let t2 = t * t,
+      t3 = t2 * t;
+    r[a] = (2 * t3 - 3 * t2 + 1) * val(i - 1, a) + (t3 - 2 * t2 + t) * h * sl(i - 1, a) + (3 * t2 - 2 * t3) * val(i, a) + (t3 - t2) * h * sl(i, a);
+  }
+  return out.set(r.x, r.y, r.z);
+}
+const _tp = [V3(), V3()];
+
+/* takes the riding pose, still in the bike's space, and moves it into the trick */
+RiderModel.prototype.trickPose = function (b, dt) {
+  let T = TRICKS[b.tk || 0],
+    u = clamp(b.tu || 0, 0, 1),
+    j = this.j,
+    X = (this.tr ||= { k: 0, offL: 0, offR: 0, look: V3(0, 0, 1), up: V3(0, 1, 0), t: 0, inv: 0 });
+  X.k = X.offL = X.offR = 0;
+  // upside down in a flip the head goes round with the bike
+  X.inv = b.grounded ? 0 : smooth(0.5, 1.1, Math.abs(wrapPi(b.pitch)));
+  if (!T || u < 0.002) return;
+  X.t += dt;
+  let k = smooth(0, 0.3, u),
+    O = HY,
+    hold = smooth(0.7, 1, u),
+    o = V3(),
+    at = (tr, base) => {
+      o.copy(base);
+      o.y -= O;
+      let v = trickPath(tr, u, o, V3());
+      return ((v.y += O), v);
+    },
+    // hanging in the wind nobody is quite still
+    wave = (f, p, a) => Math.sin(X.t * f + p) * a * hold,
+    bar = { L: j.haL.clone(), R: j.haR.clone() },
+    peg = { L: j.ftL.clone(), R: j.ftR.clone() },
+    pel = at(T.pel, j.pel),
+    neck = at(T.neck, j.neck),
+    toe = { L: j.toL.clone().sub(j.ftL), R: j.toR.clone().sub(j.ftR) },
+    hold2 = {},
+    move = (v, w) => {
+      (pel.addScaledVector(v, w), neck.addScaledVector(v, w));
+    };
+  ((pel.y += wave(2.3, 0, 0.012)), (pel.x += wave(1.7, 1, 0.012)));
+  for (let s of ['L', 'R']) {
+    T['ft' + s] && j['ft' + s].copy(at(T['ft' + s], peg[s])).add(o.set(wave(3.1, s === 'L' ? 0 : 2.1, 0.014), wave(3.7, s === 'L' ? 1 : 2.6, 0.02), 0).multiplyScalar(T.id === 'cliff' ? 0 : 1));
+    T['ha' + s] && j['ha' + s].copy(at(T['ha' + s], bar[s]));
+    hold2['ha' + s] = 1 - smooth(0.01, 0.32, j['ha' + s].distanceTo(bar[s]));
+    hold2['ft' + s] = 1 - smooth(0.01, 0.12, j['ft' + s].distanceTo(peg[s]));
+    X['off' + s] = smooth(0.01, 0.14, j['ha' + s].distanceTo(bar[s]));
+  }
+  /* the back keeps its length, and hands that hold on hold the body back. Feet still on their peg do too */
+  let side = V3(),
+    up = V3(),
+    sh = { L: V3(), R: V3() },
+    hi = { L: V3(), R: V3() },
+    build = () => {
+      (up.copy(neck).sub(pel).normalize(), neck.copy(pel).addScaledVector(up, TOR));
+      (side.copy(j.shL).sub(j.shR).normalize().lerp(o.set(1, 0, 0), k), side.addScaledVector(up, -side.dot(up)).normalize());
+      for (let [s, g] of [['L', 1], ['R', -1]]) {
+        sh[s].copy(neck).lerp(pel, 0.13).addScaledVector(side, g * 0.185);
+        hi[s].copy(pel).addScaledVector(side, g * 0.09).addScaledVector(up, -0.02);
+      }
+    };
+  let v = V3();
+  for (let i = 0; i < 10; i++) {
+    build();
+    for (let s of ['L', 'R']) {
+      let d = sh[s].distanceTo(j['ha' + s]) - (UA + FA) * 0.985;
+      d > 0 && hold2['ha' + s] > 0 && move(v.copy(j['ha' + s]).sub(sh[s]).setLength(d * hold2['ha' + s]), 0.6);
+      d = hi[s].distanceTo(j['ft' + s]) - (TH + SHN) * 0.985;
+      d > 0 && hold2['ft' + s] > 0 && move(v.copy(j['ft' + s]).sub(hi[s]).setLength(d * hold2['ft' + s]), 0.6);
+    }
+  }
+  build();
+  let b0 = smooth(0, 0.12, u);
+  (j.pel.lerp(pel, b0), j.neck.lerp(neck, b0));
+  for (let s of ['L', 'R']) {
+    let g = s === 'L' ? 1 : -1;
+    (j['sh' + s].lerp(sh[s], b0), j['hi' + s].lerp(hi[s], b0));
+    // free hands and feet go only as far as the arm or leg is long
+    for (let [a, c, l] of [['sh', 'ha', UA + FA], ['hi', 'ft', TH + SHN]]) {
+      let p = j[c + s];
+      (v.copy(p).sub(j[a + s]), v.length() > l * 0.985 && p.copy(j[a + s]).add(v.setLength(l * 0.985)));
+    }
+    let kp = V3(g * 0.18, 0.25, 1),
+      ep = V3(g * 1.2, 0.48, -0.4);
+    T['kn' + s] && trickPath(T['kn' + s], u, V3().copy(kp), kp);
+    T['el' + s] && trickPath(T['el' + s], u, V3().copy(ep), ep);
+    ik(j['hi' + s], j['ft' + s], TH, SHN, kp, j['kn' + s]);
+    this.fp || ik(j['sh' + s], _b.copy(j['ha' + s]), UA, FA, ep, j['el' + s]);
+    let l = toe[s].length();
+    T['to' + s] && trickPath(T['to' + s], u, V3().copy(toe[s]).normalize(), toe[s]);
+    j['to' + s].copy(j['ft' + s]).add(toe[s].setLength(l));
+  }
+  /* the head looks where the trick says and sits on a neck that bends that way */
+  X.k = k;
+  trickPath(T.look, u, V3(0, -0.1, 1), X.look).normalize();
+  X.up.set(0, 1, 0).addScaledVector(X.look, -X.look.y).normalize();
+  v.copy(up).multiplyScalar(0.7).addScaledVector(X.up, 0.45).addScaledVector(X.look, 0.25).setLength(NECK.long);
+  j.head.lerp(v.add(j.neck), k);
+};
+
+/* the trick a rider has just landed, as words and points */
+function trickScore(did, flips) {
+  let names = did.map((d) => TRICKS[d.id].name),
+    pts = did.reduce((n, d) => n + TRICKS[d.id].pts * (1 + Math.min(d.held, 1.5) * 0.6) * (d.flip ? 1.5 : 1), 0),
+    fl = ['', 'Backflip', 'Double Backflip', 'Triple Backflip'][Math.min(flips, 3)];
+  flips && (pts += [0, 900, 3500, 9000][Math.min(flips, 3)]);
+  names.length > 1 && (pts *= 1 + 0.25 * (names.length - 1));
+  return { name: [names.join(' + '), fl].filter(Boolean).join(' '), pts: Math.round(pts / 10) * 10 };
 }
 /* Engine sound, made live instead of played from clips. No recordings are included.
    Each bike is a small working engine built from the numbers of the real bike it is modelled on: bore, stroke, compression, valve or port timing, header or expansion chamber, muffler, airbox.
@@ -11017,6 +11346,15 @@ const KEYS = {
   down: ['KeyQ', 'Shift down'],
   cam: ['KeyC', 'Camera'],
   reset: ['KeyR', 'Reset to track'],
+  t1: ['Digit1', 'Nac-Nac (hold in the air)'],
+  t2: ['Digit2', 'Heelclicker (hold in the air)'],
+  t3: ['Digit3', 'Superman (hold in the air)'],
+  t4: ['Digit4', 'Seat Grab Indian Air (hold in the air)'],
+  t5: ['Digit5', 'Cliffhanger (hold in the air)'],
+  t6: ['Digit6', 'Hart Attack (hold in the air)'],
+  t7: ['Digit7', 'Lazy Boy (hold in the air)'],
+  t8: ['Digit8', 'Rock Solid (hold in the air)'],
+  flip: ['KeyX', 'Backflip (hold in the air)'],
   look: ['KeyV', 'Look back'],
   pause: ['Escape', 'Pause'],
 };
@@ -11031,6 +11369,11 @@ const PADS = {
   down: [2, 'Shift down'],
   cam: [3, 'Camera'],
   reset: [8, 'Reset to track'],
+  t1: [12, 'Nac-Nac in the air, Cliffhanger with the clutch held'],
+  t2: [15, 'Heelclicker in the air, Hart Attack with the clutch held'],
+  t3: [13, 'Superman in the air, Lazy Boy with the clutch held'],
+  t4: [14, 'Seat Grab Indian Air in the air, Rock Solid with the clutch held'],
+  flip: [10, 'Backflip (hold in the air)'],
   look: [11, 'Look back'],
   pause: [9, 'Pause'],
 };
@@ -11197,6 +11540,8 @@ class Input {
       (I.bx = clamp(this.bx + (m ? this.mx : 0), -1, 1)),
       (I.by = clamp(this.by + (m ? this.my : 0), -1, 1)),
       (I.pre = !!k('pre')),
+      (I.flip = !!k('flip')),
+      (I.tk = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => k('t' + i)) || 0),
       (I.clutch = Math.max(k('clutch'), m && this.mb & 1 ? 1 : 0)),
       P)
     ) {
@@ -11206,11 +11551,17 @@ class Input {
         (I.rb = Math.max(I.rb, b('rb'))),
         (I.clutch = Math.max(I.clutch, b('clutch'))),
         (I.pre = I.pre || b('pre') > 0.5),
+        (I.flip = I.flip || b('flip') > 0.5),
+        (I.tk ||= this.padTrick([1, 2, 3, 4].find((i) => b('t' + i) > 0.5) || 0, b('clutch') > 0.5)),
         (I.steer = clamp(I.steer + this.dead(P.ax[0]), -1, 1)),
         (I.bx = clamp(I.bx + this.dead(P.ax[2]), -1, 1)),
         (I.by = clamp(I.by - this.dead(P.ax[3]), -1, 1)));
     }
     return (this.pressed('up') && (I.up = !0), this.pressed('down') && (I.down = !0), I);
+  }
+  /* four buttons, eight tricks: with the clutch held it is the other one. Which of the two is settled when the button goes down */
+  padTrick(i, other) {
+    return (this.pt = !i ? 0 : this.pt && (this.pt - 1) % 4 === i - 1 ? this.pt : i + (other ? 4 : 0));
   }
   rumble(a, b, ms) {
     if (!(!this.rumbleOn || !this.P || this.last !== 'pad'))
@@ -12093,7 +12444,9 @@ class Game {
             !s.crashed && !q.fin))
         ) {
           let a = Math.round(e.dist) + ' m';
-          if (e.whip > 0.55) {
+          let tr = e.did?.length || e.flips ? trickScore(e.did, e.flips) : null;
+          if (tr) this.trick(tr.name, a + ' · ' + e.air.toFixed(2) + ' s', tr.pts + (e.whip > 0.55 ? Math.round(e.whip * 900) : 0));
+          else if (e.whip > 0.55) {
             let pt = Math.round(e.whip * 90);
             this.trick(e.whip > 1.05 ? 'Huge whip' : 'Whip', a + ' · ' + e.air.toFixed(2) + ' s', pt * 10);
           } else
@@ -12443,7 +12796,16 @@ class Game {
       dt > 0 && ((this.cr += (clamp(wrapPi(head - this.ch) / dt, -3.5, 3.5) * (g ? 0.62 : 0.2) - this.cr) * (1 - Math.exp(-dt * 7))), (this.ch = head));
       for (let i = 0; i < n; i++) ((this.cv += (w * w * wrapPi(head - this.cy) - 2 * w * (this.cv - this.cr)) * h), (this.cy += this.cv * h));
     }
-    let hd = this.cy + (look ? Math.PI : 0);
+    /* a trick is worth seeing: the chase view drifts out to the side while one is on, and is back behind the bike for the landing */
+    {
+      let on = !s.grounded && !s.crashed && s.tl > 0.4 && (s.tu > 0.15 || Math.abs(s.pitch) > 1),
+        n = Math.ceil(dt * 120),
+        h = dt / (n || 1);
+      this.tc ||= [0, 0];
+      for (let i = 0, w = on ? 4 : 5.5; i < n; i++) ((this.tc[1] += (w * w * ((on ? 1 : 0) - this.tc[0]) - 2 * w * this.tc[1]) * h), (this.tc[0] += this.tc[1] * h));
+    }
+    let tc = mode === 3 ? 0 : this.tc[0],
+      hd = this.cy + (look ? Math.PI : 0) + tc * 0.75;
     if (
       ((q.rd.mHead.visible = !0),
       q.rd.mNeck && (q.rd.mNeck.visible = !0),
@@ -12475,7 +12837,7 @@ class Game {
         (c.position.y = Math.max(c.position.y, t.h(c.position.x, c.position.z) + 0.4)),
         _q.setFromEuler(
           (this.fe ||= new THREE.Euler()).set(
-            s.pitch * lerp(0.62, 0.8, air) - 0.4,
+            s.pitch * lerp(lerp(0.62, 0.8, air), 1, smooth(0.5, 1.2, Math.abs(s.pitch))) - 0.4,
             s.yaw + Math.PI + (look ? Math.PI : 0) + into,
             -s.roll * lerp(0.32, 0.5, air),
             'YXZ',
@@ -12492,7 +12854,7 @@ class Game {
           [7.2, 3, 2.6, 52],
           [4.5, 1.55, 3.2, 60],
         ][mode],
-        d = D + clamp(sp * 0.012, 0, 0.39),
+        d = D + clamp(sp * 0.012, 0, 0.39) + tc * 0.9,
         w = _a.set(tgt.x - Math.sin(hd) * d, tgt.y + H, tgt.z - Math.cos(hd) * d),
         pk = clamp(v.y * 0.055, -0.55, 0.5);
       ((w.y -= pk * d * 0.55), (w.y = Math.max(w.y, t.h(w.x, w.z) + 0.75)), this.camP || (this.camP = w.clone()));
@@ -12506,9 +12868,9 @@ class Game {
         c.position.copy(this.camP),
         (this.cl ||= V3()));
       let l = _b.set(
-        tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1),
+        tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1 - tc * 0.7),
         tgt.y + (s.crashed ? 0.1 : 0.27),
-        tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1),
+        tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1 - tc * 0.7),
       );
       (c.up.set(0, 1, 0), c.lookAt(l), c.rotateZ(clamp(-s.roll * 0.09, -0.09, 0.09) * (s.crashed ? 0 : 1)));
     }
@@ -12688,7 +13050,7 @@ class Net {
   clock(T) { this.t0 = performance.now() - T * 1000; for (const q of this.g.R) q.seen = performance.now(); }
   get T() { return this.t0 == null ? null : (performance.now() - this.t0) / 1000; }
   /* one rider as a short list of numbers */
-  pack(q) { const s = q.s, r = (v, k = 100) => Math.round((v || 0) * k) / k, c = s.crashed; return [r(this.g.T, 1000), r(s.p.x), r(s.p.y), r(s.p.z), r(s.v.x), r(s.v.y), r(s.v.z), r(s.yaw, 1000), r(s.pitch, 1000), r(s.roll, 1000), r(s.r), r(s.delta, 1000), r(s.lean), r(s.leanY), r(s.crouch), r(s.steerV), Math.round(s.rpm), r(s.load), (s.grounded ? 1 : 0) + (c ? 2 : 0) + (q.ghost > 0 ? 4 : 0) + (s.w[0].on ? 8 : 0) + (s.w[1].on ? 16 : 0), r(s.w[0].c, 1000), r(s.w[1].c, 1000), r(s.w[1].slip), r(q.dist), q.lap, r(q.fin, 1000), r(q.laps.length ? Math.min(...q.laps) : 0, 1000), c ? String(q.why || 'Crash').slice(0, 24) : '']; }
+  pack(q) { const s = q.s, r = (v, k = 100) => Math.round((v || 0) * k) / k, c = s.crashed; return [r(this.g.T, 1000), r(s.p.x), r(s.p.y), r(s.p.z), r(s.v.x), r(s.v.y), r(s.v.z), r(s.yaw, 1000), r(s.pitch, 1000), r(s.roll, 1000), r(s.r), r(s.delta, 1000), r(s.lean), r(s.leanY), r(s.crouch), r(s.steerV), Math.round(s.rpm), r(s.load), (s.grounded ? 1 : 0) + (c ? 2 : 0) + (q.ghost > 0 ? 4 : 0) + (s.w[0].on ? 8 : 0) + (s.w[1].on ? 16 : 0) + (s.tk || 0) * 32 + Math.round(clamp(s.tu || 0, 0, 1) * 31) * 512, r(s.w[0].c, 1000), r(s.w[1].c, 1000), r(s.w[1].slip), r(q.dist), q.lap, r(q.fin, 1000), r(q.laps.length ? Math.min(...q.laps) : 0, 1000), c ? String(q.why || 'Crash').slice(0, 24) : '']; }
   state(m) { const d = m.d; if (m.n !== this.n || !Array.isArray(d) || d.length !== 27) return null; for (let i = 0; i < 26; i++) if (typeof d[i] !== 'number' || !isFinite(d[i]) || Math.abs(d[i]) > 1e5) return null; d[26] = String(d[26]).slice(0, 24); return d; }
   take(id, d) { const o = this.buf?.get(id); if (!this.buf || (o && d[0] < o[0])) return; this.buf.set(id, d); const q = this.g.R.find(x => x.id === id && x.net); if (q) q.seen = performance.now(); }
   tick() { const now = performance.now(), g = this.g; if (now - this.last < 45 || !this.inRace) return; this.last = now; if (this.host) { const a = g.R.filter(q => !q.net).map(q => [q.id, ...this.pack(q)]); for (const p of this.players) if (p.c && p.st !== 'room' && !this.busy(p.c)) this.put(p.c, { t: 's', n: this.n, a }); } else if (!this.busy(this.up)) this.send({ t: 's', n: this.n, d: this.pack(g.me) }); }
@@ -12699,7 +13061,7 @@ class Net {
     const age = clamp(g.T - d[0], 0, .4), gr = !!(f & 1), p = s.p, a = d[10] * age * .5, cs = Math.cos(a), sn = Math.sin(a), vx = d[4] * cs + d[6] * sn, vz = d[6] * cs - d[4] * sn, x = d[1] + vx * age, z = d[3] + vz * age; let y = d[2] + d[5] * age - (gr ? 0 : 4.9 * age * age); if (gr) y = t.h(x, z) + d[2] - t.h(d[1], d[3]); else y = Math.max(y, t.h(x, z) + HB - .25);
     const far = Math.hypot(x - p.x, y - p.y, z - p.z), k = 1 - Math.exp(-dt * 11), k2 = 1 - Math.exp(-dt * 14); if (far > 7) { p.x = x; p.y = y; p.z = z; s.yaw = d[7]; q.rd.pv = undefined; } else { p.x += vx * dt; p.z += vz * dt; if (!gr) p.y += (d[5] - 9.8 * age) * dt; p.x += (x - p.x) * k; p.z += (z - p.z) * k; p.y += (y - p.y) * (gr ? 1 - Math.exp(-dt * 30) : k); }
     s.v.x = vx; s.v.z = vz; s.v.y = d[5] - (gr ? 0 : 9.8 * age); s.yaw += wrapPi(d[7] + d[10] * age - s.yaw) * k2; s.pitch += wrapPi(d[8] - s.pitch) * k2; s.roll += wrapPi(d[9] - s.roll) * k2; s.r = d[10]; for (const [n, i] of [['delta', 11], ['lean', 12], ['leanY', 13], ['crouch', 14], ['steerV', 15]]) s[n] += (d[i] - s[n]) * k2; s.we += (d[16] * .10472 - s.we) * k; s.load = d[17];
-    if (gr && !s.grounded && s.v.y < -1.5) g.puff(s, 4 + clamp(-s.v.y / 9, 0, 1) * 14, clamp(-s.v.y / 9, 0, 1)); s.grounded = gr; s.w.forEach((w, i) => { w.on = !!(f & (8 << i)); w.c += (d[19 + i] - w.c) * k2; w.om = Math.hypot(vx, vz) / RW * (i ? 1 + d[21] : 1); w.spin += w.om * dt; w.slip = i ? d[21] : 0; w.N = 900; w.cx = p.x + Math.sin(s.yaw) * w.x; w.cz = p.z + Math.cos(s.yaw) * w.x; w.cy = t.h(w.cx, w.cz); }); t.locate(p.x, p.z, s.loc); if (!gr) s.predict();
+    if (gr && !s.grounded && s.v.y < -1.5) g.puff(s, 4 + clamp(-s.v.y / 9, 0, 1) * 14, clamp(-s.v.y / 9, 0, 1)); s.grounded = gr; const tk = (f >> 5) & 15; if (TRICKS[tk]) { s.tk !== tk && (s.tk = tk, s.tu = 0); s.tu += (((f >> 9) & 31) / 31 - s.tu) * k2; } else s.tk = s.tu = 0; s.w.forEach((w, i) => { w.on = !!(f & (8 << i)); w.c += (d[19 + i] - w.c) * k2; w.om = Math.hypot(vx, vz) / RW * (i ? 1 + d[21] : 1); w.spin += w.om * dt; w.slip = i ? d[21] : 0; w.N = 900; w.cx = p.x + Math.sin(s.yaw) * w.x; w.cz = p.z + Math.cos(s.yaw) * w.x; w.cy = t.h(w.cx, w.cz); }); t.locate(p.x, p.z, s.loc); if (!gr) s.predict();
   }
   snap(q, d) { const s = q.s; Object.assign(s.p, { x: d[1], y: d[2], z: d[3] }); Object.assign(s.v, { x: d[4], y: d[5], z: d[6] }); s.yaw = d[7]; s.pitch = d[8]; s.roll = d[9]; s.grounded = !!(d[18] & 1); q.why = d[26]; }
 }
@@ -13559,7 +13921,7 @@ ${
     let L = (n) => `<kbd>${esc(i.label(n))}</kbd>`,
       pad = i.last === 'pad';
     (($('#tips').innerHTML =
-      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
+      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${pad ? '<kbd>D-pad</kbd>' : '<kbd>1</kbd> to <kbd>8</kbd>'} tricks &nbsp; ${L('flip')} backflip &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
       ($('#tips').hidden = !1),
       clearTimeout(this.tipT),
       (this.tipT = setTimeout(() => {
@@ -13605,7 +13967,7 @@ ${
     let T = Math.max(0, g.T),
       A = !s.crashed && !s.grounded && s.air > 0.22;
     (($('#air').hidden = !A),
-      A && tx('#air b', s.air.toFixed(2) + ' s  /  ' + Math.round((Math.abs(s.roll) * 180) / Math.PI) + '°'),
+      A && tx('#air b', (s.tu > 0.2 && TRICKS[s.tk] ? TRICKS[s.tk].name + '  /  ' : s.spun > 1.5 ? 'Backflip  /  ' : '') + s.air.toFixed(2) + ' s  /  ' + Math.round((Math.abs(s.roll) * 180) / Math.PI) + '°'),
       tx('#spd', s.crashed ? '0' : String(Math.round(Math.hypot(s.v.x, s.v.y, s.v.z) * (g.set.units === 'mph' ? 2.237 : 3.6)))),
       tx('#unit', g.set.units === 'mph' ? 'mph' : 'km/h'),
       tx('#gear', s.spec.ratios.length > 1 ? String(s.gear + 1) : 'E'));

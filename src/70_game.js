@@ -864,7 +864,9 @@ class Game {
             !s.crashed && !q.fin))
         ) {
           let a = Math.round(e.dist) + ' m';
-          if (e.whip > 0.55) {
+          let tr = e.did?.length || e.flips ? trickScore(e.did, e.flips) : null;
+          if (tr) this.trick(tr.name, a + ' · ' + e.air.toFixed(2) + ' s', tr.pts + (e.whip > 0.55 ? Math.round(e.whip * 900) : 0));
+          else if (e.whip > 0.55) {
             let pt = Math.round(e.whip * 90);
             this.trick(e.whip > 1.05 ? 'Huge whip' : 'Whip', a + ' · ' + e.air.toFixed(2) + ' s', pt * 10);
           } else
@@ -1214,7 +1216,16 @@ class Game {
       dt > 0 && ((this.cr += (clamp(wrapPi(head - this.ch) / dt, -3.5, 3.5) * (g ? 0.62 : 0.2) - this.cr) * (1 - Math.exp(-dt * 7))), (this.ch = head));
       for (let i = 0; i < n; i++) ((this.cv += (w * w * wrapPi(head - this.cy) - 2 * w * (this.cv - this.cr)) * h), (this.cy += this.cv * h));
     }
-    let hd = this.cy + (look ? Math.PI : 0);
+    /* a trick is worth seeing: the chase view drifts out to the side while one is on, and is back behind the bike for the landing */
+    {
+      let on = !s.grounded && !s.crashed && s.tl > 0.4 && (s.tu > 0.15 || Math.abs(s.pitch) > 1),
+        n = Math.ceil(dt * 120),
+        h = dt / (n || 1);
+      this.tc ||= [0, 0];
+      for (let i = 0, w = on ? 4 : 5.5; i < n; i++) ((this.tc[1] += (w * w * ((on ? 1 : 0) - this.tc[0]) - 2 * w * this.tc[1]) * h), (this.tc[0] += this.tc[1] * h));
+    }
+    let tc = mode === 3 ? 0 : this.tc[0],
+      hd = this.cy + (look ? Math.PI : 0) + tc * 0.75;
     if (
       ((q.rd.mHead.visible = !0),
       q.rd.mNeck && (q.rd.mNeck.visible = !0),
@@ -1246,7 +1257,7 @@ class Game {
         (c.position.y = Math.max(c.position.y, t.h(c.position.x, c.position.z) + 0.4)),
         _q.setFromEuler(
           (this.fe ||= new THREE.Euler()).set(
-            s.pitch * lerp(0.62, 0.8, air) - 0.4,
+            s.pitch * lerp(lerp(0.62, 0.8, air), 1, smooth(0.5, 1.2, Math.abs(s.pitch))) - 0.4,
             s.yaw + Math.PI + (look ? Math.PI : 0) + into,
             -s.roll * lerp(0.32, 0.5, air),
             'YXZ',
@@ -1263,7 +1274,7 @@ class Game {
           [7.2, 3, 2.6, 52],
           [4.5, 1.55, 3.2, 60],
         ][mode],
-        d = D + clamp(sp * 0.012, 0, 0.39),
+        d = D + clamp(sp * 0.012, 0, 0.39) + tc * 0.9,
         w = _a.set(tgt.x - Math.sin(hd) * d, tgt.y + H, tgt.z - Math.cos(hd) * d),
         pk = clamp(v.y * 0.055, -0.55, 0.5);
       ((w.y -= pk * d * 0.55), (w.y = Math.max(w.y, t.h(w.x, w.z) + 0.75)), this.camP || (this.camP = w.clone()));
@@ -1277,9 +1288,9 @@ class Game {
         c.position.copy(this.camP),
         (this.cl ||= V3()));
       let l = _b.set(
-        tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1),
+        tgt.x + Math.sin(hd) * A * (s.crashed ? 0 : 1 - tc * 0.7),
         tgt.y + (s.crashed ? 0.1 : 0.27),
-        tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1),
+        tgt.z + Math.cos(hd) * A * (s.crashed ? 0 : 1 - tc * 0.7),
       );
       (c.up.set(0, 1, 0), c.lookAt(l), c.rotateZ(clamp(-s.roll * 0.09, -0.09, 0.09) * (s.crashed ? 0 : 1)));
     }

@@ -402,7 +402,7 @@ const ENV = [
   [0.26, 0.219],
 ];
 
-const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1 });
+const newInput = () => ({ thr: 0, fb: 0, rb: 0, clutch: 0, steer: 0, bx: 0, by: 0, pre: !1, up: !1, down: !1, tk: 0, flip: !1 });
 
 const LEAD = 1.5;
 
@@ -584,6 +584,9 @@ class Sim {
       (this.grounded = !0),
       (this.load = 0),
       (this.wh = 0),
+      (this.tk = this.tu = this.tuv = this.tHeld = this.tPeak = this.tFl = this.spun = 0),
+      (this.did = []),
+      (this.flipping = !1),
       (this.wg = 0), (this.sw = 1),
       (this.pT = this.pitch),
       (this.slide = 0),
@@ -613,12 +616,35 @@ class Sim {
   crash(why, sev = 1) {
     this.crashed || ((this.crashed = !0), this.ev.push({ t: 'crash', why, sev }));
   }
+  /* stretching a trick out and getting back on, see 48_tricks.js */
+  trickStep(dt, I) {
+    let fly = !this.grounded && this.air > 0.06,
+      T = TRICKS[this.tk];
+    if (!this.tk || this.tu < 0.04) {
+      if (fly && I.tk && I.tk !== this.tk) ((this.tk = I.tk), (this.tHeld = this.tPeak = this.tFl = 0), (T = TRICKS[this.tk]));
+      else if (this.tk && !(fly && I.tk) && this.tu < 0.002) this.tk = this.tu = this.tuv = 0;
+    }
+    if (this.tk) {
+      let out = fly && I.tk === this.tk,
+        w = out ? T.w : TRICK.back;
+      ((this.tuv += (w * w * ((out ? 1.02 : 0) - this.tu) - 2 * w * this.tuv) * dt), (this.tu += this.tuv * dt));
+      this.tu > 1 && ((this.tu = 1), (this.tuv = Math.min(0, this.tuv)));
+      this.tu < 0 && (this.tu = this.tuv = 0);
+      this.tPeak = Math.max(this.tPeak, this.tu);
+      this.tu > TRICK.done && (this.tHeld += dt);
+      this.flipping && this.tu > 0.5 && (this.tFl = 1);
+      if (this.tPeak > TRICK.done && this.tu < TRICK.off) (this.did.push({ id: this.tk, held: this.tHeld, flip: this.tFl }), (this.tPeak = this.tHeld = this.tFl = 0));
+    }
+    // on its back there is no landing it
+    let c = Math.cos(this.pitch);
+    c < 0.25 && !this.grounded && this.p.y - this.t.h(this.p.x, this.p.z) < 0.55 + Math.max(0, -c) * 0.75 && this.crash(this.spun > 1 ? 'Under-rotated' : 'Landed upside down', 1);
+  }
   predict() {
     let { p, v, t } = this,
       vh = Math.hypot(v.x, v.z),
       k = 0,
       hh = HB - 0.15;
-    for (k = 0.04; k < 3.4; k += 0.04) {
+    for (k = 0.04; k < 5; k += 0.04) {
       let x2 = p.x + v.x * k,
         z2 = p.z + v.z * k;
       if (p.y + v.y * k - 0.5 * G * k * k - hh < t.h(x2, z2)) break;
@@ -895,7 +921,15 @@ class Sim {
       A || !wr.on || this.q > 0 || (tp -= R.buck * this.q * smooth(2500, 6000, wr.N) * smooth(6, 11, sp2) * smooth(0.5, 0.25, rel));
     } else {
       let want = -this.leanY * R.spin,
-        auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6));
+        auto = R.float * (1 - Math.min(1, Math.abs(this.leanY) * 1.6)) * smooth(1.5, 0.9, Math.abs(this.pitch));
+      if (I.flip && !A) {
+        (this.air > 0.04 || this.flipping) && ((this.flipping = !0), (tp += Iy * TRICK.pull * (TRICK.flip - this.q)), (auto = 0));
+      } else if (this.flipping) {
+        // letting go only slows the flip down. Where it stops is up to the rider
+        ((tp -= Iy * TRICK.open * this.q), (auto = 0));
+        Math.abs(this.q) < 0.5 && Math.abs(this.pitch) < 0.9 && (this.flipping = !1);
+      }
+      this.spun += this.q * dt;
       ((this.pt -= dt),
         this.pt <= 0 && (this.predict(), (this.pt = 0.06)),
         (tp += Iy * (Math.abs(this.leanY) > 0.05 ? (A ? 6.5 : 4.5) * (want - this.q) * Math.min(1, Math.abs(this.leanY) * 2) : 0)));
@@ -965,6 +999,8 @@ class Sim {
       (p.z += v.z * dt),
       (this.q = clamp(this.q + (tp / Iy) * dt, -7, 7)),
       (this.pitch += this.q * dt));
+    Math.abs(this.pitch) > Math.PI && (this.pitch = wrapPi(this.pitch));
+    A || this.trickStep(dt, I);
     let latA = latF / m,
       slide = sp2 > 3 ? wrapPi(Math.atan2(v.x, v.z) - this.yaw) : 0;
     if (((this.slide = slide), (this.latA = latA), Nt > 0)) {
@@ -1035,9 +1071,13 @@ class Sim {
           air: this.air,
           whip: this.maxW,
           rel,
+          did: this.did,
+          flips: Math.max(0, Math.round((this.spun - 0.9) / 6.2832 + 0.2)),
           dist: this.dist0 ? Math.hypot(p.x - this.dist0.x, p.z - this.dist0.z) : 0,
         }),
-          Math.abs(slide) > lim || Math.abs(this.roll) > lim + 0.1
+          this.tu > TRICK.off
+            ? this.crash('Still in the ' + TRICKS[this.tk].name, 1)
+            : Math.abs(slide) > lim || Math.abs(this.roll) > lim + 0.1
             ? this.crash('Landed sideways', 0.9)
             : rel < -R.nose
               ? this.crash('Nosedived', 1)
@@ -1045,7 +1085,10 @@ class Sim {
                 ? this.crash('Looped out', 1)
                 : vI > R.flat + (t.def.open ? 5 : 0) && this.crash('Landed flat', 1));
       }
-      ((this.air = 0),
+      ((this.spun = 0),
+        this.did.length && (this.did = []),
+        (this.flipping = !1),
+        (this.air = 0),
         (this.soak = Math.max(0, this.soak - dt / SOAK.time)),
         (this.airT = 0),
         (this.maxW = 0),

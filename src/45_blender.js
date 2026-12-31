@@ -623,7 +623,11 @@ RiderModel.prototype.drawGlb = function (b) {
       y = fr;
     if (this.fd) {
       let b2 = V3().subVectors(j.haL, j.haR).normalize();
+      let free = (b && !b.crashed && this.tr && this.tr['off' + s]) || 0,
+        x0 = V3().copy(x);
       (x.lerp(this.fd, 0.36), x.addScaledVector(b2, -x.dot(b2)).normalize(), (y = V3().crossVectors(x, b2)));
+      // a hand that let go of the bars follows its arm
+      free && (x.lerp(x0, free).normalize(), y.lerp(fr, free * 0.6));
     }
     let he = V3().copy(ha).addScaledVector(x, -0.05);
     (this.seg(v, he, _d.copy(he).add(x), y), poseCuff(this, s, v, ha, el));
@@ -634,9 +638,16 @@ RiderModel.prototype.drawGlb = function (b) {
     let y = b.yaw + (this.hy || 0);
     f.set(Math.sin(y), clamp(b.v.y * 0.02 - 0.1, -0.35, 0.2), Math.cos(y)).normalize();
   } else f.copy(fr);
+  let X = b && !b.crashed && this.tr?.m ? this.tr : null,
+    way = X ? Math.max(X.k, X.inv) : 0;
+  if (way) {
+    let l = X.k ? V3().copy(X.look) : V3(0, 0.12, 1);
+    f.lerp(l.transformDirection(X.m), way).normalize();
+  }
   let u = V3()
       .copy(up)
       .lerp(_d.set(0, 1, 0), 0.75)
+      .lerp(way ? _d.copy(X.up).multiplyScalar(X.k ? 1 : 0).add(_a.set(0, X.k ? 0 : 1, 0)).transformDirection(X.m) : _d, way)
       .normalize(),
     r = V3().crossVectors(u, f).normalize();
   (u.crossVectors(f, r),

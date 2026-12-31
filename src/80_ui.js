@@ -761,7 +761,7 @@ ${
     let L = (n) => `<kbd>${esc(i.label(n))}</kbd>`,
       pad = i.last === 'pad';
     (($('#tips').innerHTML =
-      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
+      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${pad ? '<kbd>D-pad</kbd>' : '<kbd>1</kbd> to <kbd>8</kbd>'} tricks &nbsp; ${L('flip')} backflip &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
       ($('#tips').hidden = !1),
       clearTimeout(this.tipT),
       (this.tipT = setTimeout(() => {
@@ -807,7 +807,7 @@ ${
     let T = Math.max(0, g.T),
       A = !s.crashed && !s.grounded && s.air > 0.22;
     (($('#air').hidden = !A),
-      A && tx('#air b', s.air.toFixed(2) + ' s  /  ' + Math.round((Math.abs(s.roll) * 180) / Math.PI) + '°'),
+      A && tx('#air b', (s.tu > 0.2 && TRICKS[s.tk] ? TRICKS[s.tk].name + '  /  ' : s.spun > 1.5 ? 'Backflip  /  ' : '') + s.air.toFixed(2) + ' s  /  ' + Math.round((Math.abs(s.roll) * 180) / Math.PI) + '°'),
       tx('#spd', s.crashed ? '0' : String(Math.round(Math.hypot(s.v.x, s.v.y, s.v.z) * (g.set.units === 'mph' ? 2.237 : 3.6)))),
       tx('#unit', g.set.units === 'mph' ? 'mph' : 'km/h'),
       tx('#gear', s.spec.ratios.length > 1 ? String(s.gear + 1) : 'E'));

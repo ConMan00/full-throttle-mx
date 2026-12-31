@@ -1752,17 +1752,18 @@ class RiderModel {
     let A = (this.a ||= { k: 0, p: b.pitch, r: b.roll, py: 0, br: 0, t: 0 });
     ((A.t += dt),
       (A.k += ((b.grounded ? 0 : 1) - A.k) * Math.min(1, dt * (b.grounded ? 9 : 4))),
-      (A.p += (b.pitch - A.p) * Math.min(1, dt * 4.5)),
+      (A.p = wrapPi(A.p + wrapPi(b.pitch - A.p) * Math.min(1, dt * 4.5))),
       (A.r += (b.roll - A.r) * Math.min(1, dt * 4)));
     let land = b.grounded ? 0 : smooth(0.42, 0.08, b.tl ?? 9),
       rise = b.grounded ? 0 : clamp(b.v.y / 7, -1, 1);
     ((A.br += (land - A.br) * Math.min(1, dt * 9)), (A.py += ((b.grounded ? 0 : 0.085) - A.py) * Math.min(1, dt * 5)));
-    let lagP = clamp(b.pitch - A.p, -0.5, 0.5),
+    let lagP = clamp(wrapPi(b.pitch - A.p), -0.5, 0.5),
       lagR = clamp(b.roll - A.r, -0.7, 0.7) * 0.35,
       sway = Math.sin(A.t * 2.3) * 0.01 * A.k,
       st = 1 - this.sit,
       air = A.k,
-      pit = b.pitch,
+      // past the point where the rider would lean with it, a flip takes them along as they are
+      pit = b.pitch * smooth(1.6, 0.8, Math.abs(b.pitch)) * (this.fp ? 1 - 0.7 * air : 1),
       gnd = b.grounded ? 1 : 0,
       acl = clamp(b.load * 0.22 + Math.max(0, this.gs) * 0.045, 0, 0.6) * gnd,
       brk = clamp(-this.gs * 0.11 - 0.15, 0, 1) * gnd,
@@ -1918,6 +1919,8 @@ class RiderModel {
         _c.set(sgn * lerp(0.18, 0.5, l) + wKnee * (wKnee * sgn > 0 ? 0.6 : 0.22), 0.25, 1),
         ik(h, f, TH, SHN, _c, kn));
     }
+    this.trickPose(b, dt);
+    this.tr.m = mat;
     for (let n of JN) j[n].applyMatrix4(mat);
     ((this.up = _e.setFromMatrixColumn(mat, 1).clone()), (this.fd = _e.setFromMatrixColumn(mat, 2).clone()), this.draw(b));
   }

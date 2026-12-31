@@ -16,6 +16,15 @@ const KEYS = {
   down: ['KeyQ', 'Shift down'],
   cam: ['KeyC', 'Camera'],
   reset: ['KeyR', 'Reset to track'],
+  t1: ['Digit1', 'Nac-Nac (hold in the air)'],
+  t2: ['Digit2', 'Heelclicker (hold in the air)'],
+  t3: ['Digit3', 'Superman (hold in the air)'],
+  t4: ['Digit4', 'Seat Grab Indian Air (hold in the air)'],
+  t5: ['Digit5', 'Cliffhanger (hold in the air)'],
+  t6: ['Digit6', 'Hart Attack (hold in the air)'],
+  t7: ['Digit7', 'Lazy Boy (hold in the air)'],
+  t8: ['Digit8', 'Rock Solid (hold in the air)'],
+  flip: ['KeyX', 'Backflip (hold in the air)'],
   look: ['KeyV', 'Look back'],
   pause: ['Escape', 'Pause'],
 };
@@ -30,6 +39,11 @@ const PADS = {
   down: [2, 'Shift down'],
   cam: [3, 'Camera'],
   reset: [8, 'Reset to track'],
+  t1: [12, 'Nac-Nac in the air, Cliffhanger with the clutch held'],
+  t2: [15, 'Heelclicker in the air, Hart Attack with the clutch held'],
+  t3: [13, 'Superman in the air, Lazy Boy with the clutch held'],
+  t4: [14, 'Seat Grab Indian Air in the air, Rock Solid with the clutch held'],
+  flip: [10, 'Backflip (hold in the air)'],
   look: [11, 'Look back'],
   pause: [9, 'Pause'],
 };
@@ -196,6 +210,8 @@ class Input {
       (I.bx = clamp(this.bx + (m ? this.mx : 0), -1, 1)),
       (I.by = clamp(this.by + (m ? this.my : 0), -1, 1)),
       (I.pre = !!k('pre')),
+      (I.flip = !!k('flip')),
+      (I.tk = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => k('t' + i)) || 0),
       (I.clutch = Math.max(k('clutch'), m && this.mb & 1 ? 1 : 0)),
       P)
     ) {
@@ -205,11 +221,17 @@ class Input {
         (I.rb = Math.max(I.rb, b('rb'))),
         (I.clutch = Math.max(I.clutch, b('clutch'))),
         (I.pre = I.pre || b('pre') > 0.5),
+        (I.flip = I.flip || b('flip') > 0.5),
+        (I.tk ||= this.padTrick([1, 2, 3, 4].find((i) => b('t' + i) > 0.5) || 0, b('clutch') > 0.5)),
         (I.steer = clamp(I.steer + this.dead(P.ax[0]), -1, 1)),
         (I.bx = clamp(I.bx + this.dead(P.ax[2]), -1, 1)),
         (I.by = clamp(I.by - this.dead(P.ax[3]), -1, 1)));
     }
     return (this.pressed('up') && (I.up = !0), this.pressed('down') && (I.down = !0), I);
+  }
+  /* four buttons, eight tricks: with the clutch held it is the other one. Which of the two is settled when the button goes down */
+  padTrick(i, other) {
+    return (this.pt = !i ? 0 : this.pt && (this.pt - 1) % 4 === i - 1 ? this.pt : i + (other ? 4 : 0));
   }
   rumble(a, b, ms) {
     if (!(!this.rumbleOn || !this.P || this.last !== 'pad'))
