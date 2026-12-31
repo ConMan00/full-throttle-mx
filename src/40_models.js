@@ -1378,6 +1378,22 @@ const PERCH = { x: 0.6, z: -0.06, yaw: 0.12, bike: -1.03 };
 
 const ARM_ROOM = 0.24;
 
+/* a neck only bends so far: the head follows the chest, however hard the body twists in a whip */
+const NECK = { long: 0.172, side: 0.05, fore: 0.045, mid: -0.035 };
+
+function keepHead(j) {
+  let up = V3().copy(j.neck).sub(j.pel).normalize(),
+    sd = V3().copy(j.shL).sub(j.shR),
+    fr = V3().crossVectors(sd, up).normalize(),
+    o = V3().copy(j.head).sub(j.neck),
+    soft = (v, m) => m * Math.tanh(v / m);
+  sd.crossVectors(up, fr);
+  let a = soft(o.dot(sd), NECK.side),
+    c = NECK.mid + soft(o.dot(fr) - NECK.mid, NECK.fore),
+    b = Math.sqrt(NECK.long ** 2 - a * a - c * c);
+  j.head.copy(j.neck).addScaledVector(sd, a).addScaledVector(up, b).addScaledVector(fr, c);
+}
+
 class RiderModel {
   constructor(L, lod = 0) {
     ((this.g = new THREE.Group()), (this.j = {}));
@@ -1876,6 +1892,7 @@ class RiderModel {
       (_d.copy(j.neck).sub(j.pel).setLength(TOR).add(j.pel).sub(j.neck), j.neck.add(_d), j.head.add(_d), j.shL.addScaledVector(_d, 0.5), j.shR.addScaledVector(_d, 0.5));
     }
     (room(j.shL, j.haL, 0), room(j.shR, j.haR, 0));
+    keepHead(j);
     if (this.fp) {
       for (let [q, h, g] of [
         [j.shL, j.haL, 1],

@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5318554;
+const MODEL_BYTES = 5263134;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -585,6 +585,8 @@ RiderModel.prototype.buildGlb = function (L) {
   dressRider(this, L);
 };
 
+const NECK_BASE = 0.46;
+
 RiderModel.prototype.drawGlb = function (b) {
   swingCloth(this, b);
   let j = this.j,
@@ -593,6 +595,15 @@ RiderModel.prototype.drawGlb = function (b) {
       this.skel.bones.map((q) => q.matrixWorld),
     );
   for (let m of [this.mNeck, this.mBrace, this.mChest]) m && this.seg(m, j.pel, j.neck, fr);
+  if (this.mNeck && b) {
+    // the neck bends from its base inside the collar and always points up into the helmet
+    let n = this.mNeck,
+      base = V3().copy(j.pel).addScaledVector(up, NECK_BASE),
+      was = V3().copy(up).multiplyScalar(0.665 - NECK_BASE).addScaledVector(fr, -0.07).normalize(),
+      is = V3().copy(j.head).sub(base).normalize(),
+      q = _q.setFromUnitVectors(was, is);
+    (n.position.sub(base).applyQuaternion(q).add(base), n.quaternion.premultiply(q));
+  }
   for (let s of ['L', 'R']) {
     let el = V3().copy(j['el' + s]),
       ha = j['ha' + s],

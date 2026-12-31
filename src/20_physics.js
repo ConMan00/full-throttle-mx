@@ -409,13 +409,16 @@ const LEAD = 1.5;
 /* How the bike is ridden. There is one set of numbers for a person and one for the computer riders. A person gets no help:
    nothing steers, brakes, balances or lets off the throttle for them. The computer riders need a steady hand to follow a line. */
 const YOU = {
-  grip: 2.05, // how well the tyres bite
+  grip: 2.5, // how well the tyres bite
   back2: 0.2, // rad the back end hangs out when the gas is on in a turn, which points the bike round it
   stand: 0.6, // how far the bike is seen to lean for the turn it makes: wide tyres and a rider sitting tall need less
   tip: 1.35, // how quickly the bike drops into a lean
   ease: 2, // how softly the lean builds up and settles
-  drive: 0.44, // and how much of that is left for speeding up: dirt gives way under the knobs
-  cut: 0.25, // share of the drive a leaned over tyre loses
+  drive: 0.361, // and how much of that is left for speeding up: dirt gives way under the knobs
+  cut: 0.4, // share of the drive a leaned over tyre loses
+  cutLo: 0.08, // rad of lean where that starts, and where it counts in full
+  cutHi: 0.5,
+  edge: 0.5, // how much of its sideways hold the back tyre keeps while the gas spins it: side knobs dig in, so gas on doesn't push the bike wide
   steer: 26, // how fast the bars follow the hands
   cast: 1.5, // front wheel trail: a real fork turns itself into a slide a little
   hip: 130, // Nm the rider can twist the bike with
@@ -431,6 +434,7 @@ const YOU = {
   sitBack: 0.26, // m the hips slide back under full front brake
   steady: 3000, // the same while springing up out of a preload
   buck: 3500, // and when it is hit hard from below at speed
+  brace: 600, // and by the arms while the springs are still squashed from a landing
   kickLo: 0.03, // rad of ramp where that starts to count, and where it counts in full
   kickHi: 0.14,
   pull: 0.5, // share of a preload's push the arms balance by pulling on the bars, so springing up lifts the whole bike and not just the back
@@ -813,9 +817,11 @@ class Sim {
             s = Math.hypot(sx, sy2),
             f = s < 1 ? s * (2 - s) : 1 - 0.1 * smooth(1, 6, s),
             q = s > 1e-4 ? f / s : 2,
+            sa = Math.abs(sy2),
+            side = sa < 1 ? 2 - sa : (1 - 0.1 * smooth(1, 6, sa)) / sa,
             // a leaned over tyre has less left to push forward with
-            dr = R.drive * (A ? (this.push ?? 1) : 1 - R.cut * smooth(0.25, 0.8, Math.abs(this.tilt)));
-          ((Fl = muN * dr * sx * q), (Fs = -muN * sy2 * q));
+            dr = R.drive * (A ? (this.push ?? 1) : 1 - R.cut * smooth(R.cutLo, R.cutHi, Math.abs(this.tilt)));
+          ((Fl = muN * dr * sx * q), (Fs = -muN * sy2 * (A ? q : lerp(q, side, R.edge))));
           let stiff = (RW * RW * muN * dr * q) / 0.21 / den,
             Tb = rbk * 330 * clamp(w.om * 0.4, -1, 1);
           ((w.om += (dt * (Tc * g - Tb - Fl * RW)) / (Jw + dt * stiff + dt * rbk * 330 * 0.4 * (Math.abs(w.om) < 2.5 ? 1 : 0))),
@@ -884,6 +890,8 @@ class Sim {
       A || this.ext <= 0 || this.q < 0 || (tp -= R.steady * this.q);
       /* the back wheel slams into something at speed, like the last bit of a ramp it was flying over: legs and arms soak up the buck.
          Not when the front is way up, then it is welcome to come down */
+      /* still squashed from a landing, the arms are straight against the bars and keep the back from coming up */
+      A || this.q > 0 || (tp -= R.brace * this.q * soak);
       A || !wr.on || this.q > 0 || (tp -= R.buck * this.q * smooth(2500, 6000, wr.N) * smooth(6, 11, sp2) * smooth(0.5, 0.25, rel));
     } else {
       let want = -this.leanY * R.spin,
@@ -983,7 +991,7 @@ class Sim {
         go = a * room * (1 - land),
         far = R.whip * (this.spec.flick || 1) ** 0.5;
       // skipping over a bump mid-corner is not a jump: stay leaned over
-      let stay = this.tilt * 0.82 - this.roll,
+      let stay = (A ? this.tilt * 0.82 : this.tilt * 0.92 * R.stand) - this.roll,
         tail,
         k;
       if (A) {
