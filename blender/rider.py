@@ -347,8 +347,8 @@ def helmet():
     S=Skin([0,20,40,65,90,135,180],[
         (.1470,[.0004]*7),(.1420,[.050,.050,.048,.044,.042,.048,.054]),(.1240,[.096,.094,.088,.079,.075,.088,.100]),(.0930,[.128,.124,.114,.102,.098,.116,.135]),
         (.0540,[.147,.142,.130,.117,.113,.134,.158]),(.0100,[.155,.149,.136,.1245,.1205,.143,.170]),(-.0350,[.160,.153,.138,.1265,.1225,.1415,.1660]),
-        (-.0640,[.210,.182,.147,.1275,.1220,.1370,.1555]),(-.0880,[.2510,.2030,.1515,.1275,.1205,.1320,.1460]),
-        ([-.1160,-.1160,-.1150,-.1130,-.1110,-.1050,-.1030],[.2520,.2020,.1490,.1250,.1175,.1270,.1390]),([-.1430,-.1415,-.1375,-.1315,-.1260,-.1160,-.1130],[.2330,.1880,.1420,.1190,.1120,.1210,.1310])])
+        (-.0640,[.203,.178,.146,.1275,.1220,.1370,.1555]),(-.0880,[.2370,.1960,.1500,.1275,.1205,.1320,.1460]),
+        ([-.1160,-.1160,-.1150,-.1130,-.1110,-.1050,-.1030],[.2390,.1955,.1480,.1250,.1175,.1270,.1390]),([-.1430,-.1415,-.1375,-.1315,-.1260,-.1160,-.1130],[.2230,.1830,.1410,.1190,.1120,.1210,.1310])])
     # shell with a clean cut eye opening
     shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0500,0),(.05,.0520,0),(.086,.0470,0),(.106,.0290,0),(.113,-.002,0),(.108,-.031,0),(.088,-.0500,0),(.050,-.0570,0),(0,-.0550,0),(-.050,-.0570,0),(-.088,-.0500,0),(-.108,-.031,0),(-.113,-.002,0),(-.106,.0290,0),(-.086,.0470,0),(-.05,.0520,0)],5 if Q else 2,True)
     sc=bpy.context.scene; me=bpy.data.meshes.new('cut'); n=len(port); me.from_pydata([(p.x,p.y,z) for z in(.026,.34) for p in port],[],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]); me.update()
@@ -375,8 +375,7 @@ def helmet():
         if lip: raised(lambda u,v,o:f(lerp(-.10,1.10,u),lerp(-.28,1.28,v),o),10,8,G,'helmet',h=.0034,edge=.16)
         raised(f,8,6,G,mat_,h=(.0040 if lip else .0009),edge=.10,base=(.001 if lip else -.002))
     for s in(1,-1):
-        raised(lambda u,v,o:S.on(lerp(-.0860,-.0965,u)+(v-.5)*lerp(.0150,.0040,u),s*rad(lerp(25,56,u)),o),14,6,G,'black',h=.0010,edge=.10)
-        raised(lambda u,v,o:S.on(lerp(-.1150,-.1130,u)+(v-.5)*lerp(.0085,.0030,u),s*rad(lerp(24,47,u)),o),12,5,G,'black',h=.0010,edge=.10)
+        raised(lambda u,v,o:S.on(lerp(-.0900,-.0975,u)+(v-.5)*lerp(.0130,.0050,u),s*rad(lerp(37,60,u)),o),14,6,G,'black',h=.0010,edge=.10)
         # crown strakes with an intake at the front
         c=[(12,.118),(15,.133),(30,.1405),(120,.1395),(158,.127),(163,.108)]
         if Q:
@@ -399,7 +398,7 @@ def helmet():
     raised(lambda u,v,o:S.on(lerp(-.070,-.098,v)+0*u,rad(lerp(138,222,u)),o),20,8,G,'helmet',h=.0060,edge=.16); raised(lambda u,v,o:S.on(lerp(-.079,-.090,v),rad(lerp(156,204,u)),o),12,5,G,'black',h=.0068,edge=.12,base=.004)
     # mouth vent: a six sided opening with dark mesh, set in a painted frame
     hexw=lambda v:table([(0,8.0),(.34,15.5),(.42,15.8),(1,8.5)],v)[0]
-    mouth=lambda g:lambda u,v,o:S.on(lerp(-.0745+.0055*g,-.1285-.0045*g,v),(u-.5)*2*rad(hexw(v)+2.6*g),o)
+    mouth=lambda g:lambda u,v,o:S.on(lerp(-.0690,-.1330,v),(u-.5)*2*rad(hexw(v)+5),o) if g else S.on(lerp(-.0925,-.1165,v),(u-.5)*2*rad(table([(0,13.5),(.5,16.5),(1,11.5)],v)[0]),o)
     raised(mouth(1),14,12,G,'helmet',h=.0042,edge=.07); raised(mouth(0),14,12,G,'black',h=.0050,edge=.05,base=.003)
     if Q:
         for d in(1,-1):
@@ -411,8 +410,8 @@ def helmet():
                 if len(P)>2: ribbon(P,[V((p.x*.6,0,p.z)).normalized() for p in P],[(-.0007,0),(0,.0011),(.0007,0)],G,'black')
     # visor: long, flat in the middle with a raised centre, wings run back to the side screws
     def pk(u,v):
-        s=v*2-1; a=abs(s); w=table([(0,.1190),(.25,.1160),(.6,.1090),(.88,.1010),(1,.0900)],u)[0]; z=table([(0,.046),(.25,.106),(.6,.184),(1,.262)],u)[0]-a**2.8*lerp(.050,.022,u); y=table([(0,.1000),(.25,.1210),(.6,.1330),(.85,.1300),(1,.1235)],u)[0]
-        y-=a**2.5*lerp(.054,.024,u); y+=.0060*smooth(.34,.24,a)*smooth(.02,.2,u)*smooth(1,.80,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
+        s=v*2-1; a=abs(s); w=table([(0,.1190),(.25,.1160),(.6,.1090),(.88,.1010),(1,.0900)],u)[0]; z=table([(0,.046),(.25,.106),(.6,.184),(1,.258)],u)[0]-a**2.8*lerp(.050,.030,u); y=table([(0,.1000),(.25,.1190),(.6,.1160),(.85,.0960),(1,.0800)],u)[0]
+        y-=a**2.5*lerp(.054,.026,u); y+=.0060*smooth(.34,.24,a)*smooth(.02,.2,u)*smooth(1,.80,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
     def pk2(u,v): p=pk(u,v); q=bvh.find_nearest(p); d=(p-q[0]).dot(q[1] if q[1].dot(q[0])>0 else -q[1]); return p if d>.004 or u>.55 else p+(q[1] if q[1].dot(q[0])>0 else -q[1])*(.004-d)
     patch(pk2,18 if Q else 7,30 if Q else 10,G,'peak',solid=.0032,sub=1 if Q else 0,angle=50)
     for s in(1,-1):

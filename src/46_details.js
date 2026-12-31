@@ -462,7 +462,7 @@ function poseCuff(r, t, e, n, i) {
 
 function dressRider(r, t) {
   // the boots are modelled as a right foot
-  ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.set(0.96, 0.96, 0.96), r.mChest && chestParts(r, t));
+  ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.setScalar(0.85), r.mChest && chestParts(r, t));
   gloveCuffs(r, t);
   if (r.lod) return;
   lensTint(r, t);

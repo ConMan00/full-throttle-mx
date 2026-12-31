@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5315618;
+const MODEL_BYTES = 5311846;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -628,5 +628,6 @@ RiderModel.prototype.drawGlb = function (b) {
     _m.makeBasis(r, u, f),
     isFinite(this.mHead.quaternion.x) || this.mHead.quaternion.identity(),
     this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), !f2 && b && !b.crashed ? 0.35 : 1),
-    this.mHead.position.copy(j.head));
+    // the helmet sits low on the collar, the way a real one hides most of the neck
+    this.mHead.position.copy(j.head).addScaledVector(u, -0.017).addScaledVector(f, -0.006));
 };
