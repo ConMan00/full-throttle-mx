@@ -1288,8 +1288,8 @@ class Track {
           continue;
         }
         if (big && KIND[c]) {
-          /* a stadium step-up leaves the bike bouncing, so it never comes right before another jump */
-          sx && c === 'U' && line.slice(ti + 1).some((o) => KIND[o[0]]) && (c = 'B');
+          /* a stadium step-up leaves the bike bouncing, and off a short tabletop a pinned 450 lands nose high at low speed: before another jump it is a single */
+          sx && c === 'U' && line.slice(ti + 1).some((o) => KIND[o[0]]) && (c = e - at > 150 && !this.jumps.some((j) => j.si === si) ? 'S' : 'B');
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
           let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + (sx ? 14 : 24), at - (sx ? 12 : 30)) : Math.max(st[si][0] + (sx ? 6 : 13), at - (sx ? 9 : 30)),
             /* the last jump of a straight goes as far down it as the braking room allows: a longer run-up evens out the speed */
