@@ -125,6 +125,23 @@ const TRICKS = [
     },
     look: [[1, 0, -0.3, 1]],
   },
+  {
+    // out of a superman and on up into a handstand on the bars, back arched, helmet down at the front fender
+    id: 'kiss',
+    name: 'Kiss of Death',
+    pts: 950,
+    w: 8.4,
+    pel: [[0.32, 0, 1.45, -0.42], [0.62, 0, 1.9, -0.36], [1, 0, 1.99, 0.33]],
+    neck: [[0.32, 0, 1.64, -0.04], [0.62, 0, 1.66, 0.08], [1, 0, 1.51, 0.5]],
+    both: {
+      ft: [[0.28, 0.24, 1.0, -0.58], [0.5, 0.2, 1.62, -1.2], [0.76, 0.13, 2.5, -0.85], [1, 0.07, 2.79, 0.46]],
+      kn: [[0.4, 0.4, -0.6, 0.5], [0.7, 0.3, -0.6, -0.8], [1, 0.25, 0, -1]],
+      to: [[0.4, 0, -0.6, -0.6], [0.75, 0, 0.5, -0.85], [1, 0, 1, 0.12]],
+      el: [[0.5, 1.2, 0.3, -0.3], [1, 1, 0, -0.7]],
+    },
+    look: [[0.6, 0, -0.45, 1], [1, 0, -0.77, -0.5]],
+    crown: [[0.6, 0, 1, 0.45], [1, 0, -0.5, 0.86]],
+  },
 ];
 
 for (let t of TRICKS)
@@ -256,7 +273,8 @@ RiderModel.prototype.trickPose = function (b, dt) {
   /* the head looks where the trick says and sits on a neck that bends that way */
   X.k = k;
   trickPath(T.look, u, V3(0, -0.1, 1), X.look).normalize();
-  X.up.set(0, 1, 0).addScaledVector(X.look, -X.look.y).normalize();
+  T.crown ? trickPath(T.crown, u, V3(0, 1, 0), X.up) : X.up.set(0, 1, 0);
+  X.up.addScaledVector(X.look, -X.look.dot(X.up)).normalize();
   v.copy(up).multiplyScalar(0.7).addScaledVector(X.up, 0.45).addScaledVector(X.look, 0.25).setLength(NECK.long);
   j.head.lerp(v.add(j.neck), k);
 };

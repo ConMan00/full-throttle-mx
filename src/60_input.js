@@ -24,6 +24,7 @@ const KEYS = {
   t6: ['Digit6', 'Hart Attack (hold in the air)'],
   t7: ['Digit7', 'Lazy Boy (hold in the air)'],
   t8: ['Digit8', 'Rock Solid (hold in the air)'],
+  t9: ['Digit9', 'Kiss of Death (hold in the air)'],
   flip: ['KeyX', 'Backflip (hold in the air)'],
   look: ['KeyV', 'Look back'],
   pause: ['Escape', 'Pause'],
@@ -41,7 +42,7 @@ const PADS = {
   reset: [8, 'Reset to track'],
   t1: [12, 'Nac-Nac in the air, Cliffhanger with the clutch held'],
   t2: [15, 'Heelclicker in the air, Hart Attack with the clutch held'],
-  t3: [13, 'Superman in the air, Lazy Boy with the clutch held'],
+  t3: [13, 'Superman in the air, Lazy Boy with the clutch held, Kiss of Death with preload held'],
   t4: [14, 'Seat Grab Indian Air in the air, Rock Solid with the clutch held'],
   flip: [10, 'Backflip (hold in the air)'],
   look: [11, 'Look back'],
@@ -223,7 +224,7 @@ class Input {
       (I.by = clamp(this.by + (m ? this.my : 0), -1, 1)),
       (I.pre = !!k('pre')),
       (I.flip = !!k('flip')),
-      (I.tk = [1, 2, 3, 4, 5, 6, 7, 8].find((i) => k('t' + i)) || 0),
+      (I.tk = [1, 2, 3, 4, 5, 6, 7, 8, 9].find((i) => k('t' + i)) || 0),
       (I.clutch = Math.max(k('clutch'), m && this.mb & 1 ? 1 : 0)),
       P)
     ) {
@@ -234,16 +235,20 @@ class Input {
         (I.clutch = Math.max(I.clutch, b('clutch'))),
         (I.pre = I.pre || b('pre') > 0.5),
         (I.flip = I.flip || b('flip') > 0.5),
-        (I.tk ||= this.padTrick([1, 2, 3, 4].find((i) => b('t' + i) > 0.5) || 0, b('clutch') > 0.5)),
+        (I.tk ||= this.padTrick([1, 2, 3, 4].find((i) => b('t' + i) > 0.5) || 0, b('clutch') > 0.5, b('pre') > 0.5)),
+        // that button is part of the trick now, not a preload for the landing
+        this.pt === 9 && (I.pre = !1),
         (I.steer = clamp(I.steer + this.dead(P.ax[0]), -1, 1)),
         (I.bx = clamp(I.bx + this.dead(P.ax[2]), -1, 1)),
         (I.by = clamp(I.by - this.dead(P.ax[3]), -1, 1)));
     }
     return (this.pressed('up') && (I.up = !0), this.pressed('down') && (I.down = !0), I);
   }
-  /* four buttons, eight tricks: with the clutch held it is the other one. Which of the two is settled when the button goes down */
-  padTrick(i, other) {
-    return (this.pt = !i ? 0 : this.pt && (this.pt - 1) % 4 === i - 1 ? this.pt : i + (other ? 4 : 0));
+  /* four buttons, nine tricks: with the clutch held it is another one, and the Superman goes on into a Kiss of Death with the preload
+     button. Which one it is gets settled when the button goes down */
+  padTrick(i, other, more) {
+    (i !== this.pi && (this.pt = !i ? 0 : i === 3 && more ? 9 : i + (other ? 4 : 0)), (this.pi = i));
+    return this.pt;
   }
   rumble(a, b, ms) {
     if (!(!this.rumbleOn || !this.P || this.last !== 'pad'))

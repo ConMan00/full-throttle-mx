@@ -765,7 +765,7 @@ ${
     let L = (n) => `<kbd>${esc(i.label(n))}</kbd>`,
       pad = i.last === 'pad';
     (($('#tips').innerHTML =
-      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${pad ? '<kbd>D-pad</kbd>' : '<kbd>1</kbd> to <kbd>8</kbd>'} tricks &nbsp; ${L('flip')} backflip &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
+      `${L('thr')} throttle &nbsp; ${L('brk')} brakes &nbsp; ${pad ? '<kbd>Left stick</kbd>' : L('left') + L('right')} steer &nbsp; ${pad ? '<kbd>Right stick</kbd>' : '<kbd>Mouse</kbd> or ' + L('fwd') + L('back')} body &nbsp; ${L('pre')} preload &nbsp; ${L('clutch')} clutch &nbsp; ${pad ? '<kbd>D-pad</kbd>' : '<kbd>1</kbd> to <kbd>9</kbd>'} tricks &nbsp; ${L('flip')} backflip &nbsp; ${L('reset')} reset &nbsp; ${L('cam')} camera &nbsp; ${L('pause')} pause ${Object.values(i.keys).includes('KeyP') || pad || g.o.net ? '' : '<kbd>P</kbd> photo'}`),
       ($('#tips').hidden = !1),
       clearTimeout(this.tipT),
       (this.tipT = setTimeout(() => {
