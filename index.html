@@ -1627,7 +1627,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [21, 17, 14.2, 12.5, 11.5],
+    ratios: [18, 13.8, 11.5, 10.2, 9.3],
     Je: 68e-4,
     note: 'Brutal torque from anywhere. Will loop out if you are greedy with the throttle.',
   },
@@ -1643,7 +1643,7 @@ const BIKES = {
     width: 0.34,
     red: 13800,
     idle: 2e3,
-    ratios: [25.6, 20.6, 17.1, 15.1, 14],
+    ratios: [22.8, 17, 14, 12.4, 11.3],
     Je: 46e-4,
     note: 'The balanced one. Revs hard, forgives mistakes, corners clean.',
   },
@@ -1659,7 +1659,7 @@ const BIKES = {
     width: 0.34,
     red: 8600,
     idle: 1500,
-    ratios: [16, 12.9, 10.7, 9.4, 8.7],
+    ratios: [13.8, 10.5, 8.7, 7.7, 7],
     Je: 82e-4,
     twoStroke: !0,
     makes: ['rk', 'vantor', 'kestrel'],
@@ -1677,7 +1677,7 @@ const BIKES = {
     width: 0.36,
     red: 9800,
     idle: 1500,
-    ratios: [18.5, 14.9, 12.4, 10.9, 10.2],
+    ratios: [16.3, 12.4, 10.2, 9, 8.2],
     Je: 56e-4,
     twoStroke: !0,
     makes: ['kestrel', 'borealis', 'tsuro'],
@@ -1695,7 +1695,7 @@ const BIKES = {
     width: 0.24,
     red: 10200,
     idle: 1700,
-    ratios: [20.7, 16.4, 13.6, 11.8, 10.7],
+    ratios: [18.4, 13.8, 10.7, 9.5, 8.7],
     Je: 48e-4,
     twoStroke: !0,
     note: 'Snappy and loud. Hits hard when it comes on the pipe.',
@@ -1707,12 +1707,12 @@ const BIKES = {
     cat: '2t',
     mass: 88,
     hp: 39,
-    tq: 27,
+    tq: 32,
     peak: 0.86,
-    width: 0.16,
+    width: 0.2,
     red: 12400,
     idle: 1900,
-    ratios: [26.1, 20.5, 16.7, 14.4, 12.8],
+    ratios: [24.5, 18.4, 15, 12.8, 11.6],
     Je: 36e-4,
     twoStroke: !0,
     note: 'Light and flickable. All the power lives at the top, so keep it screaming.',
@@ -1748,7 +1748,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [19.7, 16, 13.3, 11.7, 10.8],
+    ratios: [16.9, 13, 10.8, 9.6, 8.7],
     Je: 68e-4,
     sm: !0,
     mu: 0.93,
@@ -1768,7 +1768,7 @@ const BIKES = {
     width: 0.2,
     red: 9400,
     idle: 1700,
-    ratios: [19.8, 15.7, 12.9, 11.2, 10.2],
+    ratios: [17.7, 13.2, 10.2, 9.1, 8.3],
     Je: 5e-3,
     twoStroke: !0,
     style: 'R',
@@ -1782,12 +1782,12 @@ const BIKES = {
     cat: 'r',
     mass: 90,
     hp: 36,
-    tq: 25,
+    tq: 29.6,
     peak: 0.88,
-    width: 0.14,
+    width: 0.18,
     red: 11800,
     idle: 1900,
-    ratios: [25.6, 20, 16.4, 14, 12.5],
+    ratios: [24, 18, 14.6, 12.5, 11.3],
     Je: 37e-4,
     twoStroke: !0,
     style: 'R',
@@ -2117,6 +2117,18 @@ const SOAK = {
 /* when to change gear, as a share of the redline: each gear is held until the engine is nearly done pulling */
 const SHIFT = { lo: 0.93, hi: 0.97, past: 0.62, down: 0.7, gas: 0.2, wait: 0.5 };
 
+/* A person's gearbox goes by how fast the bike moves, not by how fast the back wheel spins, so wheelspin, a locked wheel or a landing
+   doesn't change gear. It goes down a gear only once the engine has really dropped off: later on a bike that pulls from low down */
+const HOLD = {
+  down: 0.26, // share of the redline the lower gear would have, plus half of where the engine peaks
+  gas: 0.16, // how much later than that with the gas off
+  wait: 0.9, // s between two changes
+  up: 0.93, // share of the redline where it changes up, and
+  peaky: 0.915, // the same for the 125s, that run out of breath sooner
+  pin: 0.8, // s the engine may be revved out by a spinning wheel before it changes up anyway
+  fast: 32, // m/s: a gear that reaches further than this is held flat out, the ones above it are for long downhills
+};
+
 class Sim {
   constructor(track, spec, setup = {}, bot = !1, rain = !1) {
     ((this.t = track), (this.spec = spec), (this.bot = bot), (this.auto = !0));
@@ -2375,7 +2387,16 @@ class Sim {
       (this.sh -= dt));
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
-    (this.auto
+    if (this.auto && !A) {
+      let rpmG = (Math.max(0, this.vl || 0) / RW / 0.10472) * gN[this.gear],
+        top = sp.red * (sp.peak > 0.8 ? HOLD.peaky : HOLD.up);
+      this.pin = wr.on && thr > 0.5 && rpmW > top && rpmG > top * 0.7 && ((sp.red * 0.10472) / gN[this.gear]) * RW < HOLD.fast ? (this.pin || 0) + dt : 0;
+      if (this.sh < 0 && wr.on) {
+        if (this.gear < gN.length - 1 && (rpmG > top || this.pin > HOLD.pin)) (this.shift(1), (this.pin = 0));
+        else if (this.gear > 0 && (Math.max(rpmG, rpmW) * gN[this.gear - 1]) / gN[this.gear] < sp.red * (HOLD.down + sp.peak * 0.5 - HOLD.gas * (1 - thr))) this.shift(-1);
+      }
+      I.up = I.down = !1;
+    } else (this.auto
       ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * SHIFT.past, SHIFT.lo, SHIFT.hi) && wr.on && wr.slip < 0.55
         ? this.shift(1)
         : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (SHIFT.down - SHIFT.gas * (1 - thr)) && this.shift(-1)
@@ -2775,7 +2796,7 @@ class Sim {
     return clamp(want + (want - now) * k - this.tiltV * 0.07 * k, -1, 1);
   }
   shift(d) {
-    ((this.gear += d), (this.sh = SHIFT.wait), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
+    ((this.gear += d), (this.sh = this.bot ? SHIFT.wait : HOLD.wait), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
   }
 }
 /* The computer riders: four levels, the practice they do before a race, and how they ride.
@@ -7472,15 +7493,18 @@ function ik(a, b, l1, l2, pole, out) {
 }
 
 /* the least room, up and back, between a shoulder and its hand */
-/* how the rider stands in the garage. x is their left, z is forward; h = hands, p = which way the elbows point, b = back of the hand, x = fingers, f = feet */
+/* how the rider stands in the garage. x is their left, z is forward; h = hands (with x, that is where the palm rests, and x is where the fingers point), p = which way the elbows point, b = back of the hand, x = fingers, f = feet */
 const STANDS = {
   // sitting back against the seat, both hands on it
-  perch: { pel: [0, 0.955, -0.02], neck: [0, 1.452, 0.102], hL: [0.24, 1.03, -0.24], hR: [-0.29, 1.025, -0.13], xL: [0.25, -0.4, -0.5], xR: [-0.25, -0.4, -0.4], fixed: 1, pL: [1, 0, -0.8], pR: [-1, 0, -0.8], bL: [0.1, 1, -0.2], bR: [-0.1, 1, -0.2], fL: [0.17, 0.34], fR: [-0.13, 0.42], look: -0.1 },
-  solo: { pel: [0, 0.94, -0.01], neck: [0, 1.447, 0.012], hL: [0.3, 0.885, 0.06], hR: [-0.3, 0.885, 0.06], pL: [0.55, 0, -1], pR: [-0.55, 0, -1], bL: [0.45, 0, 1], bR: [-0.45, 0, 1], fL: [0.15, 0.05], fR: [-0.15, 0], look: 0 },
+  perch: { pel: [0, 0.955, -0.02], neck: [0, 1.452, 0.102], hL: [0.225, 1.011, -0.345], hR: [-0.42, 0.98, -0.085], xL: [0.5, 0, -0.86], xR: [-0.88, 0, -0.47], fixed: 1, pL: [1, 0, -0.35], pR: [-1, 0, -0.35], fL: [0.17, 0.34], fR: [-0.13, 0.42], look: -0.1 },
+  solo: { pel: [0, 0.94, -0.01], neck: [0, 1.447, 0.012], hL: [0.3, 0.885, 0.06], hR: [-0.3, 0.885, 0.06], pL: [0.55, 0, -1], pR: [-0.55, 0, -1], bL: [0.45, 0, 1], bR: [-0.45, 0, 1], fL: [0.15, 0.05], fR: [-0.15, 0], look: 0, bend: 0.4 },
 };
 
 /* where that is beside the bike, seen from the bike */
 const PERCH = { x: 0.6, z: -0.06, yaw: 0.12, bike: -1.03 };
+
+/* where the hands rest on each bike, once found */
+const RESTS = {};
 
 const ARM_ROOM = 0.24;
 
@@ -7791,12 +7815,22 @@ class RiderModel {
   }
   stand(b, dt) {
     this.clothDt = dt;
+    this.calm = 1; // standing in the garage: turning the view must not fling the shirt about
     // against the bike on the main screen, standing with the arms down when the rider is on their own
     let j = this.j,
       p = STANDS[b.at ? 'perch' : 'solo'],
       t = (this.stT = (this.stT || 0) + dt),
       br = Math.sin(t * 1.5) * 4e-3,
-      up = V3();
+      up = V3(),
+      m = new THREE.Matrix4().makeRotationY(b.syaw ?? b.yaw),
+      rest;
+    b.at && m.setPosition(b.at);
+    // felt once for each bike
+    if (p.fixed) {
+      let k = b.bikeKey;
+      if (!RESTS[k]) (b.bike.updateMatrixWorld(!0), (RESTS[k] = { L: restHand(b.bike, m, p.hL, p.xL), R: restHand(b.bike, m, p.hR, p.xR) }));
+      rest = RESTS[k];
+    }
     (j.pel.set(...p.pel), j.neck.set(p.neck[0], p.neck[1] + br, p.neck[2]), j.head.copy(j.neck).add(_a.set(0, 0.137, 0.036)), up.copy(j.neck).sub(j.pel).normalize());
     for (let [S, s] of [
       ['L', 1],
@@ -7808,22 +7842,29 @@ class RiderModel {
         ft = j['ft' + S],
         f = p['f' + S];
       (sh.copy(j.neck).addScaledVector(up, -0.06), (sh.x += s * 0.19), (sh.z -= 0.012), ha.set(...p['h' + S]));
-      p.fixed || (ha.y += br * 0.5);
-      (_c.set(...p['p' + S]), ik(sh, _b.copy(ha), UA, FA, _c, j['el' + S]));
+      if (p.fixed) {
+        // the hand lies on the seat and the arm ends at its wrist
+        let H = OPEN_HAND,
+          q = rest[S],
+          el = j['el' + S];
+        _b.copy(q.o).addScaledVector(q.x, -H.wrist);
+        (_c.set(...p['p' + S]), ik(sh, _b, UA, FA - H.arm, _c, el), ha.copy(_b).sub(el).setLength(FA).add(el));
+      } else ((ha.y += br * 0.5), _c.set(...p['p' + S]), ik(sh, _b.copy(ha), UA, FA, _c, j['el' + S]));
       (hi.copy(j.pel), (hi.x += s * 0.09), (hi.y -= 0.02), ft.set(f[0], 0.087, f[1]), j['to' + S].set(f[0] + s * 0.055, 0.062, f[1] + 0.2));
       (_c.set(s * 0.14, 0, 1), ik(hi, ft, TH, SHN, _c, j['kn' + S]));
     }
-    (_m.makeRotationY(b.syaw ?? b.yaw), b.at && _m.setPosition(b.at));
-    let m = _m.clone();
     for (let n of JN) j[n].applyMatrix4(m);
     ((this.fd = null), (this.up = null), this.draw(null));
     for (let S of ['L', 'R']) {
       let v = this['mHa' + S],
         ha = j['ha' + S],
-        x = p['x' + S] ? V3(...p['x' + S]).transformDirection(m) : V3().copy(ha).sub(j['el' + S]).normalize(),
+        x = V3().copy(ha).sub(j['el' + S]).normalize(),
         w = V3().copy(ha).addScaledVector(x, -0.05);
       if (!v) continue;
-      (this.seg(v, w, V3().copy(w).add(x), V3(...p['b' + S]).transformDirection(m)), this['cuff' + S] && poseCuff(this, S, v, ha, j['el' + S]));
+      rest && (x.copy(rest[S].x).transformDirection(m), w.copy(rest[S].o).applyMatrix4(m));
+      let bend = rest ? rest[S].bend : p.bend;
+      if (this['cuff' + S] && v.open !== bend) ((v.open = bend), (v.fist ||= v.geometry), v.geometry.dispose(), (v.geometry = openHand(v.fist, S === 'L' ? 1 : -1, bend)));
+      (this.seg(v, w, V3().copy(w).add(x), (rest ? V3().copy(rest[S].n) : V3(...p['b' + S])).transformDirection(m)), this['cuff' + S] && (poseCuff(this, S, v, ha, j['el' + S]), (this['cuff' + S].scale.x = this['cuff' + S].scale.z = p.fixed ? 0.86 : 1)));
     }
     let y = (b.syaw ?? b.yaw) + p.look + Math.sin(t * 0.37) * 0.05,
       f = V3(Math.sin(y), 0, Math.cos(y));
@@ -8248,6 +8289,216 @@ class RiderModel {
     for (let m of Object.values(this.mats)) (m.map && m.map.dispose(), m.dispose());
   }
 }
+/* Open hands. The gloves are modelled round a grip; off the bars the same glove is straightened out: each finger is unrolled from the arc it
+   was wrapped along, and the thumb is laid out to the side. In the hand's own space y runs to the fingers, z out of the back of the hand */
+const OPEN_HAND = {
+  y: 0.05, // middle of the grip the fingers were wrapped round
+  r: 0.029, // and how far from it they run
+  from: 1.97, // angle where a finger leaves the hand
+  long: [0.93, 1.04, 0.98, 0.8], // index, middle, ring, little
+  fan: 0.1, // how far they spread
+  thumb: [
+    [0.0264, -0.004, 0.01],
+    [0.0404, 0.012, -0.006],
+    [0.0442, 0.032, -0.024],
+    [0.0391, 0.056, -0.0315],
+    [0.0306, 0.074, -0.026],
+  ],
+  flat: [
+    [0.0264, -0.004, 0.0115],
+    [0.045, 0.012, 0.0175],
+    [0.059, 0.032, 0.0245],
+    [0.068, 0.054, 0.0335],
+    [0.073, 0.073, 0.041],
+  ],
+  slope: 0.4, // how much the palm slopes against the hand's own axis
+  wrist: 0.055, // from the middle of the glove back to the wrist
+  arm: 0.13, // the forearm is measured to the grip, that is this much past the wrist
+};
+
+/* bend: 0 is dead straight fingers, 1 is a closed fist */
+function openHand(geo, m, bend) {
+  let g = geo.clone(),
+    P = g.attributes.position,
+    N = g.attributes.normal,
+    ix = g.index,
+    n = P.count,
+    up = Int32Array.from({ length: n }, (_, i) => i),
+    top = (i) => {
+      for (; up[i] !== i; ) i = up[i] = up[up[i]];
+      return i;
+    },
+    seen = new Map();
+  // the separate pieces of the glove
+  for (let i = 0; i < n; i++) {
+    let k = [P.getX(i), P.getY(i), P.getZ(i)].map((v) => Math.round(v * 5e4)).join();
+    seen.has(k) ? (up[top(i)] = top(seen.get(k))) : seen.set(k, i);
+  }
+  for (let i = 0, c = ix ? ix.count : n; i < c; i += 3) {
+    let a = ix ? ix.getX(i) : i;
+    for (let q = 1; q < 3; q++) up[top(ix ? ix.getX(i + q) : i + q)] = top(a);
+  }
+  let parts = new Map();
+  for (let i = 0; i < n; i++) {
+    let k = top(i),
+      b = parts.get(k);
+    b || parts.set(k, (b = { n: 0, x: 0, y: 0, z: -1, lo: 1, hi: -1, id: [] }));
+    (b.n++, (b.x += P.getX(i)), (b.y += P.getY(i)), (b.z = Math.max(b.z, P.getZ(i))), (b.lo = Math.min(b.lo, P.getY(i))), (b.hi = Math.max(b.hi, P.getY(i))), b.id.push(i));
+  }
+  let H = OPEN_HAND,
+    curve = (l) => new THREE.CatmullRomCurve3(l.map((q) => V3(q[0] * m, q[1], q[2]))),
+    was = curve(H.thumb),
+    now = curve(H.flat),
+    S = Array.from({ length: 41 }, (_, i) => was.getPoint(i / 40)),
+    ends = [],
+    p = V3(),
+    v = V3(),
+    q = new THREE.Quaternion();
+  for (let b of parts.values()) {
+    let x = (b.x / b.n) * m,
+      y = b.y / b.n;
+    if (x > 0.022 && b.z < 0.027 && b.hi - b.lo > 0.04) {
+      let tip = [];
+      for (let i of b.id) {
+        p.fromBufferAttribute(P, i);
+        let t = 0;
+        for (let k = 1; k < 41; k++) S[k].distanceToSquared(p) < S[t].distanceToSquared(p) && (t = k);
+        q.setFromUnitVectors(was.getTangent(t / 40), now.getTangent(t / 40));
+        (p.sub(S[t]).applyQuaternion(q).add(now.getPoint(t / 40)), P.setXYZ(i, p.x, p.y, p.z));
+        (v.fromBufferAttribute(N, i).applyQuaternion(q), N.setXYZ(i, v.x, v.y, v.z));
+        t === 40 && tip.push(i);
+      }
+      ends.push([tip, now.getTangent(1)]);
+    } else if (y > 0.042) {
+      let f = clamp(Math.round((0.0325 - x) / 0.0215), 0, 3),
+        mid = 0.0325 - f * 0.0215,
+        last = 9,
+        tip = [];
+      for (let i of b.id) last = Math.min(last, ang(P.getY(i) - H.y, P.getZ(i)));
+      for (let i of b.id) {
+        let dy = P.getY(i) - H.y,
+          dz = P.getZ(i),
+          a = ang(dy, dz),
+          off = Math.hypot(dy, dz) - H.r,
+          s = (H.from - a) * H.r * (a > H.from ? 1 : H.long[f]),
+          // a finger bends more towards its tip
+          turn = (bend * s) / H.r,
+          an = H.from - turn * 0.5,
+          e = H.from - turn;
+        a < last + 0.075 && (tip.push(i), (tip.e = e));
+        P.setXYZ(i, P.getX(i) + Math.max(0, s) * H.fan * (mid / 0.0325) * m, H.y + Math.cos(H.from) * H.r + Math.sin(an) * s + Math.cos(e) * off, Math.sin(H.from) * H.r - Math.cos(an) * s + Math.sin(e) * off);
+        let c = Math.cos(e - a),
+          k = Math.sin(e - a),
+          ny = N.getY(i),
+          nz = N.getZ(i);
+        N.setXYZ(i, N.getX(i), ny * c - nz * k, ny * k + nz * c);
+      }
+      b.hi - b.lo > 0.04 && ends.push([tip, V3((mid / 0.0325) * m * H.fan, Math.sin(tip.e), -Math.cos(tip.e)).normalize()]);
+    }
+  }
+  return roundEnds(g, ends);
+}
+
+/* the ends of the fingers were tucked under the grip and cut off flat: give them round tips */
+function roundEnds(g, ends) {
+  let R = 5,
+    K = 14,
+    out = new THREE.BufferGeometry(),
+    old = g.attributes.position,
+    n = old.count,
+    more = ends.length * (R + 1) * K,
+    A = {},
+    idx = g.index ? Array.from(g.index.array) : Array.from({ length: n }, (_, i) => i);
+  for (let k in g.attributes) {
+    let a = g.attributes[k],
+      q = new a.array.constructor((n + more) * a.itemSize);
+    (q.set(a.array), (A[k] = new THREE.BufferAttribute(q, a.itemSize, a.normalized)));
+  }
+  let at = n,
+    p = V3(),
+    c = V3(),
+    sd = V3(),
+    u = V3();
+  for (let [ids, d] of ends) {
+    c.set(0, 0, 0);
+    for (let i of ids) c.add(p.fromBufferAttribute(old, i));
+    c.multiplyScalar(1 / ids.length);
+    // the round part starts at the last ring, and is a touch wider so that its edge doesn't show
+    let far = -1;
+    for (let i of ids) far = Math.max(far, p.fromBufferAttribute(old, i).sub(c).dot(d));
+    c.addScaledVector(d, far - 0.0012);
+    (u.set(0, 0, 1).addScaledVector(d, -d.z).normalize(), sd.crossVectors(u, d));
+    let a = 0,
+      b = 0;
+    for (let i of ids) (p.fromBufferAttribute(old, i).sub(c), (a = Math.max(a, Math.abs(p.dot(sd)))), (b = Math.max(b, Math.abs(p.dot(u)))));
+    ((a *= 1.035), (b *= 1.035));
+    for (let r = 0; r <= R; r++)
+      for (let k = 0; k < K; k++) {
+        let f = (r / R) * Math.PI * 0.5,
+          w = (k / K) * Math.PI * 2,
+          i = at + r * K + k,
+          x = Math.cos(f) * Math.cos(w),
+          y = Math.cos(f) * Math.sin(w),
+          z = Math.sin(f);
+        for (let q in A) for (let e = 0; e < A[q].itemSize; e++) A[q].array[i * A[q].itemSize + e] = A[q].array[ids[0] * A[q].itemSize + e];
+        (p.copy(c).addScaledVector(sd, x * a).addScaledVector(u, y * b).addScaledVector(d, z * (a + b) * 0.55), A.position.setXYZ(i, p.x, p.y, p.z));
+        (p.set(0, 0, 0).addScaledVector(sd, x).addScaledVector(u, y).addScaledVector(d, z).normalize(), A.normal.setXYZ(i, p.x, p.y, p.z));
+        if (r < R) {
+          let i2 = at + r * K + ((k + 1) % K);
+          idx.push(i, i2, i + K, i2, i2 + K, i + K);
+        }
+      }
+    at += (R + 1) * K;
+  }
+  for (let k in A) out.setAttribute(k, A[k]);
+  out.setIndex(idx);
+  return out;
+}
+
+/* angle round the grip, counted from the back of the hand to the fingertips */
+function ang(y, z) {
+  let a = Math.atan2(z, y);
+  return a < -2.4 ? a + 2 * Math.PI : a;
+}
+
+/* Where a hand rests: feels for the seat under the palm and the fingers, so that the hand lies flat on whichever bike is showing.
+   at is the middle of the hand and d the way the fingers point, both in the rider's space; m takes that space to the garage */
+function restHand(bike, m, at, d) {
+  let H = OPEN_HAND,
+    f = V3(d[0], 0, d[2]).normalize(),
+    side = V3(-f.z, 0, f.x),
+    rc = new THREE.Raycaster(),
+    down = V3(0, -1, 0),
+    pts = [];
+  for (let s of [-0.045, -0.01, 0.03, 0.07, 0.105, 0.135])
+    for (let u of [-0.032, 0, 0.032]) {
+      let p = V3(at[0], 1.35, at[2]).addScaledVector(f, s).addScaledVector(side, u);
+      rc.set(p.applyMatrix4(m), down);
+      let hit = rc.intersectObject(bike, true).find((q) => q.object.visible);
+      hit && pts.push([s, u, hit.point.y]);
+    }
+  let mid = pts.map((q) => q[2]).sort((a, b) => a - b)[pts.length >> 1] ?? at[1];
+  pts = pts.filter((q) => Math.abs(q[2] - mid) < 0.07);
+  let palm = pts.filter((q) => q[0] < 0.05),
+    tilt = (i, cap) => {
+      let n = palm.length || 1,
+        a = palm.reduce((v, q) => v + q[i], 0) / n,
+        b = palm.reduce((v, q) => v + q[2], 0) / n,
+        v = palm.reduce((v, q) => v + (q[i] - a) ** 2, 0);
+      return v ? clamp(palm.reduce((v, q) => v + (q[i] - a) * (q[2] - b), 0) / v, -cap, cap) : 0;
+    },
+    ks = tilt(0, 0.35),
+    ku = tilt(1, 0.3),
+    // high enough that nothing of the seat comes through the hand
+    c = pts.reduce((v, q) => Math.max(v, q[2] - ks * q[0] - ku * q[1]), -1),
+    bend = 0.3;
+  c < 0 && (c = at[1]);
+  for (let q of pts) q[0] > 0.06 && (bend = Math.min(bend, ((c + ks * q[0] + ku * q[1] - q[2]) * 2 * H.r) / (q[0] - 0.035) ** 2));
+  let T = V3().copy(f).setY(ks).normalize(),
+    n = V3().copy(T).cross(V3().copy(side).setY(ku)).normalize();
+  n.y < 0 && n.negate();
+  return { o: V3(at[0], c + 0.002, at[2]), x: T.addScaledVector(n, -H.slope).normalize(), n, bend: Math.max(0.02, bend) };
+}
 /* Loads the Blender models and dresses them */
 
 const REST = {
@@ -8443,10 +8694,10 @@ function swingCloth(r, b) {
     v = _w.copy(p).sub(c.p).multiplyScalar(1 / dt);
   c.p.copy(p);
   // put down somewhere else, not ridden there
-  if (!c.on || v.length() > 70) return void ((c.on = !0), c.v.set(0, 0, 0), c.x.set(0, 0, 0), c.y.set(0, 0, 0));
+  if (!c.on || v.length() > (r.calm ? 2.5 : 70)) return void ((c.on = !0), u.jSway.value.set(0, 0, 0), u.jWind.value.set(0, 0, 0), c.v.set(0, 0, 0), c.x.set(0, 0, 0), c.y.set(0, 0, 0));
   let a = c.a.copy(v).sub(c.v).multiplyScalar(1 / dt);
   c.v.lerp(v, Math.min(1, dt * 22));
-  a.clampLength(0, 45);
+  a.clampLength(0, r.calm ? 10 : 45);
   let sp = c.v.length(),
     air = Math.min(1, sp / 20),
     up = r.up,
@@ -8744,7 +8995,7 @@ RiderModel.prototype.buildGlb = function (L) {
   // under a chest guard only the bottom of the jersey is free to move
   let body = L.chest ? '.0' : '1.',
     C1 = (this.cloth = {
-      u: { jSway: { value: V3() }, jWind: { value: V3() }, jFlow: { value: new THREE.Vector4() } },
+      u: { jSway: { value: V3() }, jWind: { value: V3() }, jFlow: { value: new THREE.Vector4(0, 0, 0, 0) } },
       p: V3(),
       v: V3(),
       a: V3(),
@@ -12001,6 +12252,8 @@ class Game {
     ((fs.delta = Math.sin(this.spin * 0.5) * 0.08),
       (fs.yaw = this.gy),
       (fs.stand = !0),
+      (fs.bike = this.gb.g),
+      (fs.bikeKey = [this.look.make, this.look.bike, this.look.v2, this.set.q === 0].join()),
       // the rider leans on the bike, so they turn round with it
       (fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(PERCH.x, 0, PERCH.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.gy - PERCH.bike)),
       (fs.syaw = this.onlyRider ? this.gy : PERCH.yaw + this.gy - PERCH.bike),

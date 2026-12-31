@@ -193,10 +193,10 @@ function swingCloth(r, b) {
     v = _w.copy(p).sub(c.p).multiplyScalar(1 / dt);
   c.p.copy(p);
   // put down somewhere else, not ridden there
-  if (!c.on || v.length() > 70) return void ((c.on = !0), c.v.set(0, 0, 0), c.x.set(0, 0, 0), c.y.set(0, 0, 0));
+  if (!c.on || v.length() > (r.calm ? 2.5 : 70)) return void ((c.on = !0), u.jSway.value.set(0, 0, 0), u.jWind.value.set(0, 0, 0), c.v.set(0, 0, 0), c.x.set(0, 0, 0), c.y.set(0, 0, 0));
   let a = c.a.copy(v).sub(c.v).multiplyScalar(1 / dt);
   c.v.lerp(v, Math.min(1, dt * 22));
-  a.clampLength(0, 45);
+  a.clampLength(0, r.calm ? 10 : 45);
   let sp = c.v.length(),
     air = Math.min(1, sp / 20),
     up = r.up,
@@ -494,7 +494,7 @@ RiderModel.prototype.buildGlb = function (L) {
   // under a chest guard only the bottom of the jersey is free to move
   let body = L.chest ? '.0' : '1.',
     C1 = (this.cloth = {
-      u: { jSway: { value: V3() }, jWind: { value: V3() }, jFlow: { value: new THREE.Vector4() } },
+      u: { jSway: { value: V3() }, jWind: { value: V3() }, jFlow: { value: new THREE.Vector4(0, 0, 0, 0) } },
       p: V3(),
       v: V3(),
       a: V3(),

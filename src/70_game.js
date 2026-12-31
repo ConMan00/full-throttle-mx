@@ -362,6 +362,8 @@ class Game {
     ((fs.delta = Math.sin(this.spin * 0.5) * 0.08),
       (fs.yaw = this.gy),
       (fs.stand = !0),
+      (fs.bike = this.gb.g),
+      (fs.bikeKey = [this.look.make, this.look.bike, this.look.v2, this.set.q === 0].join()),
       // the rider leans on the bike, so they turn round with it
       (fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(PERCH.x, 0, PERCH.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.gy - PERCH.bike)),
       (fs.syaw = this.onlyRider ? this.gy : PERCH.yaw + this.gy - PERCH.bike),

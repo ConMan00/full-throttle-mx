@@ -1366,15 +1366,18 @@ function ik(a, b, l1, l2, pole, out) {
 }
 
 /* the least room, up and back, between a shoulder and its hand */
-/* how the rider stands in the garage. x is their left, z is forward; h = hands, p = which way the elbows point, b = back of the hand, x = fingers, f = feet */
+/* how the rider stands in the garage. x is their left, z is forward; h = hands (with x, that is where the palm rests, and x is where the fingers point), p = which way the elbows point, b = back of the hand, x = fingers, f = feet */
 const STANDS = {
   // sitting back against the seat, both hands on it
-  perch: { pel: [0, 0.955, -0.02], neck: [0, 1.452, 0.102], hL: [0.24, 1.03, -0.24], hR: [-0.29, 1.025, -0.13], xL: [0.25, -0.4, -0.5], xR: [-0.25, -0.4, -0.4], fixed: 1, pL: [1, 0, -0.8], pR: [-1, 0, -0.8], bL: [0.1, 1, -0.2], bR: [-0.1, 1, -0.2], fL: [0.17, 0.34], fR: [-0.13, 0.42], look: -0.1 },
-  solo: { pel: [0, 0.94, -0.01], neck: [0, 1.447, 0.012], hL: [0.3, 0.885, 0.06], hR: [-0.3, 0.885, 0.06], pL: [0.55, 0, -1], pR: [-0.55, 0, -1], bL: [0.45, 0, 1], bR: [-0.45, 0, 1], fL: [0.15, 0.05], fR: [-0.15, 0], look: 0 },
+  perch: { pel: [0, 0.955, -0.02], neck: [0, 1.452, 0.102], hL: [0.225, 1.011, -0.345], hR: [-0.42, 0.98, -0.085], xL: [0.5, 0, -0.86], xR: [-0.88, 0, -0.47], fixed: 1, pL: [1, 0, -0.35], pR: [-1, 0, -0.35], fL: [0.17, 0.34], fR: [-0.13, 0.42], look: -0.1 },
+  solo: { pel: [0, 0.94, -0.01], neck: [0, 1.447, 0.012], hL: [0.3, 0.885, 0.06], hR: [-0.3, 0.885, 0.06], pL: [0.55, 0, -1], pR: [-0.55, 0, -1], bL: [0.45, 0, 1], bR: [-0.45, 0, 1], fL: [0.15, 0.05], fR: [-0.15, 0], look: 0, bend: 0.4 },
 };
 
 /* where that is beside the bike, seen from the bike */
 const PERCH = { x: 0.6, z: -0.06, yaw: 0.12, bike: -1.03 };
+
+/* where the hands rest on each bike, once found */
+const RESTS = {};
 
 const ARM_ROOM = 0.24;
 
@@ -1685,12 +1688,22 @@ class RiderModel {
   }
   stand(b, dt) {
     this.clothDt = dt;
+    this.calm = 1; // standing in the garage: turning the view must not fling the shirt about
     // against the bike on the main screen, standing with the arms down when the rider is on their own
     let j = this.j,
       p = STANDS[b.at ? 'perch' : 'solo'],
       t = (this.stT = (this.stT || 0) + dt),
       br = Math.sin(t * 1.5) * 4e-3,
-      up = V3();
+      up = V3(),
+      m = new THREE.Matrix4().makeRotationY(b.syaw ?? b.yaw),
+      rest;
+    b.at && m.setPosition(b.at);
+    // felt once for each bike
+    if (p.fixed) {
+      let k = b.bikeKey;
+      if (!RESTS[k]) (b.bike.updateMatrixWorld(!0), (RESTS[k] = { L: restHand(b.bike, m, p.hL, p.xL), R: restHand(b.bike, m, p.hR, p.xR) }));
+      rest = RESTS[k];
+    }
     (j.pel.set(...p.pel), j.neck.set(p.neck[0], p.neck[1] + br, p.neck[2]), j.head.copy(j.neck).add(_a.set(0, 0.137, 0.036)), up.copy(j.neck).sub(j.pel).normalize());
     for (let [S, s] of [
       ['L', 1],
@@ -1702,22 +1715,29 @@ class RiderModel {
         ft = j['ft' + S],
         f = p['f' + S];
       (sh.copy(j.neck).addScaledVector(up, -0.06), (sh.x += s * 0.19), (sh.z -= 0.012), ha.set(...p['h' + S]));
-      p.fixed || (ha.y += br * 0.5);
-      (_c.set(...p['p' + S]), ik(sh, _b.copy(ha), UA, FA, _c, j['el' + S]));
+      if (p.fixed) {
+        // the hand lies on the seat and the arm ends at its wrist
+        let H = OPEN_HAND,
+          q = rest[S],
+          el = j['el' + S];
+        _b.copy(q.o).addScaledVector(q.x, -H.wrist);
+        (_c.set(...p['p' + S]), ik(sh, _b, UA, FA - H.arm, _c, el), ha.copy(_b).sub(el).setLength(FA).add(el));
+      } else ((ha.y += br * 0.5), _c.set(...p['p' + S]), ik(sh, _b.copy(ha), UA, FA, _c, j['el' + S]));
       (hi.copy(j.pel), (hi.x += s * 0.09), (hi.y -= 0.02), ft.set(f[0], 0.087, f[1]), j['to' + S].set(f[0] + s * 0.055, 0.062, f[1] + 0.2));
       (_c.set(s * 0.14, 0, 1), ik(hi, ft, TH, SHN, _c, j['kn' + S]));
     }
-    (_m.makeRotationY(b.syaw ?? b.yaw), b.at && _m.setPosition(b.at));
-    let m = _m.clone();
     for (let n of JN) j[n].applyMatrix4(m);
     ((this.fd = null), (this.up = null), this.draw(null));
     for (let S of ['L', 'R']) {
       let v = this['mHa' + S],
         ha = j['ha' + S],
-        x = p['x' + S] ? V3(...p['x' + S]).transformDirection(m) : V3().copy(ha).sub(j['el' + S]).normalize(),
+        x = V3().copy(ha).sub(j['el' + S]).normalize(),
         w = V3().copy(ha).addScaledVector(x, -0.05);
       if (!v) continue;
-      (this.seg(v, w, V3().copy(w).add(x), V3(...p['b' + S]).transformDirection(m)), this['cuff' + S] && poseCuff(this, S, v, ha, j['el' + S]));
+      rest && (x.copy(rest[S].x).transformDirection(m), w.copy(rest[S].o).applyMatrix4(m));
+      let bend = rest ? rest[S].bend : p.bend;
+      if (this['cuff' + S] && v.open !== bend) ((v.open = bend), (v.fist ||= v.geometry), v.geometry.dispose(), (v.geometry = openHand(v.fist, S === 'L' ? 1 : -1, bend)));
+      (this.seg(v, w, V3().copy(w).add(x), (rest ? V3().copy(rest[S].n) : V3(...p['b' + S])).transformDirection(m)), this['cuff' + S] && (poseCuff(this, S, v, ha, j['el' + S]), (this['cuff' + S].scale.x = this['cuff' + S].scale.z = p.fixed ? 0.86 : 1)));
     }
     let y = (b.syaw ?? b.yaw) + p.look + Math.sin(t * 0.37) * 0.05,
       f = V3(Math.sin(y), 0, Math.cos(y));

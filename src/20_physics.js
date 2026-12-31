@@ -13,7 +13,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [21, 17, 14.2, 12.5, 11.5],
+    ratios: [18, 13.8, 11.5, 10.2, 9.3],
     Je: 68e-4,
     note: 'Brutal torque from anywhere. Will loop out if you are greedy with the throttle.',
   },
@@ -29,7 +29,7 @@ const BIKES = {
     width: 0.34,
     red: 13800,
     idle: 2e3,
-    ratios: [25.6, 20.6, 17.1, 15.1, 14],
+    ratios: [22.8, 17, 14, 12.4, 11.3],
     Je: 46e-4,
     note: 'The balanced one. Revs hard, forgives mistakes, corners clean.',
   },
@@ -45,7 +45,7 @@ const BIKES = {
     width: 0.34,
     red: 8600,
     idle: 1500,
-    ratios: [16, 12.9, 10.7, 9.4, 8.7],
+    ratios: [13.8, 10.5, 8.7, 7.7, 7],
     Je: 82e-4,
     twoStroke: !0,
     makes: ['rk', 'vantor', 'kestrel'],
@@ -63,7 +63,7 @@ const BIKES = {
     width: 0.36,
     red: 9800,
     idle: 1500,
-    ratios: [18.5, 14.9, 12.4, 10.9, 10.2],
+    ratios: [16.3, 12.4, 10.2, 9, 8.2],
     Je: 56e-4,
     twoStroke: !0,
     makes: ['kestrel', 'borealis', 'tsuro'],
@@ -81,7 +81,7 @@ const BIKES = {
     width: 0.24,
     red: 10200,
     idle: 1700,
-    ratios: [20.7, 16.4, 13.6, 11.8, 10.7],
+    ratios: [18.4, 13.8, 10.7, 9.5, 8.7],
     Je: 48e-4,
     twoStroke: !0,
     note: 'Snappy and loud. Hits hard when it comes on the pipe.',
@@ -93,12 +93,12 @@ const BIKES = {
     cat: '2t',
     mass: 88,
     hp: 39,
-    tq: 27,
+    tq: 32,
     peak: 0.86,
-    width: 0.16,
+    width: 0.2,
     red: 12400,
     idle: 1900,
-    ratios: [26.1, 20.5, 16.7, 14.4, 12.8],
+    ratios: [24.5, 18.4, 15, 12.8, 11.6],
     Je: 36e-4,
     twoStroke: !0,
     note: 'Light and flickable. All the power lives at the top, so keep it screaming.',
@@ -134,7 +134,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [19.7, 16, 13.3, 11.7, 10.8],
+    ratios: [16.9, 13, 10.8, 9.6, 8.7],
     Je: 68e-4,
     sm: !0,
     mu: 0.93,
@@ -154,7 +154,7 @@ const BIKES = {
     width: 0.2,
     red: 9400,
     idle: 1700,
-    ratios: [19.8, 15.7, 12.9, 11.2, 10.2],
+    ratios: [17.7, 13.2, 10.2, 9.1, 8.3],
     Je: 5e-3,
     twoStroke: !0,
     style: 'R',
@@ -168,12 +168,12 @@ const BIKES = {
     cat: 'r',
     mass: 90,
     hp: 36,
-    tq: 25,
+    tq: 29.6,
     peak: 0.88,
-    width: 0.14,
+    width: 0.18,
     red: 11800,
     idle: 1900,
-    ratios: [25.6, 20, 16.4, 14, 12.5],
+    ratios: [24, 18, 14.6, 12.5, 11.3],
     Je: 37e-4,
     twoStroke: !0,
     style: 'R',
@@ -503,6 +503,18 @@ const SOAK = {
 /* when to change gear, as a share of the redline: each gear is held until the engine is nearly done pulling */
 const SHIFT = { lo: 0.93, hi: 0.97, past: 0.62, down: 0.7, gas: 0.2, wait: 0.5 };
 
+/* A person's gearbox goes by how fast the bike moves, not by how fast the back wheel spins, so wheelspin, a locked wheel or a landing
+   doesn't change gear. It goes down a gear only once the engine has really dropped off: later on a bike that pulls from low down */
+const HOLD = {
+  down: 0.26, // share of the redline the lower gear would have, plus half of where the engine peaks
+  gas: 0.16, // how much later than that with the gas off
+  wait: 0.9, // s between two changes
+  up: 0.93, // share of the redline where it changes up, and
+  peaky: 0.915, // the same for the 125s, that run out of breath sooner
+  pin: 0.8, // s the engine may be revved out by a spinning wheel before it changes up anyway
+  fast: 32, // m/s: a gear that reaches further than this is held flat out, the ones above it are for long downhills
+};
+
 class Sim {
   constructor(track, spec, setup = {}, bot = !1, rain = !1) {
     ((this.t = track), (this.spec = spec), (this.bot = bot), (this.auto = !0));
@@ -761,7 +773,16 @@ class Sim {
       (this.sh -= dt));
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
-    (this.auto
+    if (this.auto && !A) {
+      let rpmG = (Math.max(0, this.vl || 0) / RW / 0.10472) * gN[this.gear],
+        top = sp.red * (sp.peak > 0.8 ? HOLD.peaky : HOLD.up);
+      this.pin = wr.on && thr > 0.5 && rpmW > top && rpmG > top * 0.7 && ((sp.red * 0.10472) / gN[this.gear]) * RW < HOLD.fast ? (this.pin || 0) + dt : 0;
+      if (this.sh < 0 && wr.on) {
+        if (this.gear < gN.length - 1 && (rpmG > top || this.pin > HOLD.pin)) (this.shift(1), (this.pin = 0));
+        else if (this.gear > 0 && (Math.max(rpmG, rpmW) * gN[this.gear - 1]) / gN[this.gear] < sp.red * (HOLD.down + sp.peak * 0.5 - HOLD.gas * (1 - thr))) this.shift(-1);
+      }
+      I.up = I.down = !1;
+    } else (this.auto
       ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * SHIFT.past, SHIFT.lo, SHIFT.hi) && wr.on && wr.slip < 0.55
         ? this.shift(1)
         : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (SHIFT.down - SHIFT.gas * (1 - thr)) && this.shift(-1)
@@ -1161,6 +1182,6 @@ class Sim {
     return clamp(want + (want - now) * k - this.tiltV * 0.07 * k, -1, 1);
   }
   shift(d) {
-    ((this.gear += d), (this.sh = SHIFT.wait), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
+    ((this.gear += d), (this.sh = this.bot ? SHIFT.wait : HOLD.wait), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
   }
 }
