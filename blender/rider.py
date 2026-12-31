@@ -348,17 +348,19 @@ def helmet():
         (.1470,[.0004]*7),(.1420,[.050,.050,.048,.044,.042,.048,.054]),(.1240,[.096,.094,.088,.079,.075,.088,.100]),(.0930,[.128,.124,.114,.102,.098,.116,.135]),
         (.0540,[.147,.142,.130,.117,.113,.134,.158]),(.0100,[.155,.149,.136,.1245,.1205,.143,.170]),(-.0350,[.160,.153,.138,.1265,.1225,.1415,.1660]),
         # below the eyes the shell drops into a short chin: lowest and narrowest at the front, with an edge that climbs towards the back
-        ([-.0740,-.0730,-.0690,-.0620,-.0580,-.0520,-.0500],[.1730,.1630,.1430,.1275,.1220,.1380,.1600]),([-.1020,-.1000,-.0940,-.0820,-.0740,-.0630,-.0600],[.1840,.1,.1400,.1260,.1200,.1340,.1540]),
-        ([-.1360,-.1330,-.1240,-.1040,-.0880,-.0730,-.0690],[.1930,.1,.1300,.1200,.1170,.1290,.1470]),([-.1700,-.1650,-.1480,-.1200,-.0980,-.0810,-.0760],[.1930,.1,.1180,.1110,.1120,.1240,.1400]),
-        ([-.1930,-.1860,-.1640,-.1300,-.1040,-.0860,-.0810],[.1680,.1,.1040,.1030,.1080,.1200,.1340])]
+        ([-.0740,-.0730,-.0690,-.0620,-.0580,-.0520,-.0500],[.1665,.1570,.1380,.1250,.1210,.1380,.1600]),([-.1020,-.1000,-.0940,-.0820,-.0740,-.0630,-.0600],[.1690,.1,.1280,.1210,.1180,.1340,.1540]),
+        ([-.1360,-.1330,-.1240,-.1040,-.0880,-.0730,-.0690],[.1735,.1,.1160,.1120,.1140,.1290,.1470]),([-.1700,-.1650,-.1480,-.1200,-.0980,-.0810,-.0760],[.1770,.1,.1040,.1060,.1090,.1240,.1400]),
+        ([-.1930,-.1860,-.1640,-.1300,-.1040,-.0860,-.0810],[.1500,.1,.0930,.0990,.1050,.1200,.1340])]
     # the chin is a wedge: a narrow flat front, a crisp corner each side of it, then flat flanks running back to the jaw
-    KA=[3,6,9,12,15,18]; HA=[0]+KA+[20,40,65,90,135,180]; FL=rad(9)
+    KA=[3,6,9,12,15,18]; HA=[0]+KA+[20,40,65,90,135,180]; FL=rad(7.6)
     def wedge(y,R):
         ys=list(y) if isinstance(y,(list,tuple)) else [y]*7; q=lambda L,a:L[0]+(L[1]-L[0])*(a/20)**2; Y=[ys[0]]+[q(ys,a) for a in KA]+ys[1:]
         if R[1]!=.1: return (Y if isinstance(y,(list,tuple)) else y,[R[0]]+[q(R,a) for a in KA]+list(R[1:]))
         z=R[0]; x1=z*math.tan(FL); x2=R[2]*math.sin(rad(40)); z2=R[2]*math.cos(rad(40)); m=(z2-z)/(x2-x1); at=lambda a:(z-m*x1)/(math.cos(rad(a))-m*math.sin(rad(a)))
         return (Y,[z]+[z/math.cos(rad(a)) if a<10 else at(a) for a in KA]+[at(20)]+list(R[2:]))
-    S=Skin(HA,[wedge(*q) for q in rows])
+    # everything under the eyes is squeezed up, so the chin guard is about as tall as the goggles
+    up=lambda y:y if y>-.06 else -.06+(y+.06)*.74
+    S=Skin(HA,[wedge([up(v) for v in y] if isinstance(y,list) else y,R) for y,R in rows])
     # shell with a clean cut eye opening
     shell=S.mesh(120 if Q else 40,60 if Q else 22,G,'helmet',angle=21); port=cat([(0,.0455,0),(.05,.0460,0),(.082,.0420,0),(.099,.0270,0),(.103,.002,0),(.099,-.022,0),(.080,-.0440,0),(.050,-.0610,0),(0,-.0630,0),(-.050,-.0610,0),(-.080,-.0440,0),(-.099,-.022,0),(-.103,.002,0),(-.099,.0270,0),(-.082,.0420,0),(-.05,.0460,0)],5 if Q else 2,True)
     sc=bpy.context.scene; me=bpy.data.meshes.new('cut'); n=len(port); me.from_pydata([(p.x,p.y,z) for z in(.026,.34) for p in port],[],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]); me.update()
@@ -385,8 +387,8 @@ def helmet():
         if lip: raised(lambda u,v,o:f(lerp(-.10,1.10,u),lerp(-.28,1.28,v),o),10,8,G,'helmet',h=.0034,edge=.16)
         raised(f,8,6,G,mat_,h=(.0040 if lip else .0009),edge=.10,base=(.001 if lip else -.002))
     for s in(1,-1):
-        raised(lambda u,v,o:S.on(lerp(-.1060,-.0880,u)+(v-.5)*lerp(.0440,.0080,u),s*rad(lerp(14.5+1.5*v,58,u)),o),14,8,G,'black',h=.0012,edge=.10)
-        raised(lambda u,v,o:S.on(lerp(-.0560,-.1370,u)+(v-.5)*lerp(.0120,.0230,u),s*rad(lerp(118,16,u)),o),22,8,G,'helmet',h=.0070,edge=.07)
+        raised(lambda u,v,o:S.on(up(lerp(-.1060,-.0880,u)+(v-.5)*lerp(.0440,.0080,u)),s*rad(lerp(14.5+1.5*v,58,u)),o),14,8,G,'black',h=.0012,edge=.10)
+        raised(lambda u,v,o:S.on(up(lerp(-.0560,-.1390,u)+(v-.5)*lerp(.0120,.0190,u)),s*rad(lerp(118,16,u)),o),22,8,G,'helmet',h=.0040,edge=.07)
         # crown strakes with an intake at the front
         c=[(12,.118),(15,.133),(30,.1405),(120,.1395),(158,.127),(163,.108)]
         if Q:
@@ -407,15 +409,15 @@ def helmet():
     raised(lambda u,v,o:S.on(lerp(-.046,-.072,v)+0*u,rad(lerp(138,222,u)),o),20,8,G,'helmet',h=.0060,edge=.16)
     # mouth vent: a six sided opening with dark mesh, set in a painted frame
     hexw=lambda v:table([(0,8.0),(.34,15.5),(.42,15.8),(1,8.5)],v)[0]
-    mouth=lambda g:lambda u,v,o:S.on(lerp(-.1270,-.1800,v),(u-.5)*2*rad(lerp(6.4,8.4,v)),o) if g else S.on(lerp(-.1370,-.1700,v),(u-.5)*2*rad(lerp(4.3,6.2,v)),o)
-    raised(mouth(1),14,12,G,'helmet',h=.0042,edge=.07); raised(mouth(0),14,12,G,'black',h=.0050,edge=.05,base=.003)
+    mouth=lambda g:lambda u,v,o:S.on(up(lerp(-.1270,-.1800,v)),(u-.5)*2*rad(lerp(5.2,6.8,v)),o) if g else S.on(up(lerp(-.1360,-.1710,v)),(u-.5)*2*rad(lerp(3.6,5.1,v)),o)
+    raised(mouth(1),14,12,G,'helmet',h=.0026,edge=.07); raised(mouth(0),14,12,G,'black',h=.0034,edge=.05,base=.003)
     if Q:
         for d in(1,-1):
             for k in range(-7,8):
                 P=[]
                 for i in range(13):
                     v=i/12; u=.5+k*.10+d*(v-.5)*.62
-                    if .04<u<.96 and .03<v<.97: P.append(mouth(0)(u,v,.0052))
+                    if .04<u<.96 and .03<v<.97: P.append(mouth(0)(u,v,.0036))
                 if len(P)>2: ribbon(P,[V((p.x*.6,0,p.z)).normalized() for p in P],[(-.0007,0),(0,.0011),(.0007,0)],G,'black')
     # visor: flat angled panels that meet in crisp lines. A raised centre, a panel each side of it, then wings that fold down to the side screws
     def fold(a,pts):
