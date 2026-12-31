@@ -1329,6 +1329,9 @@ function ik(a, b, l1, l2, pole, out) {
   );
 }
 
+/* the least room, up and back, between a shoulder and its hand */
+const ARM_ROOM = 0.24;
+
 class RiderModel {
   constructor(L, lod = 0) {
     ((this.g = new THREE.Group()), (this.j = {}));
@@ -1794,6 +1797,17 @@ class RiderModel {
         sr = Math.sin(-rk);
       (sgn > 0 ? j.haL : j.haR).set(X, 0.95 + Y * cr - Z * sr + O, 0.39 + Y * sr + Z * cr);
     }
+    /* the chest stays off the bars: in a big whip one shoulder comes down to its hand, and with no room left the elbow would flip around.
+       The arm pushes the shoulder up and back instead, and the rest of the upper body goes part of the way with it */
+    let room = (sh, ha, all) => {
+      let x = ARM_ROOM - ((sh.y - ha.y) * 0.8 - (sh.z - ha.z) * 0.6),
+        w = 0.07,
+        t = x <= -w ? 0 : x >= w ? x : (x + w) ** 2 / (4 * w);
+      if (!t) return;
+      if (all) for (let q of [j.shL, j.shR, j.neck, j.head]) ((q.y += t * 0.8 * all), (q.z -= t * 0.6 * all));
+      ((sh.y += t * 0.8 * (1 - all)), (sh.z -= t * 0.6 * (1 - all)));
+    };
+    (room(j.shL, j.haL, 0.5), room(j.shR, j.haR, 0.5));
     /* both hands stay on the bars: when one arm runs out of reach it holds the shoulder, then the whole upper body, back */
     for (let i = 0; i < 6; i++) {
       let [sh, ha] = i % 2 ? [j.shL, j.haL] : [j.shR, j.haR],
@@ -1805,6 +1819,7 @@ class RiderModel {
       for (let q of [j.shL, j.shR, j.neck, j.head]) q.add(_b);
       (_d.copy(j.neck).sub(j.pel).setLength(TOR).add(j.pel).sub(j.neck), j.neck.add(_d), j.head.add(_d), j.shL.addScaledVector(_d, 0.5), j.shR.addScaledVector(_d, 0.5));
     }
+    (room(j.shL, j.haL, 0), room(j.shR, j.haR, 0));
     if (this.fp) {
       for (let [q, h, g] of [
         [j.shL, j.haL, 1],
