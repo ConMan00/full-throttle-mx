@@ -321,6 +321,8 @@ const TRACKS = {
   },
   quarry: {
     env: 'quarry',
+    /* the brow before a slow turn, rounded off: x, z, how far around it */
+    ease: [[232, -67, 60], [140, 70, 60]],
     real: !0,
     name: 'Copper Pit',
     kind: 'National',
@@ -465,6 +467,7 @@ const TRACKS = {
     ],
   },
   frost: {
+    ease: [[60, 236, 70]],
     env: 'snow',
     real: !0,
     level: !0,
@@ -579,7 +582,7 @@ const TRACKS = {
     seq: ['.150 F0 .110 F1', '', '.100 F2 .90 F3', '', '.100 F4 .90 F5', '', '.150 F6', '.110 F7'],
     /* the big ramps: speed at the lip in m/s with the gas held, lip angle, and how round the ramp is (radius in m) */
     kicks: [
-      [27.5, 16, 60],
+      [25, 24.5, 55],
       [27.5, 19, 58],
       [26.5, 22, 52],
       [27, 22.5, 52],
@@ -708,6 +711,11 @@ class Track {
     let B = new Float64Array(N);
     for (let i = 0; i < N; i++) B[i] = nat(this.X[i], this.Z[i]);
     this.B = d.land ? this.blur(B, 20, 3) : this.blur(B, 26, 3);
+    /* brows where bikes brake hard, made longer and rounder */
+    if (d.ease) {
+      let far = this.blur(this.B, 70, 3);
+      for (let [x, z, r] of d.ease) for (let i = 0; i < N; i++) this.B[i] = lerp(this.B[i], far[i], 1 - smooth(r * 0.45, r, Math.hypot(this.X[i] - x, this.Z[i] - z)));
+    }
     /* a level piece of ground for the gate */
     if (d.level)
       for (let i = 0, b0 = this.B[0], B1 = this.B.slice(); i < N; i++) this.B[i] = lerp(b0, B1[i], smooth(12, 62, Math.min(i, N - i) * this.ds));
@@ -1094,6 +1102,8 @@ class Track {
           continue;
         }
         if (big && KIND[c]) {
+          /* a stadium step-up leaves the bike bouncing, so it never comes right before another jump */
+          sx && c === 'U' && line.slice(ti + 1).some((o) => KIND[o[0]]) && (c = 'B');
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
           let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + (sx ? 14 : 24), at - (sx ? 12 : 30)) : Math.max(st[si][0] + (sx ? 6 : 13), at - (sx ? 9 : 30)),
             /* the last jump of a straight goes as far down it as the braking room allows: a longer run-up evens out the speed */

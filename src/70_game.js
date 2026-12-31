@@ -431,6 +431,8 @@ class Game {
       this.hide3d || (this.lens.draw(this, this.gs, this.cam, this.cam.position.distanceTo(this.gt), 6.5), this.ui?.labels()));
   }
   async startRace(o) {
+    /* the freestyle park is always dry: in the wet no bike reaches the landings */
+    TRACKS[o.track].fmx && o.rain && (o = Object.assign({}, o, { rain: !1 }));
     (this.endRace(), (this.o = o), (this.mode = 'load'), await new Promise((r2) => setTimeout(r2, 40)));
     let t = (this.t = new Track(o.track, o.layout, o.seed));
     this.scene = new THREE.Scene();

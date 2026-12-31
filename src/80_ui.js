@@ -164,7 +164,7 @@ class UI {
     ((this.scr = 'setup'), (g.hide3d = !0), e.mode !== 'free' && TRACKS[e.track].open && (e.track = 'clover'));
     let race = e.mode === 'race' || e.mode === 'champ',
       T = TRACKS[e.track],
-      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain ? 'w' : 'd'}.3`]?.t,
+      bl = e.layout !== 'mix' && g.best[`${e.track}.${e.layout}.${L.bike}.${e.rain && !T.fmx ? 'w' : 'd'}.3`]?.t,
       title = { race: 'Race', champ: 'Championship', time: 'Time attack', free: 'Free ride' }[e.mode],
       sc = this.el.querySelector('.wall')?.scrollTop,
       fv = document.activeElement?.dataset?.v,
@@ -211,14 +211,18 @@ ${
               e.auto,
             )}`
           : ''
-      }<label>Weather</label>${this.seg(
+      }${
+        T.fmx
+          ? '<label>Weather</label><p class="note">Always dry here. The jumps need full speed.</p>'
+          : `<label>Weather</label>${this.seg(
         'rain',
         [
           [!1, 'Dry'],
           [!0, 'Rain and mud'],
         ],
         e.rain,
-      )}</div></div></div></div>`,
+      )}`
+      }</div></div></div></div>`,
       'dark',
     ),
       sc && (this.el.querySelector('.wall').scrollTop = sc),
