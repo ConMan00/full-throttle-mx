@@ -182,7 +182,7 @@ ${e.mode === 'champ' ? '<p class="note">Five rounds on different tracks, with a 
         })
         .join('')}</div></div>
 <div class="optcol"><button class="mybike" data-a="garage" data-v="setup">${this.bikePic(L.make, L.bike)}<b>${specOf(L).name}</b><span>Change bike</span></button>
-${e.mode === 'champ' ? '' : `<p class="note">${T.blurb}${bl ? ` Your best lap: <b>${fmt(bl)}</b>.` : ''}</p>`}<div class="rows">${e.mode === 'champ' ? '' : `<label>Layout</label>${this.seg('layout', [...(e.mode === 'time' ? [] : [['mix', 'New every time']]), ['std', 'Original'], ['rev', 'Reversed']], e.layout)}`}
+${e.mode === 'champ' ? '' : `<p class="note">${T.blurb}${bl ? ` Your best lap: <b>${fmt(bl)}</b>.` : ''}</p>`}<div class="rows">${e.mode === 'champ' || T.fmx ? '' : `<label>Layout</label>${this.seg('layout', [...(e.mode === 'time' ? [] : [['mix', 'New every time']]), ['std', 'Original'], ['rev', 'Reversed']], e.layout)}`}
 ${
   race
     ? `${

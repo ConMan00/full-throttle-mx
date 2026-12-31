@@ -538,6 +538,57 @@ const TRACKS = {
       '',
     ],
   },
+  freestyle: {
+    env: 'desert',
+    real: !0,
+    name: 'Big Air Park',
+    kind: 'Freestyle park',
+    open: !0,
+    /* always the same layout: these jumps only work in this order and direction */
+    fmx: !0,
+    blurb: 'A freestyle park in the desert, built for tricks. Every jump is huge. Hold it wide open, and save something for the big one: over three seconds in the air.',
+    pts: [
+      [-290, -230, 34],
+      [290, -230, 34],
+      [290, -80, 34],
+      [-190, -80, 34],
+      [-190, 70, 34],
+      [290, 70, 34],
+      [290, 230, 34],
+      [-290, 230, 34],
+    ],
+    size: [775, 625],
+    width: 10.5,
+    startAt: 60,
+    hills: 2,
+    land: [
+      [0, 420, 16, 420, 110],
+      [0, -420, 10, 420, 80],
+    ],
+    level: !0,
+    blend: 15,
+    ang: 24,
+    seed: 77,
+    soil: 'desert',
+    laps: 3,
+    big: 1.5,
+    yards: [
+      [-60, -286, 360, 28, 'pits'],
+      [356, 0, 26, 200, 'cars'],
+    ],
+    seq: ['.150 F0 .110 F1', '', '.100 F2 .90 F3', '', '.100 F4 .90 F5', '', '.150 F6', '.110 F7'],
+    /* the big ramps: speed at the lip in m/s with the gas held, lip angle, and how round the ramp is (radius in m) */
+    kicks: [
+      [27.5, 16, 60],
+      [27.5, 19, 58],
+      [26.5, 22, 52],
+      [27, 22.5, 52],
+      [26.5, 24, 50],
+      [26.5, 25, 50],
+      [27.5, 37, 48],
+      [27.5, 25, 50],
+    ],
+  },
   compound: {
     env: 'meadow',
     real: !0,
@@ -603,6 +654,7 @@ for (let k in TRACKS) TRACKS[k].size = TRACKS[k].size.map((v) => Math.ceil(v / 2
 class Track {
   constructor(id, layout = 'std', seed = 1) {
     let d = TRACKS[id];
+    d.fmx && ((layout = 'std'), (seed = 1));
     ((this.id = id),
       (this.layout = layout),
       (layout === 'rev' || (layout === 'mix' && seed % 2)) &&
@@ -620,7 +672,7 @@ class Track {
       (this.features(d, seq), this.profile());
       let ok = !0;
       for (let j of this.jumps)
-        if (!(big && j.type === 'S') && this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
+        if (!(big && j.type === 'S') && j.type !== 'F' && this.V[this.ix(j.lip - 0.6)] < j.v - 0.35) {
           let l = seq[j.si],
             v = parseFloat(l[j.ti].slice(1)) - 2;
           if (big) {
@@ -976,6 +1028,26 @@ class Track {
         }
         return long && type !== 'B' ? fitted(s, e, 'B', less) : 0;
       },
+      /* freestyle: a round ramp, an open hole, and a landing as high as the ramp that runs out long and gently. In front of the slope
+         there is a flat deck for whoever comes up a little short */
+      kick = (s, [v, deg, R]) => {
+        let a = (deg * Math.PI) / 180,
+          up = R * Math.sin(a),
+          h = R * (1 - Math.cos(a)),
+          lip = s + up,
+          gap = ((v * v * Math.sin(2 * a)) / G) * 0.95,
+          land = lip + gap,
+          dn = h * 3.4 + 12,
+          deck = 11,
+          back = 9 + h;
+        put(s, (x) => R - Math.sqrt(R * R - x * x), up);
+        put(lip, (x) => h * Math.pow(1 - x / 7, 2), 7);
+        put(land - deck - back, (x) => h * smooth(0, back, x), back);
+        put(land - deck, () => h, deck);
+        put(land, (x) => h * Math.pow(1 - x / dn, 1.35), dn);
+        this.jumps.push({ si, ti, s, lip, land, end: land + dn, h, gap, v, type: 'F' });
+        return land + dn;
+      },
       jump = (s, h, gap, hl, type) => {
         let ang = (d.ang * Math.PI) / 180,
           up = face(h),
@@ -1017,6 +1089,10 @@ class Track {
           continue;
         }
         let at = s;
+        if (c === 'F') {
+          s = kick(at, d.kicks[v]);
+          continue;
+        }
         if (big && KIND[c]) {
           /* too little room: start the ramp earlier, where the bikes are slower, or else build a simpler jump */
           let first = this.jumps.length && this.jumps[this.jumps.length - 1].si === si ? Math.max(this.jumps[this.jumps.length - 1].end + (sx ? 14 : 24), at - (sx ? 12 : 30)) : Math.max(st[si][0] + (sx ? 6 : 13), at - (sx ? 9 : 30)),
@@ -1166,7 +1242,7 @@ class Track {
           ak = Math.abs(kk),
           out = u * Math.sign(kk);
         ((S[k] = (i0 + fr) * ds), (U[k] = u));
-        let taper = 1 - smooth(w, w + 2.6, au),
+        let taper = 1 - smooth(w, w + 2.6 + (d.fmx ? this.F[i0] * 1.1 : 0), au),
           bk = this.bank[i0],
           bo = u * Math.sign(bk),
           berm = Math.abs(bk) * this.lines(bo / w, bo - w),

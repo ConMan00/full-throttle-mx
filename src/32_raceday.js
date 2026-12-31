@@ -214,7 +214,7 @@ function raceDay(w, R, place) {
         zone = vnoise(s * 0.014, sd * 4.2 + 9, 61) + (near ? 0.2 : 0) + (s < 100 ? 0.2 : 0),
         o = t.at(s, sd * (t.W[i] + 7.6), {}),
         b = t.at(s, sd * (t.W[i] + 11.6), {});
-      if (zone < 0.5 || !inside(b.x, b.z) || !w.free(o.x, o.z, 3) || !w.free(b.x, b.z, 4) || w.keep.some((k) => Math.hypot(k[0] - o.x, k[1] - o.z) < k[2] - 4)) {
+      if (zone < 0.5 || (t.def.fmx && t.F[i] > 1) || !inside(b.x, b.z) || !w.free(o.x, o.z, 3) || !w.free(b.x, b.z, 4) || w.keep.some((k) => Math.hypot(k[0] - o.x, k[1] - o.z) < k[2] - 4)) {
         flush();
         continue;
       }
@@ -237,7 +237,7 @@ function raceDay(w, R, place) {
   /* flag marshals on a small stand beside every big jump */
   let marshal = [];
   for (let j of t.jumps) {
-    if (j.gap < 12) continue;
+    if (j.gap < 12 || j.h > 4) continue;
     for (let sd of R() < 0.5 ? [1, -1] : [-1, 1]) {
       let p = t.at(j.lip + 2, sd * (t.W[t.ix(j.lip)] + 3.1), {});
       if (!w.free(p.x, p.z, 1.2)) continue;
