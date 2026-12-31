@@ -1653,14 +1653,21 @@ class RiderModel {
       k = Math.min(1, dt * 9),
       s = this.s;
     ((s.by += (b.leanY - s.by) * k),
-      (s.bx += ((b.steerV || 0) * (b.grounded ? 0.32 : 0.15) - b.lean - s.bx) * Math.min(1, dt * 7)),
+      // on the ground the rider's weight goes into the turn, in the air it goes a little the other way
+      (s.bx += ((b.steerV || 0) * (b.grounded ? -0.22 : 0.15) - b.lean - s.bx) * Math.min(1, dt * 7)),
       (s.cr += (b.crouch - s.cr) * Math.min(1, dt * 14)));
     let sp = b.speed,
-      turning = b.grounded && Math.abs(b.roll) > 0.3 && sp < 17 && sp > 1.5 && !b.scrubbing;
-    this.sit += ((turning || sp < 1.2 ? 1 : 0) - this.sit) * Math.min(1, dt * 5);
+      // once the rider is down with a leg out they stay there until the bike is nearly up again
+      turning = (this.tn = b.grounded && Math.abs(b.roll) > (this.tn ? 0.2 : 0.32) && sp < (this.tn ? 18 : 16) && sp > 1.5 && !b.scrubbing),
+      ez = (this.ez ||= { sit: [this.sit, 0], L: [this.legL, 0], R: [this.legR, 0], in: [0, 0] }),
+      soft = (q, to, w) => {
+        for (let i = 0, n = Math.ceil(dt * 120), h = dt / (n || 1); i < n; i++) ((q[1] += (w * w * (to - q[0]) - 2 * w * q[1]) * h), (q[0] += q[1] * h));
+        return q[0];
+      };
+    this.sit = soft(ez.sit, turning || sp < 1.2 ? 1 : 0, 7.5);
     let legL = turning && b.roll < 0 ? 1 : sp < 0.8 ? 0.8 : 0,
       legR = turning && b.roll > 0 ? 1 : 0;
-    ((this.legL += (legL - this.legL) * Math.min(1, dt * 7)), (this.legR += (legR - this.legR) * Math.min(1, dt * 7)));
+    ((this.legL = soft(ez.L, legL, 8.5)), (this.legR = soft(ez.R, legR, 8.5)));
     let acc = clamp((b.v.y - (this.pv ?? b.v.y)) / Math.max(dt, 4e-3), -40, 60);
     ((this.pv = b.v.y), (this.vy += (-acc * 0.32 - this.sy * 190 - this.vy * 19) * dt), (this.sy = clamp(this.sy + this.vy * dt, -0.2, 0.1)));
     /* speeding up pulls the rider's weight back and slowing down throws it forward, so they lean against it */
@@ -1708,7 +1715,9 @@ class RiderModel {
       wUp = go(W.up, tuck, 7, 0.8),
       wFold = go(W.fold, b.grounded ? 0 : 0.35 + wUp * 0.65 - land * 0.3, 6.5, 0.75),
       M = clamp(roll, -0.95, 0.95) * this.sit * smooth(1.2, 3, sp) * (1 - air),
-      px = M * 0.09 - clamp(roll, -1, 1) * 0.03 * (1 - air) + wHip * 0.2 + s.bx * 0.13 - lagR * 0.17 * air + sway,
+      /* leaning into the turn: hips a touch to the inside, and the upper body goes most of the way over with the bike */
+      In = soft(ez.in, b.grounded ? clamp(roll, -0.95, 0.95) * smooth(1.2, 4, sp) : 0, 11),
+      px = M * 0.02 - In * 0.045 + wHip * 0.2 + s.bx * 0.13 - lagR * 0.17 * air + sway,
       py = Math.max(1.03, lerp(1.08, 1.235, st) + legs * lerp(0.3, 1, st) - Math.max(0, -fore) * 0.24 + A.py - wUp * 0.17 - A.br * 0.05),
       pz =
         Math.abs(M) * 0.08 +
@@ -1740,8 +1749,8 @@ class RiderModel {
         0.1,
         1.25,
       ),
-      sd = (px - wHip * 0.2) * 0.7 + clamp(roll, -1, 1) * -0.05 * (1 - air) + s.bx * 0.1 - lagR * 0.22 * air,
-      O2 = M * 0.66 + wBack * 1.1,
+      sd = (px - wHip * 0.2) * 0.7 - In * 0.05 + s.bx * 0.1 - lagR * 0.22 * air,
+      O2 = In * 0.26 + wBack * 1.1,
       F = Math.sin(O2),
       L = Math.cos(O2),
       z = Math.cos(fw) * TOR;
@@ -1750,7 +1759,7 @@ class RiderModel {
       shw = 0.185,
       cx = Math.cos(tw),
       sx = Math.sin(tw),
-      O3 = M * 0.6 + wSho * 0.9,
+      O3 = In * 0.3 + wSho * 0.9,
       Ls = Math.cos(O3),
       Fs = Math.sin(O3);
     this.hy = wHead;

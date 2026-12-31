@@ -949,6 +949,7 @@ class Game {
         (q.bk = null),
         (s2.ev.length = 0),
         (q.rd.legL = q.rd.legR = 0),
+        (q.rd.ez = q.vr = null),
         (q.rd.pv = void 0),
         (this.camP = null),
         (this.input.thr = 0),
@@ -969,6 +970,7 @@ class Game {
       (q.goodS = q.ls),
       q.ai && (q.ai.stuck = 0),
       (q.rd.legL = q.rd.legR = 0),
+        (q.rd.ez = q.vr = null),
       (q.rd.pv = void 0),
       q === this.me && ((this.camP = null), (this.input.thr = 0), this.ui?.crash(!1)));
   }
@@ -1101,19 +1103,30 @@ class Game {
     }
     if (s.crashed) {
       M.visible = q.rd.g.visible = !0;
+      q.vr = null;
       return;
+    }
+    /* the lean you see is the real one with the sharp edges taken off. In the air it is followed closely, so whips look as they are ridden */
+    q.vr ||= { x: s.roll, v: 0, w: 11.5, b: Object.create(s) };
+    {
+      let R = q.vr,
+        n = Math.ceil(Math.min(dt, 0.1) * 120),
+        h = Math.min(dt, 0.1) / (n || 1);
+      R.w += ((s.grounded ? 11.5 : 45) - R.w) * Math.min(1, dt * 8);
+      for (let i = 0; i < n; i++) ((R.v += (R.w * R.w * (s.roll - R.x) - 2 * R.w * R.v) * h), (R.x += R.v * h));
+      R.b.roll = R.x;
     }
     q.k += ((s.grounded ? 1 : 0) - q.k) * Math.min(1, dt * (s.grounded ? 12 : 5));
     let h = (HB - (s.w[0].c + s.w[1].c) / 2 - 0.05) * q.k;
     M.quaternion.setFromAxisAngle(_a.set(0, 1, 0), s.yaw).multiply(_q.setFromAxisAngle(_a.set(1, 0, 0), -s.pitch));
     let U = _b.set(0, 1, 0).applyQuaternion(M.quaternion);
     (M.position.set(s.p.x, s.p.y, s.p.z).addScaledVector(U, -h),
-      M.quaternion.multiply(_q.setFromAxisAngle(_a.set(0, 0, 1), s.roll)),
+      M.quaternion.multiply(_q.setFromAxisAngle(_a.set(0, 0, 1), q.vr.x)),
       U.set(0, 1, 0).applyQuaternion(M.quaternion),
       M.position.addScaledVector(U, h),
       M.updateMatrixWorld(!0),
-      q.m.pose(s, dt),
-      q.rd.pose(s, M.matrixWorld, Math.min(dt, 0.033)));
+      q.m.pose(q.vr.b, dt),
+      q.rd.pose(q.vr.b, M.matrixWorld, Math.min(dt, 0.033)));
     M.visible = q.rd.g.visible = !0;
   }
   clearChaseView(M, near = !1) {
@@ -1167,7 +1180,17 @@ class Game {
     ((this.r.toneMappingExposure = this.w.night ? 0.89 : 0.95), (this.sh = Math.max(0, this.sh - dt * 2.4)));
     let sk = this.sh * this.sh * 0.22 * this.set.shake,
       head = sp > 2.5 && !s.crashed ? Math.atan2(v.x, v.z) : s.yaw;
-    ((this.cy === void 0 || !this.camP) && (this.cy = head), (this.cy += wrapPi(head - this.cy) * (1 - Math.exp(-dt * (s.grounded ? 4 : 2.4)))));
+    ((this.cy === void 0 || !this.camP) && ((this.cy = head), (this.cv = 0), (this.ch = head), (this.cr = 0)));
+    /* the chase view swings round like something with weight. It eases in and out of a turn, and follows how fast the bike is
+       really turning, so the bike stays near the middle instead of sliding across the screen */
+    {
+      let g = s.grounded && !s.crashed,
+        w = g ? 6.5 : 3.6,
+        n = Math.ceil(dt * 120),
+        h = dt / (n || 1);
+      dt > 0 && ((this.cr += (clamp(wrapPi(head - this.ch) / dt, -3.5, 3.5) * (g ? 0.62 : 0.2) - this.cr) * (1 - Math.exp(-dt * 7))), (this.ch = head));
+      for (let i = 0; i < n; i++) ((this.cv += (w * w * wrapPi(head - this.cy) - 2 * w * (this.cv - this.cr)) * h), (this.cy += this.cv * h));
+    }
     let hd = this.cy + (look ? Math.PI : 0);
     if (
       ((q.rd.mHead.visible = !0),
