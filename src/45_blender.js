@@ -586,6 +586,7 @@ RiderModel.prototype.buildGlb = function (L) {
 };
 
 const NECK_BASE = 0.46;
+const NECK_STAY = 0.38;
 
 RiderModel.prototype.drawGlb = function (b) {
   swingCloth(this, b);
@@ -599,9 +600,10 @@ RiderModel.prototype.drawGlb = function (b) {
     // the neck bends from its base inside the collar and always points up into the helmet
     let n = this.mNeck,
       base = V3().copy(j.pel).addScaledVector(up, NECK_BASE),
-      was = V3().copy(up).multiplyScalar(0.665 - NECK_BASE).addScaledVector(fr, -0.07).normalize(),
+      was = V3().copy(up).multiplyScalar(0.18).addScaledVector(fr, 0.044).normalize(), // the way the neck was modelled
       is = V3().copy(j.head).sub(base).normalize(),
-      q = _q.setFromUnitVectors(was, is);
+      // not all the way: the collar of the shirt stays with the chest
+      q = _q.setFromUnitVectors(was, is.lerp(was, NECK_STAY).normalize());
     (n.position.sub(base).applyQuaternion(q).add(base), n.quaternion.premultiply(q));
   }
   for (let s of ['L', 'R']) {
