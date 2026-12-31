@@ -55,6 +55,10 @@ def shapes(j,vox):
         blob(sh+u*.022+T*.004,X,T,F,(.065,.064,.066))
         limb([a(.40,-.005,k*.10),sh+u*.0,sh.lerp(el,.45),el,el.lerp(ha,.40),ha-d*.050],[(0,.060,.077),(.14,.059,.067),(.36,.0580,.0610),(.58,.0535,.0560),(.74,.0545,.0560),(.92,.0450,.0470),(1,.0355,.0375)])
         pole=(el-(sh+ha)/2).normalized(); blob(el+pole*.012-d*.0,u,(d-u).normalized(),pole,(.046,.040,.036))
+    # the bottom of the jersey is worn outside: a loose layer over the hips, the seat and the top of the thighs, open at the hem
+    limb([a(-.20,-.012),a(-.08,-.004),a(.04,-.010),a(.17,-.020)],[(0,.160,.142),(.3,.174,.146),(.62,.176,.140),(1,.170,.130)]); blob(a(-.010,.100),X,T,F,(.110,.092,.190))
+    for s,k in(('L',1),('R',-1)):
+        hi,kn=j['hi'+s],j['kn'+s]; blob(a(-.050,-.040,k*.068),X,T,F,(.100,.114,.092)); limb([hi+T*.02-X*(k*.004),hi.lerp(kn,.22)-X*(k*.002),hi.lerp(kn,.55)-X*(k*.012)],[(0,.100,.114),(.45,.107,.124),(1,.105,.120)])
     jersey=remesh(take(),vox,5)
     # trousers: hips, seat, thighs and room for knee braces, tucked into the boots
     limb([a(-.17,.012),a(-.08,.0),a(.04,-.010),a(.17,-.020)],[(0,.100,.090),(.3,.152,.118),(.62,.155,.116),(1,.150,.112)])
@@ -64,6 +68,14 @@ def shapes(j,vox):
         limb([hi+T*.02,hi.lerp(kn,.22)+side*.010,hi.lerp(kn,.6),kn+pole*.002,kn+d*.12,kn+d*.27],[(0,.090,.098),(.2,.099,.107),(.44,.092,.099),(.66,.080,.086),(.8,.075,.077),(1,.056,.059)])
         blob(kn+pole*.026+d*.012,side,(d-u*.55).normalized(),pole,(.063,.098,.050)); blob(kn+side*.030+d*.01,pole,(d-u*.3).normalized(),side,(.050,.090,.046)) # knee brace under the cloth
     return jersey,remesh(take(),vox,5)
+def hem(j,p):
+    """how far a point is past the hem of the jersey. The hem sits on the lap in front, a hand down the thigh at the side and under the seat behind"""
+    T,F=torso_axis(j); q=p-j['pel']; return q.dot(F)*.584-q.dot(T)*.812-.032-hem_drop(j,p)
+# measured on the standing rider, from the front round to the back: what it takes for the hem to hang level
+LEVEL=[(0,.004),(12,.006),(24,.009),(36,-.009),(48,-.024),(60,-.008),(72,.018),(84,.046),(96,.054),(108,.040),(120,.020),(132,.007),(144,.007),(156,.013),(180,.016)]
+def hem_drop(j,p):
+    """lower at the sides, and in the middle in front so it hangs level when the rider stands"""
+    T,F=torso_axis(j); q=p-j['pel']; x=abs(p.x); a=q.dot(F)*.812+q.dot(T)*.584; fr=smooth(.05,.15,a); return .040*smooth(.05,.19,x)*(1-.24*fr)+fr*(.022*(1-smooth(.0,.105,x))-.006*smooth(.03,.10,x))+.022*(1-smooth(-.17,-.06,a))+table(LEVEL,math.degrees(math.atan2(x,a+.02)))[0]
 def ease(o,room):
     """a little room between body and cloth, and an even surface for the creases"""
     m=o.modifiers.new('s','SMOOTH'); m.iterations=6; m.factor=.5; m=o.modifiers.new('d','DISPLACE'); m.strength=room; m.mid_level=0; return apply(o)
@@ -87,7 +99,7 @@ def folds(o,j,kind):
                 h+=arm*end*A*(ridge(L*(l/.050+.55*ins+w1*.75))*gate(1.7)+.55*ridge(L*(l/.030-.8*ins+w1*.9+w2*.2))*gate(5.3,-.05))
             b=1-arm; side=smooth(.05,.14,x); A=.0012+.0040*bump(t,.13,.075)+.0030*side*bump(t,.27,.13)
             h+=b*A*(ridge(L*((t*.86+x*.75*(1 if f>0 else .8))/.060+w1*.85))*gate(8.1)+.6*ridge(L*((t*.95-x*.55)/.040+w1*.9+w2*.2))*gate(2.2,-.05))
-            h+=b*.011*bump(t,.155,.046)*(1-smooth(.0,.06,.110-t)) # blouses over the waistband
+            lo=b*(1-smooth(.02,.17,t)); an=math.atan2(p.x,f+.02); h=h*(1-.55*lo)+lo*.0046*(ridge(L*(an*1.45+w1*.9+t*1.5))*gate(3.3,-.12)+.4*ridge(L*(an*2.9-w1+w2*.3))*gate(6.1)) # hangs in soft pleats toward the hem
         else:
             l,ins,_,r=limb_at(p,j['hi'+s],j['kn'+s],j['ft'+s]); sh=l-TH; leg=smooth(.07,.20,l); end=1-smooth(.095,.125,sh)
             A=.0016+.0056*bump(sh,-.015,.085)*max(0,ins)**1.3+.0046*bump(sh,.070,.035)
@@ -103,7 +115,7 @@ def folds(o,j,kind):
         m=o.modifiers.new('h','SMOOTH'); m.iterations=30 if len(o.data.vertices)>12000 else 10; m.factor=.5; m.vertex_group='soft'; apply(o); o.vertex_groups.clear()
     m=o.modifiers.new('s','SMOOTH'); m.iterations=1; m.factor=.3; apply(o)
 BN=['hip','torso','uaL','uaR','faL','faR','thL','thR','shL','shR']
-def weights(o,j,kind):
+def weights(o,j,kind,under=None):
     T,F=torso_axis(j); n=len(o.data.vertices); W=np.zeros((n,len(BN)))
     for v in o.data.vertices:
         p=v.co; s='L' if p.x>=0 else 'R'; w=W[v.index]
@@ -116,6 +128,13 @@ def weights(o,j,kind):
             w[BN.index('th'+s)]=leg*(1-fo); w[BN.index('sh'+s)]=leg*fo; w[0]=(1-leg)*(1-up); w[1]=(1-leg)*up
     E=np.array([e.vertices[:] for e in o.data.edges]); deg=np.bincount(E.ravel(),minlength=n)[:,None]
     for _ in range(10 if kind=='jersey' else 22): S=np.zeros_like(W); np.add.at(S,E[:,0],W[E[:,1]]); np.add.at(S,E[:,1],W[E[:,0]]); W=.4*W+.6*S/np.maximum(deg,1)
+    if under: # below the waist the jersey moves with the trousers under it, a little looser
+        from mathutils.kdtree import KDTree
+        po,Wp=under; kd=KDTree(len(po.data.vertices)); [kd.insert(v.co,v.index) for v in po.data.vertices]; kd.balance(); K=np.zeros((n,1))
+        for v in o.data.vertices:
+            i=v.index; t=(v.co-j['pel']).dot(T); k=(1-smooth(.08,.17,t))*(1-smooth(.0,.05,W[i,2:6].sum())); K[i]=k
+            if k>0: hit=kd.find_n(v.co,6); d=np.array([1/(h[2]+.004) for h in hit]); W[i]=W[i]*(1-k)+k*(Wp[[h[1] for h in hit]]*d[:,None]).sum(0)/d.sum()
+        for _ in range(26 if n>4000 else 9): S=np.zeros_like(W); np.add.at(S,E[:,0],W[E[:,1]]); np.add.at(S,E[:,1],W[E[:,0]]); W=W*(1-.6*K)+.6*K*S/np.maximum(deg,1)
     ix=np.argsort(-W,1)[:,:4]; R=np.zeros_like(W); np.put_along_axis(R,ix,np.take_along_axis(W,ix,1),1); R/=R.sum(1,keepdims=True)
     for b,nm in enumerate(BN):
         g=o.vertex_groups.new(name=nm)
@@ -136,7 +155,8 @@ def uvs(o,j,kind,W):
             p=o.data.vertices[o.data.loops[li].vertex_index].co
             if arm:
                 sh,el,ha=j['sh'+s],j['el'+s],j['ha'+s]; pole=el-(sh+ha)/2; wv=W[o.data.loops[li].vertex_index]; u,l=both(frame(p,sh,el,pole),frame(p,el,ha,pole),UA,wv[2:4].sum(),wv[4:6].sum()); u=(1-u)%1; v_=l/(UA+FA)
-            elif kind=='jersey': u,l=frame(p,j['pel'],j['neck'],F); v_=(l+.06)/.62
+            elif kind=='jersey': 
+                u,l=frame(p,j['pel'],j['neck'],F); q_=p-j['pel']; f0=.120*math.cos(u*2*math.pi)-.012; g0=f0*.584-.12*.812-.032-hem_drop(j,p); k_=smooth(-.02,.03,hem(j,p)-g0)*smooth(.19,.13,l); l=l*(1-k_)+k_*(.12-.18*max(0,min(1,1-hem(j,p)/g0))); v_=(l+.06)/.62 # the hem is the bottom edge of the artwork
             else:
                 hi,kn,ft=j['hi'+s],j['kn'+s],j['ft'+s]; wv=W[o.data.loops[li].vertex_index]; pole=kn-(hi+ft)/2; u,l=both(frame(p,hi,kn,pole),frame(p,kn,ft,pole),TH,wv[6:8].sum(),wv[8:10].sum()); v_=1-l/(TH+.23)
             US.append([li,u,v_])
@@ -180,22 +200,37 @@ def shade(o,others,rays=40,reach=.22,cavity=1.0,floor=.42):
     ca=me.color_attributes.new('Col','FLOAT_COLOR','POINT')
     for i in range(n): ca.data[i].color=(k[i],k[i],k[i],1)
     me.color_attributes.active_color=ca
+def turn_hem(o,j):
+    """fold the bottom edge in, so the cloth has a thickness there"""
+    T,F=torso_axis(j); N=F*.584-T*.812; bm=bmesh.new(); bm.from_mesh(o.data); bm.normal_update(); E=[e for e in bm.edges if e.is_boundary and all((v.co-j['pel']).dot(T)<.18 and (v.co-j['pel']).length<.36 for v in e.verts)]; vs={v for e in E for v in e.verts}
+    for _ in range(12): # an even edge
+        P={v:sum((e.other_vert(v).co for e in v.link_edges if e.is_boundary),V((0,0,0)))/max(1,sum(e.is_boundary for e in v.link_edges)) for v in vs}
+        for v in vs: v.co=v.co.lerp(P[v],.5)
+    for inn,up in((.0035,.002),(.0015,.018)):
+        nr={v:v.normal.copy() for v in vs} if inn==.0035 else {v:nr2[v] for v in vs}; r=bmesh.ops.extrude_edge_only(bm,edges=E); nv=[g for g in r['geom'] if isinstance(g,bmesh.types.BMVert)]; ne=[g for g in r['geom'] if isinstance(g,bmesh.types.BMEdge)]; nr2={}
+        old=list(vs)
+        for v in nv: b=min(old,key=lambda w:(w.co-v.co).length_squared); nr2[v]=nr[b]; 
+        for v in nv: v.co+=-nr2[v]*inn-N*up
+        vs=set(nv); E=ne
+    bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(o.data); bm.free()
 def clothes(q):
     j=J(); T,F=torso_axis(j); jer,pan=shapes(j,.0068 if q else .0125)
     ends=[(j['ha'+s],(j['ha'+s]-j['el'+s]).normalized()) for s in 'LR']
     for e,d in ends: cut(jer,e-d*.062,d,lambda c,e=e:(c-e).length<.13)
-    cut(jer,j['neck']+T*.004-F*.004,(T+F*.42).normalized(),lambda c:abs(c.x)<.10 and (c-j['neck']).length<.2); cut(jer,j['pel']+T*.035,-T,lambda c:(c-j['pel']).length<.3 and abs(c.x)<.2)
+    cut(jer,j['neck']+T*.004-F*.004,(T+F*.42).normalized(),lambda c:abs(c.x)<.10 and (c-j['neck']).length<.2); cutN=F*.584-T*.812
+    for v in jer.data.vertices: v.co-=cutN*hem_drop(j,v.co)
+    cut(jer,j['pel']+cutN*.032,cutN,lambda c:(c-j['pel']).dot(T)<.17 and (c-j['pel']).length<.40)
+    for v in jer.data.vertices: v.co+=cutN*hem_drop(j,v.co)
     ease(jer,.004); folds(jer,j,'jersey')
     kk=[(j['kn'+s]+(j['ft'+s]-j['kn'+s]).normalized()*.235,(j['ft'+s]-j['kn'+s]).normalized()) for s in 'LR']
     for e,d in kk: cut(pan,e,d,lambda c,e=e:(c-e).length<.13)
     cut(pan,j['pel']+T*.105,(T-F*.12).normalized(),lambda c:(c-j['pel']).length<.30) # the waistband clears the top of the thighs
     ease(pan,.004); folds(pan,j,'pants')
-    for v in jer.data.vertices: # jersey tucked into the trousers
-        t=(v.co-j['pel']).dot(T); ax=j['pel']+T*t; d=v.co-ax; k=1-smooth(.100,.140,t)
-        if d.length<.25: v.co-=d.normalized()*(.024*k)
-    for v in pan.data.vertices: # waistband sits outside, cuffs go down inside the boots
+    nr=[v.normal.copy() for v in pan.data.vertices] # the trousers stay clear of the jersey that hangs over them
+    for v,n_ in zip(pan.data.vertices,nr): v.co-=n_*(.020*smooth(.004,-.040,hem(j,v.co)))
+    for v in pan.data.vertices: # waistband stays hidden under the jersey, cuffs go down inside the boots
         qv=v.co-j['pel']; t=qv.dot(T)
-        if qv.length<.24: d=qv-T*t; v.co+=d.normalized()*(.009*smooth(.075,.105,t))
+        if qv.length<.24: d=qv-T*t; v.co-=d.normalized()*(.016*smooth(.045,.095,t))
         S='L' if v.co.x>=0 else 'R'; D=(j['ft'+S]-j['kn'+S]).normalized(); l=(v.co-j['kn'+S]).dot(D); d=(v.co-j['kn'+S])-D*l
         if d.length<.13: v.co-=d.normalized()*(.016*smooth(.07,.12,l))
     out=[]
@@ -203,9 +238,10 @@ def clothes(q):
         m=o.modifiers.new('d','DECIMATE'); m.ratio=(.42 if q else .30); apply(o)
         if k=='jersey':
             for S in 'LR': D=(j['el'+S]-j['sh'+S]).normalized(); cut(o,j['sh'+S]+D*.03,D,lambda c,S=S,D=D:abs((c-j['sh'+S]).dot(D)-.03)<.06 and ((c-j['sh'+S])-D*(c-j['sh'+S]).dot(D)).length<.125 and (c.x>0)==(S=='L'),drop=False)
+            turn_hem(o,j)
         out.append(o)
     for o,k in zip(out,('jersey','pants')): shade(o,[x for x in out if x is not o],40 if q else 24)
-    for o,k in zip(out,('jersey','pants')): W=weights(o,j,k); uvs(o,j,k,W)
+    Wp=weights(out[1],j,'pants'); uvs(out[1],j,'pants',Wp); W=weights(out[0],j,'jersey',(out[1],Wp)); uvs(out[0],j,'jersey',W)
     return out,j
 def rig(obs,j,col,name):
     arm=bpy.data.armatures.new(name); ao=bpy.data.objects.new(name,arm); col.objects.link(ao); bpy.context.view_layer.objects.active=ao; ao.select_set(True); bpy.ops.object.mode_set(mode='EDIT')

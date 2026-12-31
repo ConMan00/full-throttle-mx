@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5177522;
+const MODEL_BYTES = 5352362;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -117,6 +117,103 @@ async function loadAssets(progress) {
     Object.defineProperty(out[n], 'own', { value: new Set(Object.keys(out[n]).map((k) => k.split('__')[0])) });
   for (let n of ['rider_hi', 'rider_lo']) ((out[n].head__helmet = helmetUV(out[n].head__helmet)), strapUV(out[n].head__strap));
   ASSETS = out;
+}
+
+/* Loose cloth. The bottom of the jersey hangs on a soft spring, so it swings, lifts and settles with the bike. Wind puffs up the side that
+   is turned away from it and sends ripples through the cloth. It is all done on the graphics card, on top of the pose */
+const LOOSE = `
+uniform vec3 jSway, jWind;
+uniform vec4 jFlow; // time, ripple, puff, sleeve ripple
+vec3 jMove(mat4 m, vec3 p, inout vec3 n) {
+  vec4 arm = step(1.5, skinIndex) * step(skinIndex, vec4(5.5));
+  float a = dot(arm, skinWeight), t = jFlow.x, down = 1. - uv.y; // collar to hem, shoulder to cuff
+  #ifdef J_ARM
+    float free = smoothstep(.65, 1., a) * smoothstep(.10, .24, down) * (1. - smoothstep(.66, .80, down)), tail = 0.;
+    vec3 k1 = vec3(17., 46., 21.), k2 = vec3(-31., 63., 37.);
+  #else
+    float tail = smoothstep(.70, 1., down) * (1. - a), free = (smoothstep(.12, .40, down) * J_BODY + tail * 1.3) * (1. - smoothstep(.0, .25, a));
+    vec3 k1 = vec3(13., 27., 25.), k2 = vec3(-34., 38., 33.);
+  #endif
+  vec3 q = position, w = normalize((m * vec4(n, 0.)).xyz);
+  float lee = smoothstep(-.35, .75, dot(w, jWind)), amp = free * (.25 + .75 * lee);
+  #ifdef J_ARM
+    amp *= jFlow.w;
+  #else
+    amp *= jFlow.y;
+  #endif
+  float p1 = dot(k1, q) + t * 1., p2 = dot(k2, q) + t * 1.63 + 1.3 * sin(q.x * 21. + t * .37);
+  float h = amp * (.62 * sin(p1) + .38 * sin(p2));
+  vec3 g = amp * (.62 * cos(p1) * k1 + .38 * cos(p2) * k2);
+  g = (m * vec4(g, 0.)).xyz;
+  g -= w * dot(g, w);
+  vec3 s = jSway * tail * tail;
+  float into = dot(s, w);
+  s -= w * min(into, 0.) * .85; // never pushed into the body
+  n = normalize(w - g * .8);
+  return p + w * (h + free * lee * jFlow.z) + s;
+}
+`;
+
+function looseCloth(m, u, defs, more) {
+  Object.assign((m.defines ||= {}), defs);
+  m.onBeforeCompile = (q) => {
+    Object.assign(q.uniforms, u);
+    q.vertexShader = q.vertexShader
+      .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + LOOSE)
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nvec3 jN = objectNormal;')
+      .replace('#include <skinnormal_vertex>', 'vec3 jD = jMove(skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW, vec3(0.), jN);\n#include <skinnormal_vertex>\nobjectNormal = jN;')
+      .replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed += jD;');
+    more && more(q);
+  };
+  m.customProgramCacheKey = () => 'loose' + JSON.stringify(defs) + !!more;
+}
+
+/* the same movement for the shadow, which has no normals of its own to start from */
+function depthCloth(d, u, defs) {
+  ((d.defines = Object.assign({ USE_UV: '' }, defs)),
+    (d.onBeforeCompile = (q) => {
+      Object.assign(q.uniforms, u);
+      q.vertexShader = q.vertexShader
+        .replace('#include <skinning_pars_vertex>', '#include <skinning_pars_vertex>\n' + LOOSE)
+        .replace('#include <skinning_vertex>', '#include <skinning_vertex>\nvec3 jN = normal;\ntransformed += jMove(skinWeight.x * boneMatX + skinWeight.y * boneMatY + skinWeight.z * boneMatZ + skinWeight.w * boneMatW, vec3(0.), jN);');
+    }));
+  d.customProgramCacheKey = () => 'looseShadow' + JSON.stringify(defs);
+}
+
+const _w = V3();
+
+/* where the jersey's hem is going, from how the rider is moving */
+function swingCloth(r, b) {
+  let c = r.cloth,
+    p = r.j.pel,
+    dt = clamp(r.clothDt || 0, 0, 0.05);
+  r.clothDt = 0;
+  if (!dt) return;
+  let u = c.u,
+    v = _w.copy(p).sub(c.p).multiplyScalar(1 / dt);
+  c.p.copy(p);
+  // put down somewhere else, not ridden there
+  if (!c.on || v.length() > 70) return void ((c.on = !0), c.v.set(0, 0, 0), c.x.set(0, 0, 0), c.y.set(0, 0, 0));
+  let a = c.a.copy(v).sub(c.v).multiplyScalar(1 / dt);
+  c.v.lerp(v, Math.min(1, dt * 22));
+  a.clampLength(0, 45);
+  let sp = c.v.length(),
+    air = Math.min(1, sp / 20),
+    up = r.up,
+    aim = c.t.copy(c.v).multiplyScalar(-Math.min(sp, 30) * 85e-6).addScaledVector(a, -0.0021);
+  // leaned over, it hangs toward the low side
+  up && ((aim.x += up.x * 0.035), (aim.y += (up.y - 1) * 0.035), (aim.z += up.z * 0.035));
+  // wind tugs at it unevenly
+  c.time += dt * lerp(1.6, 46, air);
+  let g = air * 0.012;
+  ((aim.x += g * Math.sin(c.time * 0.31)), (aim.y += g * (0.5 + 0.8 * Math.sin(c.time * 0.43 + 1))), (aim.z += g * Math.sin(c.time * 0.23 + 2)));
+  aim.clampLength(0, 0.085);
+  for (let i = 0, n = Math.ceil(dt * 120), h = dt / n; i < n; i++)
+    for (let k of ['x', 'y', 'z']) ((c.y[k] += (150 * (aim[k] - c.x[k]) - 8.5 * c.y[k]) * h), (c.x[k] += c.y[k] * h));
+  c.x.clampLength(0, 0.095);
+  u.jSway.value.copy(c.x);
+  sp > 0.5 ? u.jWind.value.copy(c.v).multiplyScalar(-1 / sp) : u.jWind.value.set(0, 0, 0);
+  u.jFlow.value.set(c.time, 0.0008 + 0.0052 * air ** 1.2, 0.013 * air * air, 0.0004 + 0.0034 * air ** 1.2);
 }
 
 /* flat: parts that stay in the bike's main colour, all taken from one plain spot */
@@ -389,6 +486,19 @@ RiderModel.prototype.buildGlb = function (L) {
     for (let k in REST) r[k] = V3(...REST[k]);
     ((RESTINV = BONES.map(() => new THREE.Matrix4())), boneMats(r, RESTINV), RESTINV.forEach((m) => m.invert()));
   }
+  // under a chest guard only the bottom of the jersey is free to move
+  let body = L.chest ? '.0' : '1.',
+    C1 = (this.cloth = {
+      u: { jSway: { value: V3() }, jWind: { value: V3() }, jFlow: { value: new THREE.Vector4() } },
+      p: V3(),
+      v: V3(),
+      a: V3(),
+      t: V3(),
+      x: V3(),
+      y: V3(),
+      time: Math.random() * 50,
+    });
+  looseCloth(M.jersey, C1.u, { J_BODY: body });
   let bones = BONES.map(() => new THREE.Bone());
   this.skel = new THREE.Skeleton(
     bones,
@@ -405,7 +515,7 @@ RiderModel.prototype.buildGlb = function (L) {
       m === 'sleeve')
     ) {
       let u = (this.armCut = { value: 9 });
-      M[m].onBeforeCompile = (q) => {
+      looseCloth(M[m], C1.u, { J_ARM: 1 }, (q) => {
         ((q.uniforms.ac = u),
           (q.fragmentShader =
             `uniform float ac;
@@ -415,7 +525,13 @@ RiderModel.prototype.buildGlb = function (L) {
               `if (vMapUv.y > ac || (ac < 1. && length(vViewPosition) < .40)) discard;
 #include <map_fragment>`,
             )));
-      };
+      });
+    }
+    // its shadow moves with it
+    if (m !== 'pants' && !this.lod) {
+      let d = (o.customDepthMaterial = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, side: THREE.DoubleSide }));
+      depthCloth(d, C1.u, m === 'sleeve' ? { J_ARM: 1 } : { J_BODY: body });
+      M[m].addEventListener('dispose', () => d.dispose());
     }
   }
   let col = {
@@ -464,6 +580,7 @@ RiderModel.prototype.buildGlb = function (L) {
 };
 
 RiderModel.prototype.drawGlb = function (b) {
+  swingCloth(this, b);
   let j = this.j,
     { fr, up } = boneMats(
       j,

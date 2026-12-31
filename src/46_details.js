@@ -324,6 +324,8 @@ function kitSeams(r, t, e, n) {
       (r.lineWidth = 1),
       r.stroke(),
       r.setLineDash([]));
+  // the hem of the jersey: a double row of stitching
+  if (i) for (let y of [13, 18]) for (let x = 0; x < t; x += 5) ((r.fillStyle = 'rgba(0,0,0,.30)'), r.fillRect(x, e - y, 3, 1.4));
   r.fillStyle = 'rgba(0,0,0,.16)';
   let s = i ? 85 : 42;
   for (let a = 6; a < e; a += 6) for (let o = a % 12 ? 0 : 3; o < s; o += 6) for (let A of [0.25, 0.75]) r.fillRect(A * t + o - s / 2, a, 2.8, 2);

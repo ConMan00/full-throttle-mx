@@ -834,7 +834,7 @@ class Game {
         if (
           (this.puff(s, 4 + k * 16, k),
           me &&
-            ((this.sh = Math.max(this.sh, k * 0.5)),
+            ((this.sh = Math.max(this.sh, k * 0.28)),
             (this.impact = clamp(k * e.air, 0, 1)),
             this.snd.landing(k, this.o.rain),
             this.input.rumble(k, k * 0.5, 120 + k * 160),
@@ -1260,13 +1260,15 @@ class Game {
       );
       (c.up.set(0, 1, 0), c.lookAt(l), c.rotateZ(clamp(-s.roll * 0.09, -0.09, 0.09) * (s.crashed ? 0 : 1)));
     }
-    if (this.impact > 0) {
-      let g = this.impact * this.set.shake;
+    // the view sinks with a landing and comes back, it doesn't jump
+    this.imp = (this.imp || 0) + ((this.impact || 0) - (this.imp || 0)) * (1 - Math.exp(-dt * 13));
+    if (this.impact > 0 || this.imp > 0.002) {
+      let g = this.imp * this.set.shake;
       ((c.position.y -= 0.085 * g), c.rotateX(-0.014 * g), (this.impact = Math.max(0, this.impact - dt * 4)));
     }
     sk && ((c.position.x += (Math.random() - 0.5) * sk), (c.position.y += (Math.random() - 0.5) * sk), c.rotateZ((Math.random() - 0.5) * sk * 0.2));
     let F =
-      (mode === 3 ? 76 : mode === 1 ? 66 : mode === 2 ? 52 : 54) + (this.set.fov || 0) + clamp(sp * 0.35, 0, 11) + this.impact * this.set.shake * 3.2;
+      (mode === 3 ? 76 : mode === 1 ? 66 : mode === 2 ? 52 : 54) + (this.set.fov || 0) + clamp(sp * 0.35, 0, 11) + this.imp * this.set.shake * 3.2;
     ((c.fov += (F - c.fov) * Math.min(1, dt * 4)), c.updateProjectionMatrix());
   }
   sound() {

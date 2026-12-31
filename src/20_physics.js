@@ -13,7 +13,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [25, 20, 16.4, 13.7, 11.5],
+    ratios: [21, 17, 14.2, 12.5, 11.5],
     Je: 68e-4,
     note: 'Brutal torque from anywhere. Will loop out if you are greedy with the throttle.',
   },
@@ -29,7 +29,7 @@ const BIKES = {
     width: 0.34,
     red: 13800,
     idle: 2e3,
-    ratios: [30.5, 24.2, 19.8, 16.6, 14],
+    ratios: [25.6, 20.6, 17.1, 15.1, 14],
     Je: 46e-4,
     note: 'The balanced one. Revs hard, forgives mistakes, corners clean.',
   },
@@ -45,7 +45,7 @@ const BIKES = {
     width: 0.34,
     red: 8600,
     idle: 1500,
-    ratios: [19, 15.2, 12.4, 10.3, 8.7],
+    ratios: [16, 12.9, 10.7, 9.4, 8.7],
     Je: 82e-4,
     twoStroke: !0,
     makes: ['rk', 'vantor', 'kestrel'],
@@ -63,7 +63,7 @@ const BIKES = {
     width: 0.36,
     red: 9800,
     idle: 1500,
-    ratios: [22, 17.5, 14.3, 12, 10.2],
+    ratios: [18.5, 14.9, 12.4, 10.9, 10.2],
     Je: 56e-4,
     twoStroke: !0,
     makes: ['kestrel', 'borealis', 'tsuro'],
@@ -81,7 +81,7 @@ const BIKES = {
     width: 0.24,
     red: 10200,
     idle: 1700,
-    ratios: [23, 18.2, 14.9, 12.5, 10.7],
+    ratios: [20.7, 16.4, 13.6, 11.8, 10.7],
     Je: 48e-4,
     twoStroke: !0,
     note: 'Snappy and loud. Hits hard when it comes on the pipe.',
@@ -98,7 +98,7 @@ const BIKES = {
     width: 0.16,
     red: 12400,
     idle: 1900,
-    ratios: [27.5, 21.8, 17.8, 15, 12.8],
+    ratios: [26.1, 20.5, 16.7, 14.4, 12.8],
     Je: 36e-4,
     twoStroke: !0,
     note: 'Light and flickable. All the power lives at the top, so keep it screaming.',
@@ -134,7 +134,7 @@ const BIKES = {
     width: 0.46,
     red: 11400,
     idle: 1800,
-    ratios: [23.5, 18.8, 15.4, 12.9, 10.8],
+    ratios: [19.7, 16, 13.3, 11.7, 10.8],
     Je: 68e-4,
     sm: !0,
     mu: 0.93,
@@ -154,7 +154,7 @@ const BIKES = {
     width: 0.2,
     red: 9400,
     idle: 1700,
-    ratios: [22, 17.4, 14.2, 11.9, 10.2],
+    ratios: [19.8, 15.7, 12.9, 11.2, 10.2],
     Je: 5e-3,
     twoStroke: !0,
     style: 'R',
@@ -173,7 +173,7 @@ const BIKES = {
     width: 0.14,
     red: 11800,
     idle: 1900,
-    ratios: [27, 21.3, 17.4, 14.6, 12.5],
+    ratios: [25.6, 20, 16.4, 14, 12.5],
     Je: 37e-4,
     twoStroke: !0,
     style: 'R',
@@ -480,6 +480,22 @@ const BOT = {
 /* The rider is a weight of their own, joined to the bike by legs that act as a second set of springs */
 const BODY = { m: 70, k: 15500, c: 1150, kSeat: 30000, cSeat: 1900, low: -0.34, high: 0.15, reach: 0.27 };
 
+/* Coming down from a jump, the springs and the rider's legs spread the stop evenly over all the travel they have left, so a landing is one long
+   squash and not a hit at the start and another at the end. Then they come back up slowly. It only works on landings: jump faces and bumps
+   feel the normal suspension */
+const SOAK = {
+  travel: 0.33, // m the wheels use to stop the bike
+  legs: 0.33, // m the rider's knees use
+  left: 0.08, // m that always count as still left, so the last bit doesn't get hard
+  firm: 0.05, // m over which the force builds up at the first touch
+  back: 2, // how slowly the springs come back up
+  knee: 0.6, // how firm the rider's legs are after that
+  time: 0.55, // s until the bike rides normally again
+};
+
+/* when to change gear, as a share of the redline: each gear is held until the engine is nearly done pulling */
+const SHIFT = { lo: 0.93, hi: 0.97, past: 0.62, down: 0.7, gas: 0.2, wait: 0.5 };
+
 class Sim {
   constructor(track, spec, setup = {}, bot = !1, rain = !1) {
     ((this.t = track), (this.spec = spec), (this.bot = bot), (this.auto = !0));
@@ -541,6 +557,7 @@ class Sim {
       (this.air = 0),
       (this.airT = 0),
       (this.landT = 0),
+      (this.soak = 0),
       (this.crouch = 0),
       (this.ext = 0),
       (this.extK = 0),
@@ -648,7 +665,8 @@ class Sim {
       crest = Math.abs(bk) > 0.1 ? Math.abs(bk) * t.tint((this.loc.u * Math.sign(bk)) / this.loc.w) : 0,
       mu = this.mu * (offT ? 0.72 : 1) * (1 - (crest > 0 ? 0.2 : 0.04) * crest),
       sp2 = Math.hypot(v.x, v.z),
-      vnMax = 0;
+      vnMax = 0,
+      soak = A ? 0 : Math.min(1, this.soak);
     for (let w of this.w) {
       let hx = p.x + Fx * w.x - Ux * (HB - RW),
         hy = p.y + Fy * w.x - Uy * (HB - RW),
@@ -678,7 +696,8 @@ class Sim {
       let vn = -(w.vx * n.x + w.vy * n.y + w.vz * n.z);
       vn > vnMax && (vnMax = vn);
       let N =
-        w.kS * (w.c * (1 + w.c * 1.3) + w.pl * smooth(0, 0.03, w.c)) + (vn > 0 ? w.dC * (vn < 1.6 ? vn : 1.6 + (vn - 1.6) * 0.75) : w.dR * vn * 1.35);
+        w.kS * (w.c * (1 + w.c * 1.3) + w.pl * smooth(0, 0.03, w.c)) + (vn > 0 ? w.dC * (vn < 1.6 ? vn : 1.6 + (vn - 1.6) * 0.75) : w.dR * vn * lerp(1.35, SOAK.back, soak));
+      soak > 0 && vn > 0 && (N = lerp(N, Math.max(w.kS * w.c, (m - BODY.m) * 0.5 * ((vn * vn) / (2 * Math.max(SOAK.left, SOAK.travel - w.c)) + G) + this.legF * 0.5) * smooth(0, SOAK.firm, w.c), soak));
       (w.c > TRAVEL &&
         ((N += 62e3 * (w.c - TRAVEL) + (vn > 0 ? 2200 * vn : 0)), w.c > TRAVEL + 0.06 && (this.bottom = Math.max(this.bottom || 0, vn))),
         (w.N = clamp(N, 0, 21e3)),
@@ -710,9 +729,9 @@ class Sim {
     let gN = this.gr,
       rpmW = (wr.om * gN[this.gear]) / 0.10472;
     (this.auto
-      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * 0.5, 0.82, 0.93) && wr.on && wr.slip < 0.55
+      ? this.sh < 0 && this.gear < gN.length - 1 && rpmW > sp.red * clamp(sp.peak + sp.width * SHIFT.past, SHIFT.lo, SHIFT.hi) && wr.on && wr.slip < 0.55
         ? this.shift(1)
-        : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (0.62 + 0.2 * thr) && this.shift(-1)
+        : this.sh < 0 && this.gear > 0 && (rpmW * gN[this.gear - 1]) / gN[this.gear] < sp.red * (SHIFT.down - SHIFT.gas * (1 - thr)) && this.shift(-1)
       : (I.up && this.gear < gN.length - 1 && this.shift(1), I.down && this.gear > 0 && this.shift(-1)),
       (I.up = I.down = !1));
     let g = gN[this.gear],
@@ -900,8 +919,14 @@ class Sim {
           (this.crouch = Math.max(0, this.crouch - dt * 9))),
         this.ext > 0 && (this.ext -= dt));
       let rest = I.pre ? -0.27 * this.crouch : this.ext > 0 ? 0.08 * this.extK : -0.07 * sit,
-        F = load + lerp(B.k, B.kSeat, sit) * (this.ext > 0 ? 2.2 : 1) * (rest - this.ry) - lerp(B.c, B.cSeat, sit) * (this.ext > 0 ? 0.2 : 1) * (this.rv - v.y);
-      F = clamp(F, -1.1 * load, 6 * load);
+        give = this.ext > 0 ? 0 : soak,
+        dv = v.y - this.rv,
+        F =
+          load +
+          lerp(B.k, B.kSeat, sit) * (this.ext > 0 ? 2.2 : 1) * lerp(1, SOAK.knee, give) * (rest - this.ry) +
+          lerp(B.c, B.cSeat, sit) * (this.ext > 0 ? 0.2 : 1) * dv;
+      give > 0 && dv > 0 && (F = lerp(F, Math.max(load + B.k * SOAK.knee * (rest - this.ry), B.m * ((dv * dv) / (2 * Math.max(SOAK.left, SOAK.legs + this.ry)) + G) * smooth(0.02, -0.06, this.ry - 0.02)), give));
+      F = clamp(F, -1.1 * load, (6 + 4 * give) * load);
       (this.ry < B.low && (F += 9e4 * (B.low - this.ry)), this.ry > B.high && (F -= 4e4 * (this.ry - B.high)));
       this.legF = F;
       let to =
@@ -992,6 +1017,8 @@ class Sim {
       if ((!wasG || this.landT > 0) && !wasG && this.air > 0.12) {
         let vI = Math.max(0, -(this.v0y * Math.cos(slopeG) - (this.v0h || 0) * Math.sin(slopeG))),
           lim = R.sideways;
+        // a little hop doesn't need any of that
+        this.soak *= smooth(2.5, 5, vI);
         (this.ev.push({
           t: 'land',
           v: vI,
@@ -1009,6 +1036,7 @@ class Sim {
                 : vI > R.flat + (t.def.open ? 5 : 0) && this.crash('Landed flat', 1));
       }
       ((this.air = 0),
+        (this.soak = Math.max(0, this.soak - dt / SOAK.time)),
         (this.airT = 0),
         (this.maxW = 0),
         wr.on && !wf.on && rel > 1.2 && this.pitch > 1.1 && this.crash('Looped out', 0.9),
@@ -1030,7 +1058,7 @@ class Sim {
           this.predict(),
           this.ev.push({ t: 'jump', tl: this.tl, pop: this.ext > 0 }));
       }
-      ((this.air += dt), (this.airT = this.air), (this.v0y = v.y), (this.v0h = sp2), (this.tl -= dt));
+      ((this.air += dt), (this.soak = Math.max(this.soak, 1.35 * smooth(0.15, 0.45, this.air))), (this.airT = this.air), (this.v0y = v.y), (this.v0h = sp2), (this.tl -= dt));
     }
     (this.bottom &&
       (this.ev.push({ t: 'bottom', v: this.bottom }),
@@ -1074,6 +1102,6 @@ class Sim {
     return clamp(want + (want - now) * k - this.tiltV * 0.07 * k, -1, 1);
   }
   shift(d) {
-    ((this.gear += d), (this.sh = 0.32), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
+    ((this.gear += d), (this.sh = SHIFT.wait), (this.cut = d > 0 ? 0.07 : 0), this.ev.push({ t: 'shift', d }));
   }
 }

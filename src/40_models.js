@@ -1619,6 +1619,7 @@ class RiderModel {
       : (this.mChest = null);
   }
   stand(b, dt) {
+    this.clothDt = dt;
     let j = this.j,
       t = (this.stT = (this.stT || 0) + dt),
       br = Math.sin(t * 1.5) * 4e-3,
@@ -1649,6 +1650,7 @@ class RiderModel {
   }
   pose(b, mat, dt, ragless = !0) {
     if (b.stand) return this.stand(b, dt);
+    this.clothDt = dt;
     let j = this.j,
       k = Math.min(1, dt * 9),
       s = this.s;
@@ -1730,6 +1732,17 @@ class RiderModel {
         0.045 * air -
         wUp * 0.07 -
         A.br * 0.05;
+    /* both boots stay on the pegs: when the legs run out of length the hips come along */
+    for (let i = 0; i < 6; i++) {
+      let g = i % 2 ? -1 : 1,
+        l = g > 0 ? this.legL : this.legR,
+        x = g * lerp(0.2, 0.4, l) - px - g * 0.09,
+        y = lerp(0.5, 0.46, l) - py + 0.02 + g * wHip * 0.022,
+        z = lerp(-0.1, 0.535, l) - pz + g * wTwist * 0.03,
+        d = Math.hypot(x, y, z),
+        k = Math.max(0, 1 - ((TH + SHN) * 0.99) / d);
+      ((px += x * k), (py += y * k), (pz += z * k));
+    }
     j.pel.set(px, py + O, pz);
     let fw = clamp(
         lerp(0.42, 0.8, st) -
@@ -1929,6 +1942,7 @@ class RiderModel {
     ((this.bones = B.map(([a, b, k]) => [this.j[a], this.j[b], this.j[a].distanceTo(this.j[b]), k])), (this.fd = null), (this.up = null));
   }
   rag(dt, t) {
+    this.clothDt = dt;
     let J = this.j,
       O = this.old,
       n = Math.max(1, Math.round(dt * 120)),
