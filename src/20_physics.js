@@ -926,6 +926,8 @@ class Sim {
           lerp(B.k, B.kSeat, sit) * (this.ext > 0 ? 2.2 : 1) * lerp(1, SOAK.knee, give) * (rest - this.ry) +
           lerp(B.c, B.cSeat, sit) * (this.ext > 0 ? 0.2 : 1) * dv;
       give > 0 && dv > 0 && (F = lerp(F, Math.max(load + B.k * SOAK.knee * (rest - this.ry), B.m * ((dv * dv) / (2 * Math.max(SOAK.left, SOAK.legs + this.ry)) + G) * smooth(0.02, -0.06, this.ry - 0.02)), give));
+      // the knees push back from the first touch, so they don't run out of room and hit the end
+      give > 0 && dv > 0 && (F = Math.max(F, Math.min(load + lerp(B.k, B.kSeat, sit) * (rest - this.ry) + lerp(B.c, B.cSeat, sit) * dv, 6 * load)));
       F = clamp(F, -1.1 * load, (6 + 4 * give) * load);
       (this.ry < B.low && (F += 9e4 * (B.low - this.ry)), this.ry > B.high && (F -= 4e4 * (this.ry - B.high)));
       this.legF = F;

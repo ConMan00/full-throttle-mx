@@ -347,15 +347,18 @@ def helmet():
     S=Skin([0,20,40,65,90,135,180],[
         (.1470,[.0004]*7),(.1420,[.050,.050,.048,.044,.042,.048,.054]),(.1240,[.096,.094,.088,.079,.075,.088,.100]),(.0930,[.128,.124,.114,.102,.098,.116,.135]),
         (.0540,[.147,.142,.130,.117,.113,.134,.158]),(.0100,[.155,.149,.136,.1245,.1205,.143,.170]),(-.0350,[.160,.153,.138,.1265,.1225,.1415,.1660]),
-        (-.0640,[.203,.178,.146,.1275,.1220,.1370,.1555]),(-.0880,[.2370,.1960,.1500,.1275,.1205,.1320,.1460]),
-        ([-.1160,-.1160,-.1150,-.1130,-.1110,-.1050,-.1030],[.2390,.1955,.1480,.1250,.1175,.1270,.1390]),([-.1430,-.1415,-.1375,-.1315,-.1260,-.1160,-.1130],[.2230,.1830,.1410,.1190,.1120,.1210,.1310])])
+        # below the eyes the shell drops into a short chin: lowest and narrowest at the front, with an edge that climbs towards the back
+        ([-.0740,-.0730,-.0690,-.0620,-.0580,-.0520,-.0500],[.1790,.1650,.1430,.1275,.1220,.1380,.1600]),([-.1020,-.1000,-.0940,-.0820,-.0740,-.0630,-.0600],[.1900,.1720,.1450,.1270,.1200,.1340,.1540]),
+        ([-.1360,-.1330,-.1240,-.1040,-.0880,-.0730,-.0690],[.1910,.1690,.1395,.1220,.1170,.1290,.1470]),([-.1680,-.1640,-.1480,-.1200,-.0980,-.0810,-.0760],[.1800,.1560,.1280,.1140,.1120,.1240,.1400]),
+        ([-.1920,-.1860,-.1640,-.1300,-.1040,-.0860,-.0810],[.1560,.1390,.1160,.1070,.1080,.1200,.1340])])
+    eye=lambda y:y*1.18-.010 # the eye opening and the goggles share one height
     # shell with a clean cut eye opening
-    shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0500,0),(.05,.0520,0),(.086,.0470,0),(.106,.0290,0),(.113,-.002,0),(.108,-.031,0),(.088,-.0500,0),(.050,-.0570,0),(0,-.0550,0),(-.050,-.0570,0),(-.088,-.0500,0),(-.108,-.031,0),(-.113,-.002,0),(-.106,.0290,0),(-.086,.0470,0),(-.05,.0520,0)],5 if Q else 2,True)
+    shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0500,0),(.05,.0520,0),(.086,.0470,0),(.106,.0290,0),(.113,-.002,0),(.108,-.031,0),(.088,-.0500,0),(.050,-.0570,0),(0,-.0550,0),(-.050,-.0570,0),(-.088,-.0500,0),(-.108,-.031,0),(-.113,-.002,0),(-.106,.0290,0),(-.086,.0470,0),(-.05,.0520,0)],5 if Q else 2,True); port=[V((p.x,eye(p.y),p.z)) for p in port]
     sc=bpy.context.scene; me=bpy.data.meshes.new('cut'); n=len(port); me.from_pydata([(p.x,p.y,z) for z in(.026,.34) for p in port],[],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]); me.update()
     bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); cu=bpy.data.objects.new('cut',me); sc.collection.objects.link(cu)
     bvh=BVHTree.FromPolygons([v.co[:] for v in shell.data.vertices],[p.vertices[:] for p in shell.data.polygons])
     m=shell.modifiers.new('cut','BOOLEAN'); m.object=cu; m.operation='DIFFERENCE'; m.solver='EXACT'; apply(shell); bpy.data.objects.remove(cu)
-    bm=bmesh.new(); bm.from_mesh(shell.data); bmesh.ops.delete(bm,geom=[f for f in bm.faces if (lambda c,n_:(c.z<.03 and abs(n_.z)>.98 and abs(c.x)<.112 and abs(c.y)<.056 and c.z>.02) or (bvh.find_nearest(c)[3]>.0016))(f.calc_center_median(),f.normal)],context='FACES'); bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERTS'); bm.to_mesh(shell.data); bm.free()
+    bm=bmesh.new(); bm.from_mesh(shell.data); bmesh.ops.delete(bm,geom=[f for f in bm.faces if (lambda c,n_:(c.z<.03 and abs(n_.z)>.98 and abs(c.x)<.112 and -.077<c.y<.051 and c.z>.02) or (bvh.find_nearest(c)[3]>.0016))(f.calc_center_median(),f.normal)],context='FACES'); bmesh.ops.delete(bm,geom=[v for v in bm.verts if not v.link_faces],context='VERTS'); bm.to_mesh(shell.data); bm.free()
     m=shell.modifiers.new('so','SOLIDIFY'); m.thickness=.006; m.offset=-1
     rim=[]; rn=[]
     for p in port:
@@ -365,17 +368,18 @@ def helmet():
     rn=[(rn[i-2]+rn[i-1]+rn[i]+rn[(i+1)%n]+rn[(i+2)%n]).normalized() for i in range(n)]
     ribbon(rim,rn,[(-.0032,-.007),(-.0032,.0012),(-.0010,.0024),(.0022,.0020),(.0036,-.0004),(.0030,-.007)],G,'black',closed=True)
     # soft lining, face foam, neck roll
-    L=Skin([0,20,40,65,90,135,180],[(y,[max(.0002,r-.0085) for r in R]) for y,R in zip(S.Y,S.R)]); L.mesh(40 if Q else 20,18 if Q else 8,G,'black',angle=80)
+    L=Skin([0,20,40,65,90,135,180],[(y,[max(.0002,r-(.0085 if y0>-.06 else .0125)) for r in R]) for y,R in zip(S.Y,S.R) for y0 in [min(y)]]); L.mesh(40 if Q else 20,18 if Q else 8,G,'black',angle=80)
     e=[S.at(S.n-1,i/72*2*math.pi) for i in range(72)]; ribbon(e,[V((p.x,-.02,p.z)).normalized() for p in e],[(-.004,-.012),(-.005,.0002),(-.001,.0018),(.003,.0002),(.003,-.012)],G,'black',closed=True)
     arc=lambda a,y,r=0: V((math.sin(a)*(.1135+r),y,.040+math.cos(a)*(.104+r)-.10*max(0,abs(y)-.02)**1.3))
-    patch(lambda u,v:arc((u*2-1)*1.28,lerp(-.058,.054,v),-.012),18,6,G,'black',solid=0,sub=0,angle=80)
+    patch(lambda u,v:arc((u*2-1)*1.28,lerp(-.080,.054,v),-.012),18,6,G,'black',solid=0,sub=0,angle=80)
     # vents: every one is a dark slot with a raised lip
     def slot(a,y,da,dy,tilt=0,lip=True,mat_='black'):
         f=lambda u,v,o:S.on(y+(v-.5)*dy+(u-.5)*tilt,a+(u-.5)*da,o)
         if lip: raised(lambda u,v,o:f(lerp(-.10,1.10,u),lerp(-.28,1.28,v),o),10,8,G,'helmet',h=.0034,edge=.16)
         raised(f,8,6,G,mat_,h=(.0040 if lip else .0009),edge=.10,base=(.001 if lip else -.002))
     for s in(1,-1):
-        raised(lambda u,v,o:S.on(lerp(-.0900,-.0975,u)+(v-.5)*lerp(.0130,.0050,u),s*rad(lerp(37,60,u)),o),14,6,G,'black',h=.0010,edge=.10)
+        raised(lambda u,v,o:S.on(lerp(-.1020,-.0880,u)+(v-.5)*lerp(.0300,.0070,u),s*rad(lerp(8+5*v,52,u)),o),14,8,G,'black',h=.0012,edge=.10)
+        raised(lambda u,v,o:S.on(lerp(-.0560,-.1370,u)+(v-.5)*lerp(.0120,.0230,u),s*rad(lerp(118,20,u)),o),20,8,G,'helmet',h=.0062,edge=.14)
         # crown strakes with an intake at the front
         c=[(12,.118),(15,.133),(30,.1405),(120,.1395),(158,.127),(163,.108)]
         if Q:
@@ -391,14 +395,12 @@ def helmet():
             mk(vs,fs,G,'helmet',angle=38)
         p=S.on(.121,s*rad(24),.004); box(p,(.024,.007,.007),G,'black',rot=Matrix.Rotation(s*.40,3,'Y')@Matrix.Rotation(.75,3,'X'),bevel=.002)
         # side intake behind the eye opening, jaw line, exhaust at the back
-        raised(lambda u,v,o:S.on(lerp(-.052,-.074,u)+(v-.5)*lerp(.030,.010,u),s*rad(lerp(70,128,u)),o),14,8,G,'helmet',h=.0060,edge=.15)
-        raised(lambda u,v,o:S.on(lerp(-.052,-.060,u)+(v-.5)*lerp(.018,.010,u),s*rad(lerp(72,92,u)),o),8,6,G,'black',h=.0066,edge=.12,base=.003)
         raised(lambda u,v,o:S.on(lerp(.058,.040,u)+(v-.5)*lerp(.034,.014,u),s*rad(lerp(112,166,u)),o),14,8,G,'helmet',h=.0075,edge=.16)
         raised(lambda u,v,o:S.on(lerp(.047,.040,u)+(v-.5)*lerp(.010,.007,u),s*rad(lerp(142,164,u)),o),8,5,G,'black',h=.0084,edge=.12,base=.004)
-    raised(lambda u,v,o:S.on(lerp(-.070,-.098,v)+0*u,rad(lerp(138,222,u)),o),20,8,G,'helmet',h=.0060,edge=.16); raised(lambda u,v,o:S.on(lerp(-.079,-.090,v),rad(lerp(156,204,u)),o),12,5,G,'black',h=.0068,edge=.12,base=.004)
+    raised(lambda u,v,o:S.on(lerp(-.046,-.072,v)+0*u,rad(lerp(138,222,u)),o),20,8,G,'helmet',h=.0060,edge=.16)
     # mouth vent: a six sided opening with dark mesh, set in a painted frame
     hexw=lambda v:table([(0,8.0),(.34,15.5),(.42,15.8),(1,8.5)],v)[0]
-    mouth=lambda g:lambda u,v,o:S.on(lerp(-.0690,-.1330,v),(u-.5)*2*rad(hexw(v)+5),o) if g else S.on(lerp(-.0925,-.1165,v),(u-.5)*2*rad(table([(0,13.5),(.5,16.5),(1,11.5)],v)[0]),o)
+    mouth=lambda g:lambda u,v,o:S.on(lerp(-.1270,-.1800,v),(u-.5)*2*rad(lerp(10,17,v)),o) if g else S.on(lerp(-.1370,-.1700,v),(u-.5)*2*rad(lerp(6.5,11.5,v)),o)
     raised(mouth(1),14,12,G,'helmet',h=.0042,edge=.07); raised(mouth(0),14,12,G,'black',h=.0050,edge=.05,base=.003)
     if Q:
         for d in(1,-1):
@@ -410,8 +412,8 @@ def helmet():
                 if len(P)>2: ribbon(P,[V((p.x*.6,0,p.z)).normalized() for p in P],[(-.0007,0),(0,.0011),(.0007,0)],G,'black')
     # visor: long, flat in the middle with a raised centre, wings run back to the side screws
     def pk(u,v):
-        s=v*2-1; a=abs(s); w=table([(0,.1190),(.25,.1160),(.6,.1090),(.88,.1010),(1,.0900)],u)[0]; z=table([(0,.046),(.25,.106),(.6,.184),(1,.258)],u)[0]-a**2.8*lerp(.050,.030,u); y=table([(0,.1000),(.25,.1190),(.6,.1160),(.85,.0960),(1,.0800)],u)[0]
-        y-=a**2.5*lerp(.054,.026,u); y+=.0060*smooth(.34,.24,a)*smooth(.02,.2,u)*smooth(1,.80,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
+        s=v*2-1; a=abs(s); w=table([(0,.1190),(.25,.1160),(.6,.1090),(.88,.1010),(1,.0900)],u)[0]; z=table([(0,.046),(.25,.106),(.6,.184),(1,.258)],u)[0]-a**2.8*lerp(.050,.030,u); y=table([(0,.1000),(.25,.1160),(.6,.1080),(.85,.0840),(1,.0680)],u)[0]
+        y-=a**2.5*lerp(.054,.024,u); y+=.0060*smooth(.34,.24,a)*smooth(.02,.2,u)*smooth(1,.80,u)-.0030*smooth(.24,.30,a)*smooth(.46,.38,a)*smooth(.1,.3,u); return V((s*w,y,z))
     def pk2(u,v): p=pk(u,v); q=bvh.find_nearest(p); d=(p-q[0]).dot(q[1] if q[1].dot(q[0])>0 else -q[1]); return p if d>.004 or u>.55 else p+(q[1] if q[1].dot(q[0])>0 else -q[1])*(.004-d)
     patch(pk2,18 if Q else 7,30 if Q else 10,G,'peak',solid=.0032,sub=1 if Q else 0,angle=50)
     for s in(1,-1):
@@ -421,16 +423,16 @@ def helmet():
         p=S.on(.0580,s*rad(89),.006); q=S.on(.0580,s*rad(89),.0100); cyl(p,q,.0085,G,'black',n=20,bevel=.0015); cyl(q,q+(q-p).normalized()*.0014,.0052,G,'metal',n=6)
     # goggles
     top=cat([(-1.15,.010,0),(-1.03,.0300,0),(-.72,.0400,0),(-.36,.0445,0),(0,.0435,0),(.36,.0445,0),(.72,.0400,0),(1.03,.0300,0),(1.15,.010,0)],4 if Q else 2); bot=cat([(1.15,.010,0),(1.12,-.015,0),(.93,-.0360,0),(.60,-.0470,0),(.33,-.0455,0),(.15,-.0270,0),(0,-.0195,0),(-.15,-.0270,0),(-.33,-.0455,0),(-.60,-.0470,0),(-.93,-.0360,0),(-1.12,-.015,0),(-1.15,.010,0)],4 if Q else 2)
-    ln=top[:-1]+bot[:-1]; P=[arc(p.x,p.y,.004) for p in ln]; O=[V((p.x,0,p.z-.030)).normalized() for p in P]
+    top=[V((p.x,eye(p.y),0)) for p in top]; bot=[V((p.x,eye(p.y),0)) for p in bot]; ln=top[:-1]+bot[:-1]; P=[arc(p.x,p.y,.004) for p in ln]; O=[V((p.x,0,p.z-.030)).normalized() for p in P]
     ribbon(P,O,[(-.0040,-.013),(-.0042,.0030),(-.0024,.0058),(.0018,.0058),(.0046,.0030),(.0048,-.013)],G,'gog',closed=True,sub=1 if Q else 0)
     ribbon([p-o*.013 for p,o in zip(P,O)],O,[(-.0085,-.010),(-.0085,.001),(.0050,.001),(.0050,-.010)],G,'black',closed=True)
     ed=lambda L_,a:next((lerp(p.y,q.y,(a-p.x)/(q.x-p.x or 1)) for p,q in zip(L_,L_[1:]) if p.x<=a<=q.x),L_[-1].y); bt_=sorted([V(p) for p in bot],key=lambda p:p.x)
     def lens(u,v): a=(u*2-1)*1.12; y=lerp(ed(bt_,a)+.002,ed(top,a)-.002,v); return arc(a,y,.0058+.0035*math.sin(v*math.pi))
     patch(lens,44 if Q else 16,12 if Q else 5,G,'lens',solid=0,sub=0,angle=80)
-    raised(lambda u,v,o:arc((u*2-1)*lerp(.30,.12,v),lerp(-.0300,-.0600,v)+.012*(1-abs(u*2-1))*(1-v),.006+o+.010*v),10,6,G,'gog',h=.003,edge=.14,base=-.002)
+    raised(lambda u,v,o:arc((u*2-1)*lerp(.30,.12,v),lerp(-.0460,-.0800,v)+.014*(1-abs(u*2-1))*(1-v),.006+o+.010*v),10,6,G,'gog',h=.003,edge=.14,base=-.002)
     if Q:
         for k in range(-3,4):
-            if k: raised(lambda u,v,o,k=k:arc(k*.27+(u-.5)*.17,.0462-.0012*abs(k)+(v-.5)*.0030,.0062+o),6,4,G,'black',h=.0032,edge=.2,base=.000)
+            if k: raised(lambda u,v,o,k=k:arc(k*.27+(u-.5)*.17,.0452-.0014*abs(k)+(v-.5)*.0030,.0062+o),6,4,G,'black',h=.0032,edge=.2,base=.000)
     for s in(1,-1):
         if Q: cyl(arc(s*1.0,.020,.008),arc(s*1.0,.020,.0135),.0030,G,'black',n=10)
         A=[arc(s*1.08,-.002,.006),arc(s*1.20,-.002,.0085),S.on(-.003,s*rad(66),.0075),S.on(-.004,s*rad(72),.0055)]; B=cat(A,4); ribbon(B,[V((p.x,0,p.z*.35)).normalized() for p in B],[(-.0165,-.002),(-.0150,.0030),(.0150,.0030),(.0165,-.002)],G,'gog')

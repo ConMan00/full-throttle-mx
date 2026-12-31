@@ -132,6 +132,7 @@ class Game {
     }
     // everybody starts with sponsors of their own
     store.get('look', {}).team || Object.assign(this.look, { team: anyTeam(), deal: anyTeam() });
+    ((this.look.team = sponsorKey(this.look.team)), (this.look.deal = sponsorKey(this.look.deal, DEALS)));
     (this.look.v2 || Object.assign(this.look, { v2: 1, graphic: 'factory', kit: 'factory' }),
       BIKES[this.look.bike] || (this.look.bike = '250'),
       makesOf(this.look.bike).includes(this.look.make) || (this.look.make = makesOf(this.look.bike)[0]),

@@ -1,19 +1,24 @@
 /* Made-up sponsors for the jerseys and the bikes. Every one has its own badge and its own way of filling the shirt.
    name, badge, colour, edge colour, layout, smaller sponsors */
 const TEAMS = {
-  roost: ['ROOST', 'roost', '#ff4a1f', '#101319', 0, ['TORQUE LAB', 'MOTOLITE', 'LOAMCO', 'GRITTLE OIL']],
-  zapjax: ['ZAPJAX', 'bolt', '#c8f000', '#101319', 1, ['GRITTLE OIL', 'KNOBTOWN', 'PEAKWELL', 'MOTOLITE']],
+  klodders: ['KLODDERS', 'roost', '#ff4a1f', '#101319', 0, ['TORQUE LAB', 'VOLTIBB', 'MULCHIVO', 'GRITTLE OIL']],
+  zapjax: ['ZAPJAX', 'bolt', '#c8f000', '#101319', 1, ['GRITTLE OIL', 'KNUBBLO', 'PEAKWELL', 'VOLTIBB']],
   grittle: ['GRITTLE OIL', 'flame', '#ff7a00', '#1a0d05', 2, ['TORQUE LAB', 'SLAPDIRT', 'ZAPJAX', 'BURLAP BREW']],
-  peakwell: ['PEAKWELL', 'peak', '#1f6bff', '#ffffff', 1, ['LOAMCO', 'MUDHEN', 'TORQUE LAB', 'KNOBTOWN']],
-  slapdirt: ['SLAPDIRT', 'claw', '#e3122c', '#ffffff', 3, ['KNOBTOWN', 'ZAPJAX', 'MOTOLITE', 'PEAKWELL']],
-  loamco: ['LOAMCO', 'hex', '#19a35b', '#ffffff', 0, ['BURLAP BREW', 'PEAKWELL', 'GRITTLE OIL', 'ROOST']],
-  mudhen: ['MUDHEN', 'wing', '#ffc400', '#17181b', 2, ['MOTOLITE', 'SLAPDIRT', 'ROOST', 'TORQUE LAB']],
-  knobtown: ['KNOBTOWN', 'arrow', '#00b7c8', '#0b1a2a', 3, ['ROOST', 'GRITTLE OIL', 'MUDHEN', 'LOAMCO']],
-  burlap: ['BURLAP BREW', 'hex', '#8a4b22', '#f4e6cf', 1, ['SLAPDIRT', 'LOAMCO', 'KNOBTOWN', 'ZAPJAX']],
+  peakwell: ['PEAKWELL', 'peak', '#1f6bff', '#ffffff', 1, ['MULCHIVO', 'MUDHEN', 'TORQUE LAB', 'KNUBBLO']],
+  slapdirt: ['SLAPDIRT', 'splat', '#e3122c', '#ffffff', 3, ['KNUBBLO', 'ZAPJAX', 'VOLTIBB', 'PEAKWELL']],
+  mulchivo: ['MULCHIVO', 'hex', '#19a35b', '#ffffff', 0, ['BURLAP BREW', 'PEAKWELL', 'GRITTLE OIL', 'KLODDERS']],
+  mudhen: ['MUDHEN', 'wing', '#ffc400', '#17181b', 2, ['VOLTIBB', 'SLAPDIRT', 'KLODDERS', 'TORQUE LAB']],
+  knubblo: ['KNUBBLO', 'arrow', '#00b7c8', '#0b1a2a', 3, ['KLODDERS', 'GRITTLE OIL', 'MUDHEN', 'MULCHIVO']],
+  burlap: ['BURLAP BREW', 'hex', '#8a4b22', '#f4e6cf', 1, ['SLAPDIRT', 'MULCHIVO', 'KNUBBLO', 'ZAPJAX']],
   ripcurrant: ['RIPCURRANT', 'flame', '#a326c9', '#ffffff', 3, ['PEAKWELL', 'MUDHEN', 'BURLAP BREW', 'SLAPDIRT']],
 };
 
-const teamOf = (k) => TEAMS[k] || TEAMS.roost;
+// saves from before a sponsor was renamed carry on with the new one. Only the lists' own names count
+const RENAMED = { roost: 'klodders', knobtown: 'knubblo', loamco: 'mulchivo' };
+const own = (o, k) => typeof k === 'string' && Object.prototype.hasOwnProperty.call(o, k);
+const sponsorKey = (k, list = TEAMS) => (own(list, k) ? k : own(RENAMED, k) ? RENAMED[k] : 'klodders');
+
+const teamOf = (k) => TEAMS[sponsorKey(k)];
 
 const DEALS = Object.assign(Object.fromEntries(Object.entries(TEAMS).map(([k, v]) => [k, v[0][0] + v[0].slice(1).toLowerCase()])), { none: 'None' });
 
@@ -25,11 +30,7 @@ const anyTeam = (r = Math.random) => {
 const EMBLEMS = {
   bolt: [[0.15, -1, -0.62, 0.18, -0.06, 0.18, -0.26, 1, 0.62, -0.28, 0.06, -0.28, 0.5, -1]],
   peak: [[-1, 0.7, -0.32, -0.45, -0.08, -0.08, 0.28, -0.85, 1, 0.7, 0.52, 0.7, 0.24, 0.02, -0.04, 0.55, -0.32, 0.12, -0.6, 0.7]],
-  claw: [
-    [-0.75, -0.9, -0.42, -0.9, -0.62, 0.1, -1, 0.9],
-    [-0.1, -1, 0.26, -1, 0.05, 0.2, -0.4, 1],
-    [0.55, -0.9, 0.95, -0.9, 0.7, 0.1, 0.2, 0.9],
-  ],
+  splat: [[0.12, -0.99, 0.21, -0.37, 0.63, -0.49, 0.48, -0.13, 1.01, 0.12, 0.35, 0.20, 0.53, 0.68, 0.12, 0.44, -0.12, 0.97, -0.22, 0.38, -0.58, 0.46, -0.48, 0.13, -1.03, -0.13, -0.35, -0.20, -0.52, -0.66, -0.13, -0.46]],
   flame: [[0.05, -1, 0.5, -0.25, 0.4, 0.12, 0.72, -0.1, 0.66, 0.55, 0.25, 1, -0.3, 1, -0.68, 0.5, -0.55, -0.12, -0.26, 0.2]],
   hex: [
     [-1, 0, -0.5, -0.87, 0.5, -0.87, 0.74, -0.45, 0.28, -0.45, 0, -0.45, -0.28, -0.45, -0.52, 0, -0.76, 0.42],

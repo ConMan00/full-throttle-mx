@@ -194,13 +194,13 @@ const tex = (c, srgb = !0) => {
 };
 
 const SPONSORS = [
-  ['ROOST', '#d7182a', '#fff'],
+  ['KLODDERS', '#d7182a', '#fff'],
   ['KNOBBY JACK', '#111', '#f4f1ea'],
   ['TORQUE LAB', '#f4f1ea', '#111'],
   ['BRAAP FUEL', '#1a5fd0', '#fff'],
-  ['DIRTWORX', '#f2c500', '#111'],
+  ['GRUDWICK', '#f2c500', '#111'],
   ['CASE & SEND', '#0d7a4a', '#fff'],
-  ['MOTOLITE', '#fff', '#d7182a'],
+  ['VOLTIBB', '#fff', '#d7182a'],
   ['BIG AIR CO', '#e8590c', '#fff'],
 ];
 
@@ -925,7 +925,7 @@ void main(){
             (c.font = 'italic 900 60px "Barlow Condensed", Impact'),
             (c.textAlign = 'center'),
             (c.fillStyle = '#16130f'),
-            c.fillText('ROOST', w / 2, 66));
+            c.fillText('KLODDERS', w / 2, 66, 236));
         }),
       );
       if (wall.length) {

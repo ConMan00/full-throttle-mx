@@ -40,12 +40,12 @@ function trackPaint(r) {
         ((t.fillStyle = '#fff3d3'), t.fillText(l, 0, 34, 398), t.restore());
       }
       r === 'arena'
-        ? (i(-51, -2, 53, -Math.PI / 2, 'ROOST', '#ff5525'),
+        ? (i(-51, -2, 53, -Math.PI / 2, 'KLODDERS', '#ff5525'),
           i(8, 55, 70, 0, 'FULL THROTTLE MX', '#ff4c22'),
-          i(78, 0, 49, Math.PI / 2, 'DIRTWORX', '#ffd21c'))
-        : (i(-20, -59, 64, 0, 'ROOST', '#ff5525'),
+          i(78, 0, 49, Math.PI / 2, 'GRUDWICK', '#ffd21c'))
+        : (i(-20, -59, 64, 0, 'KLODDERS', '#ff5525'),
           i(-6, 5, 73, 0.18, 'FULL THROTTLE MX', '#ff4c22'),
-          i(-81, 14, 54, -Math.PI / 2, 'DIRTWORX', '#ffd21c'),
+          i(-81, 14, 54, -Math.PI / 2, 'GRUDWICK', '#ffd21c'),
           i(79, 39, 35, Math.PI / 2, 'FT / MX', '#ff5525'),
           i(-5, 46, 36, Math.PI / 2, 'TORQUE', '#ffd21c'));
     }),

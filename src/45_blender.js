@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5311846;
+const MODEL_BYTES = 5303886;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -239,6 +239,8 @@ function liveryUV(g, flat) {
 }
 
 function helmetUV(g) {
+  // crown to brow like a globe, then evenly down to the tip of the chin
+  let down = (y) => (y > 0 ? Math.acos(Math.min(1, y / 0.152)) : 1.5708 - (y / 0.196) * 1.2);
   g = g.toNonIndexed();
   let p = g.attributes.position,
     u = new Float32Array(p.count * 2);
@@ -246,7 +248,7 @@ function helmetUV(g) {
     let a = [0, 1, 2].map((k) => (Math.atan2(p.getX(i + k), p.getZ(i + k)) / 6.28318 + 1) % 1),
       hi = Math.max(...a);
     for (let k = 0; k < 3; k++)
-      ((u[(i + k) * 2] = hi - a[k] > 0.5 ? a[k] + 1 : a[k]), (u[(i + k) * 2 + 1] = 1 - Math.acos(clamp(p.getY(i + k) / 0.152, -1, 1)) / 2.827));
+      ((u[(i + k) * 2] = hi - a[k] > 0.5 ? a[k] + 1 : a[k]), (u[(i + k) * 2 + 1] = 1 - down(p.getY(i + k)) / 2.827));
   }
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), (g.shared = !0), g);
 }
@@ -628,6 +630,6 @@ RiderModel.prototype.drawGlb = function (b) {
     _m.makeBasis(r, u, f),
     isFinite(this.mHead.quaternion.x) || this.mHead.quaternion.identity(),
     this.mHead.quaternion.slerp(_q.setFromRotationMatrix(_m), !f2 && b && !b.crashed ? 0.35 : 1),
-    // the helmet sits low on the collar, the way a real one hides most of the neck
-    this.mHead.position.copy(j.head).addScaledVector(u, -0.017).addScaledVector(f, -0.006));
+    // the chin just clears the collar
+    this.mHead.position.copy(j.head).addScaledVector(u, 0.008).addScaledVector(f, -0.004));
 };

@@ -39,7 +39,7 @@ const BIKE_DETAIL = (() => {
         for (let S = 0; S < 2; S++) {
           y.rotate(Math.PI);
           for (let [M, w, R, B, C] of [
-            ['ROOST', 0, 44, 0.054, '#8f9192'],
+            ['KLODDERS', 0, 44, 0.054, '#8f9192'],
             ['MX SERIES', 0.76, 24, 0.026, '#aba8a0'],
             ['COMPETITION', -0.76, 22, 0.027, '#989790'],
             ['///', 1.58, 39, 0.031, '#e4e3dc'],
@@ -201,14 +201,14 @@ function kitPanels(r, t, e, n, i) {
   if (n.kit === 'pro') {
     if (i === 'torso')
       mirror([0, t / 2, t], () => {
-        // colour from the collar over the shoulders and down the sides, with an open mesh panel in the middle
-        let side = (d) => () => (r.moveTo(58 - d, -9), r.bezierCurveTo(84 - d, 60, 168 - d, 96, 148 - d, 176), r.bezierCurveTo(136 - d, 230, 176 - d, 320, 158 - d, 520), r.lineTo(266, 520), r.lineTo(266, -9));
+        // sharp cut panels: colour over the shoulders, a step in at the ribs and a shield point above a coloured hem, with open mesh in the middle
+        let side = (d) => () => (r.moveTo(92 - d, -9), r.lineTo(128 - d, 84), r.lineTo(196 - d, 128), r.lineTo(172 - d, 262), r.lineTo(204 - d, 336), r.lineTo(-2, 470 - d), r.lineTo(-2, 520), r.lineTo(266, 520), r.lineTo(266, -9));
         (shape(o, side(6)), shape(a, side(0)));
         for (let y = 262; y < 400; y += 7) for (let x = y % 14 ? 0 : 3.5; x < 96 - Math.abs(y - 330) * 0.6; x += 7) ((r.fillStyle = 'rgba(0,0,0,.20)'), r.fillRect(x, y, 2.6, 2.2));
       });
     else if (i === 'arm')
       mirror([0, t], () => {
-        let inner = (d) => () => (r.moveTo(110 - d, -9), r.bezierCurveTo(172 - d, 120, 104 - d, 270, 142 - d, 416), r.lineTo(-2, 434 - d), r.lineTo(-2, 520), r.lineTo(266, 520), r.lineTo(266, -9));
+        let inner = (d) => () => (r.moveTo(-2, -9), r.lineTo(-2, 30 + d), r.lineTo(120 - d, 92 + d), r.lineTo(196 - d, 190), r.lineTo(176 - d, 300), r.lineTo(-2, 416 - d), r.lineTo(-2, 520), r.lineTo(266, 520), r.lineTo(266, -9));
         (shape(o, inner(6)), shape(a, inner(0)));
       });
     else
@@ -361,7 +361,7 @@ function helmetShapes(r, t, e, n) {
   }
   // small print, a maker's sticker at the back and thin panel lines
   let ink = clearOn(n.h1);
-  for (let i of [0.235, 0.765]) fitText(r, 'ROOST HELMET LAB', i * t, 304, 74, 6, ink);
+  for (let i of [0.235, 0.765]) fitText(r, 'KLODDERS HELMET LAB', i * t, 304, 74, 6, ink);
   ((r.fillStyle = '#e9ebee'), r.beginPath(), r.ellipse(t / 2 + 74, 352, 15, 10, 0, 0, 7), r.fill());
   (fitText(r, 'SIZE M', t / 2 + 74, 350, 22, 6, '#20242c'), fitText(r, '1380 G', t / 2 + 74, 357, 16, 4, '#20242c'));
   for (let [x0, y0, x1, y1] of [
@@ -462,7 +462,7 @@ function poseCuff(r, t, e, n, i) {
 
 function dressRider(r, t) {
   // the boots are modelled as a right foot
-  ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.setScalar(0.85), r.mChest && chestParts(r, t));
+  ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.setScalar(0.84), r.mChest && chestParts(r, t));
   gloveCuffs(r, t);
   if (r.lod) return;
   lensTint(r, t);
@@ -503,7 +503,7 @@ function chestParts(r, t) {
               poly(o, t.j1, 167, 114, 201, 92, 162, 269, 116, 369, 145, 254),
               poly(o, t.j2, 159, 128, 165, 121, 146, 212),
               o.restore());
-        (badge(o, 'ROOST', 256, 127, 130, 53, t.j1),
+        (badge(o, 'KLODDERS', 256, 127, 130, 53, t.j1),
           fitText(o, 'FACTORY RACING', 256, 180, 169, 20, c),
           fitText(o, t.name.toUpperCase(), 768, 143, Math.min(254, t.name.length * 27), 35, c, A, 9),
           fitText(o, t.num, 768, 248, t.num.length === 1 ? 104 : 220, 130, c, A, 12),
