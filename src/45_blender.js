@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5352362;
+const MODEL_BYTES = 5315618;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {
@@ -270,12 +270,14 @@ function fuse(list) {
   let P = new Float32Array(n * 3),
     N = new Float32Array(n * 3),
     C = new Uint8Array(n * 3),
+    K = list[0]?.[2] ? new Uint8Array(n) : null, // what each part is made of, for the rider's gear
     I = new Uint32Array(m),
     k = new THREE.Color(),
     o = 0,
     q = 0;
-  for (let [g, c] of list) {
+  for (let [g, c, kind] of list) {
     let a = g.attributes.position.count;
+    K && K.fill(kind || 0, o, o + a);
     (P.set(g.attributes.position.array, o * 3), N.set(g.attributes.normal.array, o * 3), k.set(c));
     let R = Math.round(k.r * 255),
       G3 = Math.round(k.g * 255),
@@ -296,6 +298,7 @@ function fuse(list) {
     G2.setAttribute('position', new THREE.BufferAttribute(P, 3)),
     G2.setAttribute('normal', new THREE.BufferAttribute(N, 3)),
     G2.setAttribute('color', new THREE.BufferAttribute(C, 3, !0)),
+    K && G2.setAttribute('kind', new THREE.BufferAttribute(K, 1)),
     G2.setIndex(new THREE.BufferAttribute(I, 1)),
     G2
   );
@@ -540,19 +543,20 @@ RiderModel.prototype.buildGlb = function (L) {
       bootB: L.b2,
       bootC: mixHex(L.b1, '#000000', 0.5),
       glove: L.glove,
-      gloveJ: L.kit === 'factory' ? L.j3 : L.j1,
+      gloveJ: L.kit === 'factory' || L.kit === 'pro' ? L.j3 : L.j1,
       j2: L.j2,
       gog: L.gog,
       peak: L.visor,
       metal: '#a9aeb6',
       skin: '#b98262',
+      stitch: '#9b9da1',
       collar: L.kit === 'factory' ? L.j3 : L.j2,
     },
     part = (n, into = g) => {
       let l = [];
       for (let k in S) {
         let [q, m] = k.split('__');
-        q === n && col[m] && l.push([S[k], col[m]]);
+        q === n && col[m] && l.push([S[k], col[m], GEAR_KIND[m]]);
       }
       let o = new THREE.Mesh(fuse(l), M.hard);
       return ((o.castShadow = !0), (o.frustumCulled = !1), into.add(o), o);

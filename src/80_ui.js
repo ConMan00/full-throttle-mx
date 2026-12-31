@@ -306,6 +306,7 @@ ${
         {
           graphics: () =>
             op('graphic', 'Graphic kit', GRAPHICS) +
+            op('deal', 'Sponsor', DEALS) +
             sw('c1', 'Main colour') +
             sw('c2', 'Second colour') +
             sw('c3', 'Accent') +
@@ -332,6 +333,7 @@ ${
             this.gearCards('suit', SUITS) +
             `<h3>Make your own</h3><div class="fld"><span>Name on jersey</span><input type="text" id="nm" data-i="name" maxlength="12" value="${esc(L.name)}"></div>` +
             op('kit', 'Pattern', KITS) +
+            op('team', 'Sponsor', Object.fromEntries(Object.entries(DEALS).filter(([k]) => k !== 'none'))) +
             sw('j1', 'Jersey') +
             sw('j2', 'Jersey graphic') +
             sw('j3', 'Jersey accent') +

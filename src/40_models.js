@@ -33,12 +33,15 @@ const DEFAULT_LOOK = {
   b2: '#1b1c20',
   brace: !1,
   chest: !1,
+  team: 'roost',
+  deal: 'roost',
   name: 'RIDER',
   setup: {},
 };
 
 const GRAPHICS = {
   factory: 'Factory race',
+  team: 'Team sponsor',
   shard: 'Shard',
   slash: 'Slash',
   retro: 'Retro stripe',
@@ -53,6 +56,8 @@ const HELMETS = { jet: 'Jetstream', split: 'Split', star: 'Starburst', stripe: '
 
 const KITS = {
   factory: 'Factory race',
+  pro: 'Pro panels',
+  camo: 'Camo',
   chevron: 'Chevron',
   block: 'Colour block',
   stripes: 'Hoops',
@@ -62,18 +67,21 @@ const KITS = {
 };
 
 const SUITS = {
-  works: ['Works white', 'factory', '#eeeeeb', '#d7182a', '#17181b', '#eeeeeb', '#d7182a', '#eeeeeb'],
-  factory: ['Factory red', 'factory', '#d7182a', '#ffffff', '#091837', '#101c35', '#d7182a', '#ffffff'],
-  cobalt: ['Cobalt', 'factory', '#1245b8', '#ff2339', '#091334', '#123e9e', '#ff2339', '#ff2339'],
-  blackout: ['Blackout', 'solid', '#17181a', '#2b2e33', '#3d4147', '#17181a', '#2b2e33', '#17181a'],
-  bone: ['Bone', 'block', '#e9e6de', '#17181a', '#c8c3b6', '#e9e6de', '#17181a', '#17181a'],
-  volt: ['Volt', 'slash', '#17181a', '#c6f000', '#ffffff', '#17181a', '#c6f000', '#c6f000'],
-  pacific: ['Pacific', 'fade', '#1473c9', '#ff6a1f', '#ffffff', '#1473c9', '#ffffff', '#ff6a1f'],
-  ember: ['Ember', 'chevron', '#ff5a1f', '#1b1c20', '#ffffff', '#1b1c20', '#ff5a1f', '#ffffff'],
-  mint: ['Mint', 'stripes', '#1bb39a', '#ffffff', '#17181a', '#ffffff', '#1bb39a', '#17181a'],
-  royal: ['Royal', 'factory', '#1747d1', '#ffffff', '#ffd000', '#ffffff', '#1747d1', '#1747d1'],
-  grape: ['Grape', 'slash', '#5b2bb5', '#ff4fa3', '#ffffff', '#17181a', '#5b2bb5', '#ff4fa3'],
-  desert: ['Desert', 'block', '#b48a56', '#3a2f25', '#e9e1d2', '#3a2f25', '#b48a56', '#3a2f25'],
+  works: ['Works white', 'factory', '#eeeeeb', '#d7182a', '#17181b', '#eeeeeb', '#d7182a', '#eeeeeb', 'slapdirt'],
+  factory: ['Factory red', 'factory', '#d7182a', '#ffffff', '#091837', '#101c35', '#d7182a', '#ffffff', 'roost'],
+  torch: ['Torch', 'pro', '#f1f1ef', '#f0441c', '#1f4fd0', '#f1f1ef', '#f0441c', '#1f63e0', 'peakwell'],
+  neon: ['Neon', 'pro', '#dcdce6', '#27307f', '#46e04a', '#dcdce6', '#27307f', '#17181a', 'zapjax'],
+  dune: ['Dune camo', 'camo', '#cdb8a4', '#a08370', '#7a6257', '#cdb8a4', '#efe6d8', '#17181a', 'burlap'],
+  cobalt: ['Cobalt', 'factory', '#1245b8', '#ff2339', '#091334', '#123e9e', '#ff2339', '#ff2339', 'mudhen'],
+  blackout: ['Blackout', 'solid', '#17181a', '#2b2e33', '#3d4147', '#17181a', '#2b2e33', '#17181a', 'knobtown'],
+  bone: ['Bone', 'block', '#e9e6de', '#17181a', '#c8c3b6', '#e9e6de', '#17181a', '#17181a', 'loamco'],
+  volt: ['Volt', 'slash', '#17181a', '#c6f000', '#ffffff', '#17181a', '#c6f000', '#c6f000', 'zapjax'],
+  pacific: ['Pacific', 'fade', '#1473c9', '#ff6a1f', '#ffffff', '#1473c9', '#ffffff', '#ff6a1f', 'grittle'],
+  ember: ['Ember', 'chevron', '#ff5a1f', '#1b1c20', '#ffffff', '#1b1c20', '#ff5a1f', '#ffffff', 'grittle'],
+  mint: ['Mint', 'stripes', '#1bb39a', '#ffffff', '#17181a', '#ffffff', '#1bb39a', '#17181a', 'knobtown'],
+  royal: ['Royal', 'factory', '#1747d1', '#ffffff', '#ffd000', '#ffffff', '#1747d1', '#1747d1', 'peakwell'],
+  grape: ['Grape', 'slash', '#5b2bb5', '#ff4fa3', '#ffffff', '#17181a', '#5b2bb5', '#ff4fa3', 'ripcurrant'],
+  desert: ['Desert', 'block', '#b48a56', '#3a2f25', '#e9e1d2', '#3a2f25', '#b48a56', '#3a2f25', 'burlap'],
 };
 
 const LIDS = {
@@ -89,7 +97,7 @@ const LIDS = {
 
 const wearSuit = (L, k) => {
   let s = SUITS[k];
-  return Object.assign(L, { kit: s[1], j1: s[2], j2: s[3], j3: s[4], p1: s[5], p2: s[6], glove: s[7] });
+  return Object.assign(L, { kit: s[1], j1: s[2], j2: s[3], j3: s[4], p1: s[5], p2: s[6], glove: s[7], team: s[8] });
 };
 
 const wearLid = (L, k) => {
@@ -325,6 +333,8 @@ function sideUV(g) {
   return (g.setAttribute('uv', new THREE.BufferAttribute(u, 2)), g);
 }
 
+const OWN_PANELS = { factory: 1, pro: 1, camo: 1 };
+
 function paintGraphic(c, w, h, k, L, seed = 5) {
   let R = rng(seed),
     X = (z) => ((z - LZ0) / (LZ1 - LZ0)) * w,
@@ -332,6 +342,23 @@ function paintGraphic(c, w, h, k, L, seed = 5) {
     poly2 = (f, ...p) => {
       ((c.fillStyle = f), c.beginPath(), p.forEach(([z, y], i) => (i ? c.lineTo(X(z), Y(y)) : c.moveTo(X(z), Y(y)))), c.fill());
     };
+  if (k === 'team') {
+    // four different wraps in the sponsor's colours
+    let T = teamOf(L.deal === 'none' ? L.team : L.deal),
+      a = T[2],
+      b = L.c3;
+    ((c.fillStyle = L.c1), c.fillRect(0, 0, w, h));
+    if (T[4] === 0) (poly2(b, [0.5, 1.02], [0.16, 0.5], [-0.12, 0.5], [0.02, 0.8], [-0.2, 1.02]), poly2(a, [-0.2, 1.02], [0.02, 0.8], [-0.12, 0.5], [-0.17, 0.5], [-0.05, 0.8], [-0.27, 1.02]), poly2(L.c2, [-0.62, 1.05], [-0.7, 0.82], [-0.75, 0.82], [-0.67, 1.05]));
+    else if (T[4] === 1) {
+      poly2(b, [0.6, 0.86], [-0.15, 0.8], [-0.15, 0.5], [0.6, 0.5]);
+      for (let i = 0; i < 4; i++) poly2(i % 2 ? L.c2 : a, [0.46 - i * 0.13, 1], [0.41 - i * 0.13, 1], [0.27 - i * 0.13, 0.76], [0.33 - i * 0.13, 0.56], [0.38 - i * 0.13, 0.56], [0.33 - i * 0.13, 0.76]);
+      poly2(b, [-0.66, 0.8], [-0.72, 1.1], [-1.08, 1.1], [-1.08, 0.8]);
+    } else if (T[4] === 2) {
+      for (let i = 0; i < 6; i++) poly2(i % 2 ? L.c1 : i % 4 ? L.c2 : b, [0.55, 0.96 - i * 0.05], [0, 0.93 - i * 0.055], [-1.08, 1.12 - i * 0.05], [-1.08, 1.08 - i * 0.05], [0, 0.89 - i * 0.055], [0.55, 0.9 - i * 0.05]);
+      poly2(b, [0.38, 1], [0.44, 0.7], [0.2, 0.5], [-0.02, 0.62], [-0.1, 0.9]);
+    } else (poly2(b, [0.55, 1.05], [0.1, 1.05], [-0.13, 0.86], [0.06, 0.84], [-0.02, 0.66], [0.55, 0.5]), poly2(a, [0.1, 1.05], [0.02, 1.05], [-0.22, 0.85], [-0.02, 0.83], [-0.1, 0.62], [-0.02, 0.66], [0.06, 0.84], [-0.13, 0.86]), poly2(a, [-0.6, 0.98], [-0.86, 1.1], [-0.8, 0.97], [-1.02, 0.98], [-0.62, 0.86]));
+    return;
+  }
   if (((c.fillStyle = L.c1), c.fillRect(0, 0, w, h), k === 'factory')) {
     let g = c.createLinearGradient(X(-0.2), 0, X(0.55), 0);
     (g.addColorStop(0, mixHex(L.c1, '#000000', 0.35)),
@@ -603,11 +630,20 @@ function liveryTex(r, y = !1) {
           t = (st, z, y2, size, w, col, edge, tilt = 0) => decalText(s, st, o(z), A(y2), size, w, col, edge, a ? -tilt : tilt),
           c = (on, ...b) => shape(s, on, ...b.flatMap(([c1, S]) => [o(c1), A(S)])),
           code = L.code.toUpperCase();
+        let team = r.deal && r.deal !== 'none' && r.graphic !== 'plain' ? teamOf(r.deal) : null;
         if (paint) paint(c, t, [u, L2, g], code, r.num, a, r);
         else {
           let [area, spot, name] = PANEL[ST];
           (c(m, ...area), t(r.num, ...spot, num, null, 0.12));
-          if (r.graphic !== 'plain') t(n.name, ...name, inkOn('#12131a'), '#12131a', 0.12);
+          if (r.graphic === 'team' && team) t(team[0], name[0], name[1], name[2] * 1.15, name[3], team[2], popOn(team[3], team[2]), 0.1);
+          else if (r.graphic !== 'plain') t(n.name, ...name, inkOn('#12131a'), '#12131a', 0.12);
+        }
+        if (team) {
+          let [tail, ...rest] = DEAL_SPOT[ST],
+            back = paint && ST === 'F' ? r.seat : u,
+            ink = inkOn(u),
+            spot = (st, [z, y2, size, w, tilt], col) => t(st, z, y2, size, w, col, null, tilt);
+          (spot(r.graphic === 'team' ? n.name : team[0], tail, popOn(team[2], back)), rest.forEach((q, i) => spot(team[5][i], q, ink)));
         }
         s.restore();
       }
@@ -1215,7 +1251,7 @@ function kitTex(L, t, e = !1) {
         pl = (f, ...p) => {
           ((c.fillStyle = f), c.beginPath(), p.forEach(([x, y], i) => (i ? c.lineTo(x * w, y * h) : c.moveTo(x * w, y * h))), c.fill());
         };
-      if ((k === 'factory' && kitPanels(c, w, h, L, t), k === 'chevron'))
+      if ((OWN_PANELS[k] && kitPanels(c, w, h, L, t), k === 'chevron'))
         for (let o of [0, 0.5, 1])
           (pl(b, [o - 0.25, 0.1], [o, 0.42], [o + 0.25, 0.1], [o + 0.25, 0.24], [o, 0.56], [o - 0.25, 0.24]),
             pl(d, [o - 0.25, 0.28], [o, 0.6], [o + 0.25, 0.28], [o + 0.25, 0.32], [o, 0.64], [o - 0.25, 0.32]));
@@ -1330,6 +1366,16 @@ function ik(a, b, l1, l2, pole, out) {
 }
 
 /* the least room, up and back, between a shoulder and its hand */
+/* how the rider stands in the garage. x is their left, z is forward; h = hands, p = which way the elbows point, b = back of the hand, x = fingers, f = feet */
+const STANDS = {
+  // sitting back against the seat, both hands on it
+  perch: { pel: [0, 0.955, -0.02], neck: [0, 1.452, 0.102], hL: [0.24, 1.03, -0.24], hR: [-0.29, 1.025, -0.13], xL: [0.25, -0.4, -0.5], xR: [-0.25, -0.4, -0.4], fixed: 1, pL: [1, 0, -0.8], pR: [-1, 0, -0.8], bL: [0.1, 1, -0.2], bR: [-0.1, 1, -0.2], fL: [0.17, 0.34], fR: [-0.13, 0.42], look: -0.1 },
+  solo: { pel: [0, 0.94, -0.01], neck: [0, 1.447, 0.012], hL: [0.3, 0.885, 0.06], hR: [-0.3, 0.885, 0.06], pL: [0.55, 0, -1], pR: [-0.55, 0, -1], bL: [0.45, 0, 1], bR: [-0.45, 0, 1], fL: [0.15, 0.05], fR: [-0.15, 0], look: 0 },
+};
+
+/* where that is beside the bike, seen from the bike */
+const PERCH = { x: 0.6, z: -0.06, yaw: 0.12, bike: -1.03 };
+
 const ARM_ROOM = 0.24;
 
 class RiderModel {
@@ -1623,33 +1669,43 @@ class RiderModel {
   }
   stand(b, dt) {
     this.clothDt = dt;
+    // against the bike on the main screen, standing with the arms down when the rider is on their own
     let j = this.j,
+      p = STANDS[b.at ? 'perch' : 'solo'],
       t = (this.stT = (this.stT || 0) + dt),
       br = Math.sin(t * 1.5) * 4e-3,
-      sw = Math.sin(t * 0.55) * 0.01;
-    (j.pel.set(sw, 0.955, -0.01),
-      j.neck.set(sw * 0.6, 1.452 + br, 0.012),
-      j.head.set(sw * 0.5, 1.604 + br, 0.045),
-      j.shL.set(0.19 + sw * 0.7, 1.392 + br, 0),
-      j.shR.set(-0.19 + sw * 0.7, 1.392 + br, 0),
-      j.haL.set(-0.124, 1.16 + br, 0.192),
-      j.haR.set(0.121, 1.257 + br, 0.144),
-      _c.set(0.7, -1, 0.55),
-      ik(j.shL, _b.copy(j.haL), UA, FA, _c, j.elL),
-      _c.set(-0.7, -1, 0.55),
-      ik(j.shR, _b.copy(j.haR), UA, FA, _c, j.elR));
-    for (let [s, h, k, f, o] of [
-      [1, 'hiL', 'knL', 'ftL', 'toL'],
-      [-1, 'hiR', 'knR', 'ftR', 'toR'],
-    ])
-      (j[h].set(s * 0.09 + sw, 0.935, -0.01),
-        j[f].set(s * 0.155, 0.087, s > 0 ? 0.06 : -0.03),
-        j[o].set(s * 0.215, 0.062, j[f].z + 0.2),
-        _c.set(s * 0.12, 0, 1),
-        ik(j[h], j[f], TH, SHN, _c, j[k]));
+      up = V3();
+    (j.pel.set(...p.pel), j.neck.set(p.neck[0], p.neck[1] + br, p.neck[2]), j.head.copy(j.neck).add(_a.set(0, 0.137, 0.036)), up.copy(j.neck).sub(j.pel).normalize());
+    for (let [S, s] of [
+      ['L', 1],
+      ['R', -1],
+    ]) {
+      let sh = j['sh' + S],
+        ha = j['ha' + S],
+        hi = j['hi' + S],
+        ft = j['ft' + S],
+        f = p['f' + S];
+      (sh.copy(j.neck).addScaledVector(up, -0.06), (sh.x += s * 0.19), (sh.z -= 0.012), ha.set(...p['h' + S]));
+      p.fixed || (ha.y += br * 0.5);
+      (_c.set(...p['p' + S]), ik(sh, _b.copy(ha), UA, FA, _c, j['el' + S]));
+      (hi.copy(j.pel), (hi.x += s * 0.09), (hi.y -= 0.02), ft.set(f[0], 0.087, f[1]), j['to' + S].set(f[0] + s * 0.055, 0.062, f[1] + 0.2));
+      (_c.set(s * 0.14, 0, 1), ik(hi, ft, TH, SHN, _c, j['kn' + S]));
+    }
     (_m.makeRotationY(b.syaw ?? b.yaw), b.at && _m.setPosition(b.at));
-    for (let n of JN) j[n].applyMatrix4(_m);
+    let m = _m.clone();
+    for (let n of JN) j[n].applyMatrix4(m);
     ((this.fd = null), (this.up = null), this.draw(null));
+    for (let S of ['L', 'R']) {
+      let v = this['mHa' + S],
+        ha = j['ha' + S],
+        x = p['x' + S] ? V3(...p['x' + S]).transformDirection(m) : V3().copy(ha).sub(j['el' + S]).normalize(),
+        w = V3().copy(ha).addScaledVector(x, -0.05);
+      if (!v) continue;
+      (this.seg(v, w, V3().copy(w).add(x), V3(...p['b' + S]).transformDirection(m)), this['cuff' + S] && poseCuff(this, S, v, ha, j['el' + S]));
+    }
+    let y = (b.syaw ?? b.yaw) + p.look + Math.sin(t * 0.37) * 0.05,
+      f = V3(Math.sin(y), 0, Math.cos(y));
+    this.mHead.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V3(f.z, 0, -f.x), V3(0, 1, 0), f));
   }
   pose(b, mat, dt, ragless = !0) {
     if (b.stand) return this.stand(b, dt);

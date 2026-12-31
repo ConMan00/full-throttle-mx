@@ -179,8 +179,8 @@ const clearOn = (c) => {
 };
 
 /* lettering that runs along an arm or a leg */
-function sideText(r, t, x, y, len, high, col, turn) {
-  (r.save(), r.translate(x, y), r.rotate((turn * Math.PI) / 2), fitText(r, t, 0, 0, len, high, col), r.restore());
+function sideText(r, t, x, y, len, high, col, turn, edge = '') {
+  (r.save(), r.translate(x, y), r.rotate((turn * Math.PI) / 2), fitText(r, t, 0, 0, len, high, col, edge, 5), r.restore());
 }
 
 /* a touch darker, or a touch lighter when it is already nearly black */
@@ -197,6 +197,27 @@ function kitPanels(r, t, e, n, i) {
         for (let d of [1, -1]) (r.save(), r.translate(m, 0), r.scale(d, 1), f(), r.restore());
     };
   ((r.fillStyle = main), r.fillRect(0, 0, t, e));
+  if (n.kit === 'camo') return camoPatches(r, t, e, i === 'pants' ? [a, o, shadeOf(main, 0.22)] : [a, o, shadeOf(main, 0.12)], i === 'torso' ? 5 : i === 'arm' ? 8 : 13);
+  if (n.kit === 'pro') {
+    if (i === 'torso')
+      mirror([0, t / 2, t], () => {
+        // colour from the collar over the shoulders and down the sides, with an open mesh panel in the middle
+        let side = (d) => () => (r.moveTo(58 - d, -9), r.bezierCurveTo(84 - d, 60, 168 - d, 96, 148 - d, 176), r.bezierCurveTo(136 - d, 230, 176 - d, 320, 158 - d, 520), r.lineTo(266, 520), r.lineTo(266, -9));
+        (shape(o, side(6)), shape(a, side(0)));
+        for (let y = 262; y < 400; y += 7) for (let x = y % 14 ? 0 : 3.5; x < 96 - Math.abs(y - 330) * 0.6; x += 7) ((r.fillStyle = 'rgba(0,0,0,.20)'), r.fillRect(x, y, 2.6, 2.2));
+      });
+    else if (i === 'arm')
+      mirror([0, t], () => {
+        let inner = (d) => () => (r.moveTo(110 - d, -9), r.bezierCurveTo(172 - d, 120, 104 - d, 270, 142 - d, 416), r.lineTo(-2, 434 - d), r.lineTo(-2, 520), r.lineTo(266, 520), r.lineTo(266, -9));
+        (shape(o, inner(6)), shape(a, inner(0)));
+      });
+    else
+      mirror([128, 384], () => {
+        let low = (d) => () => (r.moveTo(-1, 268 - d), r.bezierCurveTo(26 + d, 290, 30 + d, 360, 44 + d, 520), r.lineTo(-1, 520));
+        (shape(n.j3, low(6)), shape(n.p2, low(0)), shape(n.j3, () => (r.moveTo(-1, 330), r.lineTo(14, 350), r.lineTo(18, 440), r.lineTo(-1, 440))));
+      });
+    return;
+  }
   if (i === 'torso')
     mirror([0, t / 2, t], () => {
       // quiet print low on the body
@@ -206,6 +227,8 @@ function kitPanels(r, t, e, n, i) {
         (r.moveTo(-2, -9), r.lineTo(264, -9), r.lineTo(264, 150 + d), r.bezierCurveTo(206, 146 + d, 178, 112 + d, 132, 100 + d), r.lineTo(-2, 78 + d));
       };
       (shape(a, yoke(5)), shape(o, yoke(0)));
+      let line = () => (r.moveTo(264, 157), r.bezierCurveTo(206, 153, 178, 119, 132, 107), r.lineTo(-2, 85));
+      (sewn(r, line), r.save(), r.translate(0, 4), sewn(r, line), r.restore());
       // stretch panel down each side
       shape(shadeOf(main, 0.16), () => (r.moveTo(264, 236), r.bezierCurveTo(232, 262, 222, 330, 216, 520), r.lineTo(264, 520)));
     });
@@ -232,24 +255,25 @@ function mark(r, x, y, s, c, c2) {
 
 /* what every set of gear has, whatever its pattern: logos, a padded knee, stretch panels and a waist fastening */
 function kitTrim(r, t, e, n, i) {
-  let fac = n.kit === 'factory',
+  let fac = OWN_PANELS[n.kit],
     solid = n.kit === 'solid';
   if (fac) {
     let ink = clearOn(n.j1);
     if (i === 'torso') {
-      for (let m of [0, t]) (fitText(r, 'ROOST', m, 196, 186, 40, ink), mark(r, m, 146, 15, n.j2, n.j1), fitText(r, 'TORQUE LAB', m, 232, 70, 9, ink));
+      sponsorPrint(r, t, n, i, 0, ink);
       ((r.fillStyle = 'rgba(0,0,0,.30)'), r.fillRect(0, 34, t, 3));
     } else if (i === 'arm') {
-      for (let m of [0, t]) (sideText(r, 'ROOST', m, 158, 96, 40, ink, 1), sideText(r, 'MOTOLITE', m, 372, 74, 17, ink, 1), mark(r, m, 54, 15, n.j2, n.j3));
+      sponsorPrint(r, t, n, i, 0, ink);
       ((r.fillStyle = 'rgba(0,0,0,.24)'), r.fillRect(0, 440, t, 4));
     } else {
       let ink3 = clearOn(n.p1);
-      for (let m of [128, 384]) (sideText(r, 'ROOST', m + (m < 256 ? 10 : -10), 160, 140, 46, ink3, m < 256 ? -1 : 1), mark(r, m + (m < 256 ? 10 : -10), 262, 15, n.p2, n.p1));
+      sponsorPrint(r, t, n, i, 0, ink3);
       // knee: a tougher fabric in nearly the same colour, with a stitched edge
       for (let m of [0, t])
         for (let d of [1, -1]) {
           (r.save(), r.translate(m, 0), r.scale(d, 1), poly(r, shadeOf(n.p1, 0.13), -1, 252, 40, 258, 78, 306, 76, 376, 46, 424, -1, 430));
           ((r.strokeStyle = 'rgba(0,0,0,.35)'), (r.lineWidth = 2), r.stroke());
+          for (let q of [0, 5]) sewn(r, () => [[0, 257 + q], [38 - q * 0.6, 263 + q], [73 - q, 308], [71 - q, 374], [43 - q * 0.6, 419 - q], [0, 425 - q]].forEach(([x, y], i) => (i ? r.lineTo(x, y) : r.moveTo(x, y))));
           for (let q = 0; q < 5; q++) poly(r, 'rgba(0,0,0,.16)', 0, 296 + q * 22, 50, 288 + q * 22, 52, 291 + q * 22, 0, 300 + q * 22);
           r.restore();
         }
@@ -258,18 +282,13 @@ function kitTrim(r, t, e, n, i) {
     return;
   }
   if (i === 'torso') {
-    let ink = solid ? n.j2 : clearOn(fac || n.kit === 'chevron' ? n.j1 : n.kit === 'block' ? n.j1 : n.j2),
-      edge = solid ? '' : clearOn(ink === '#101319' ? '#000000' : '#ffffff');
-    for (let m of [0, t]) {
-      (fitText(r, 'ROOST', m, 214, 216, 46, ink, fac || solid ? '' : edge, 8), fitText(r, 'FACTORY RACING', m, 251, 138, 12, ink));
-      solid || (badge(r, 'TORQUE', m - 62, 172, 58, 15, '#0b1326'), badge(r, 'MOTOLITE', m + 62, 172, 58, 15, '#1f4bbc'));
-    }
+    let ink = solid ? n.j2 : clearOn(fac || n.kit === 'chevron' ? n.j1 : n.kit === 'block' ? n.j1 : n.j2);
+    sponsorPrint(r, t, n, i, 1, ink);
     ((r.fillStyle = 'rgba(0,0,0,.35)'), r.fillRect(0, 34, t, 4));
-    n.chest || solid || badge(r, 'TORQUE LAB', t / 2, 356, 112, 18, '#0b1326');
+    n.chest || fitText(r, teamOf(n.team)[5][0], t / 2, 362, 112, 14, clearOn(n.j1), clearOn(clearOn(n.j1)), 5);
   } else if (i === 'arm') {
-    let ink = solid ? n.j2 : clearOn(fac ? n.j1 : n.kit === 'slash' || n.kit === 'fade' ? n.j2 : n.j1),
-      ink2 = solid ? n.j2 : clearOn(fac ? n.j3 : n.kit === 'block' ? n.j2 : n.j1);
-    for (let m of [0, t]) (sideText(r, 'ROOST', m, 174, 106, 56, ink, 1), solid || sideText(r, 'MOTOLITE', m, 388, 82, 26, ink2, 1));
+    let ink = solid ? n.j2 : clearOn(fac ? n.j1 : n.kit === 'slash' || n.kit === 'fade' ? n.j2 : n.j1);
+    sponsorPrint(r, t, n, i, 1, ink);
     // elbow
     for (let m of [0, t])
       for (let q = 0; q < 5; q++) ((r.fillStyle = 'rgba(0,0,0,.20)'), r.beginPath(), r.roundRect(m - 46 + q * 3, 272 + q * 8, 92 - q * 6, 4, 2), r.fill());
@@ -279,13 +298,14 @@ function kitTrim(r, t, e, n, i) {
   } else {
     let pad = mixHex(n.p1, '#17191e', 0.72),
       c = fac ? n.p2 : n.kit === 'slash' || n.kit === 'fade' ? n.p1 : n.p1;
-    for (let m of [128, 384]) sideText(r, 'ROOST', m + (m < 256 ? 10 : -10), 176, 176, 62, solid ? n.p2 : clearOn(c), m < 256 ? -1 : 1);
+    sponsorPrint(r, t, n, i, 1, solid ? n.p2 : clearOn(c));
     // the seat stays plain, patterns would bunch up there
     fac || ((r.fillStyle = n.p1), r.fillRect(0, 0, t, 64));
     // knee panel, front
     for (let m of [0, t])
       for (let d of [1, -1]) {
         (r.save(), r.translate(m, 0), r.scale(d, 1), poly(r, pad, -1, 262, 44, 270, 80, 316, 76, 372, 40, 420, -1, 424));
+        for (let q of [0, 5]) sewn(r, () => [[0, 267 + q], [42 - q * 0.6, 275 + q], [75 - q, 318], [71 - q, 370], [37 - q * 0.6, 415 - q], [0, 419 - q]].forEach(([x, y], i) => (i ? r.lineTo(x, y) : r.moveTo(x, y))));
         for (let q = 0; q < 8; q++) poly(r, 'rgba(255,255,255,.10)', 0, 286 + q * 15, 46, 280 + q * 15, 50, 284 + q * 15, 0, 291 + q * 15);
         r.restore();
       }
@@ -301,9 +321,11 @@ function backPrint(r, t, e, n) {
   let a = n.name.toUpperCase(),
     o = Math.min(245, Math.max(80, a.length * 28)),
     A = [0, 116, 217, 263][n.num.length] || 217;
-  if (n.kit === 'factory') {
-    let c = clearOn(n.j1);
-    (fitText(r, a, t / 2, 140, o * 0.8, 24, c), fitText(r, n.num, t / 2, 256, A * 0.92, 140, c), mark(r, t / 2, 66, 12, n.j2, n.j3));
+  if (OWN_PANELS[n.kit]) {
+    let c = clearOn(n.j1),
+      [name, em, tc] = teamOf(n.team);
+    fitText(r, name, t / 2, 352, Math.min(150, name.length * 15), 20, popOn(tc, n.j1));
+    (fitText(r, a, t / 2, 140, o * 0.8, 24, c), fitText(r, n.num, t / 2, 256, A * 0.92, 140, c), emblem(r, em, t / 2, 66, 12, clearOn(n.kit === 'factory' ? n.j2 : n.j1), ''));
     return;
   }
   (fitText(r, a, t / 2, 159, o, 35, s, i, 8), fitText(r, n.num, t / 2, 267, A, 134, s, s, 23), fitText(r, n.num, t / 2, 267, A, 134, s, i, 16));
@@ -334,9 +356,24 @@ function kitSeams(r, t, e, n) {
 
 function helmetShapes(r, t, e, n) {
   if (n.helmet !== 'solid') {
-    for (let i of [0.29, 0.71]) fitText(r, 'FT-X', i * t, 196, 78, 20, clearOn(n.helmet === 'jet' ? n.h1 : n.h2));
+    for (let i of [0.305, 0.695]) fitText(r, 'FT-X', i * t, 150, 70, 18, clearOn(n.helmet === 'jet' ? n.h1 : n.h2));
     (fitText(r, n.num, t / 2, 186, 92, 44, clearOn(n.helmet === 'jet' ? n.h1 : n.h2)), badge(r, 'FT', t / 2, 346, 54, 37, '#0b1023'));
   }
+  // small print, a maker's sticker at the back and thin panel lines
+  let ink = clearOn(n.h1);
+  for (let i of [0.235, 0.765]) fitText(r, 'ROOST HELMET LAB', i * t, 304, 74, 6, ink);
+  ((r.fillStyle = '#e9ebee'), r.beginPath(), r.ellipse(t / 2 + 74, 352, 15, 10, 0, 0, 7), r.fill());
+  (fitText(r, 'SIZE M', t / 2 + 74, 350, 22, 6, '#20242c'), fitText(r, '1380 G', t / 2 + 74, 357, 16, 4, '#20242c'));
+  for (let [x0, y0, x1, y1] of [
+    [0.13, 338, 0.4, 322],
+    [0.4, 322, 0.6, 322],
+    [0.6, 322, 0.87, 338],
+  ])
+    for (let [q, c, w] of [
+      [0, 'rgba(0,0,0,.55)', 1.5],
+      [1.5, 'rgba(255,255,255,.30)', 0.8],
+    ])
+      ((r.strokeStyle = c), (r.lineWidth = w), r.beginPath(), r.moveTo(x0 * t, y0 + q), r.lineTo(x1 * t, y1 + q), r.stroke());
 }
 
 function strapTex(t) {
@@ -344,7 +381,7 @@ function strapTex(t) {
     canvas(1024, 64, (d, v, x) => {
       ((d.fillStyle = t.gog), d.fillRect(0, 0, v, x), (d.fillStyle = t.h2), d.fillRect(0, 3, v, 5), d.fillRect(0, x - 8, v, 5));
       for (let y = 0; y < v; y += 15) poly(d, 'rgba(255,255,255,.09)', y, 8, y + 7, 8, y - 14, 56, y - 21, 56);
-      for (let y of [150, 512, 874]) fitText(d, 'ROOST', y, 32, 150, 34, '#ffffff', '#0b1018', 6);
+      for (let y of [150, 512, 874]) fitText(d, teamOf(t.team)[0], y, 32, Math.min(210, 50 + teamOf(t.team)[0].length * 20), 34, '#ffffff', '#0b1018', 6);
     }),
   );
 }
@@ -359,22 +396,34 @@ function lensTint(r, t) {
   (c.setAttribute('uv', new THREE.BufferAttribute(f, 2)), (c.shared = !1));
   let map = tex(
     canvas(512, 256, (d, w, x) => {
-      let R = rng(11),
-        sky = d.createLinearGradient(0, 0, 0, 150),
-        gr = d.createLinearGradient(0, 130, 0, x);
-      (sky.addColorStop(0, mixHex(t.lens, '#0b1020', 0.45)), sky.addColorStop(0.55, t.lens), sky.addColorStop(1, mixHex(t.lens, '#fff4dc', 0.42)));
-      (gr.addColorStop(0, mixHex(t.lens, '#1a120c', 0.72)), gr.addColorStop(1, mixHex(t.lens, '#3a2a1c', 0.35)));
-      ((d.fillStyle = sky), d.fillRect(0, 0, w, x), (d.fillStyle = gr), d.beginPath(), d.moveTo(0, x));
-      for (let y = 0; y <= w; y += 4) d.lineTo(y, 150 - 16 * Math.sin((y / w) * Math.PI) - 7 * Math.sin(y * 0.021) - R() * 5);
-      (d.lineTo(w, x), d.fill());
-      // light sliding across the curve
-      (poly(d, 'rgba(255,255,255,.20)', 96, 0, 150, 0, 92, x, 38, x), poly(d, 'rgba(255,255,255,.13)', 164, 0, 178, 0, 120, x, 106, x));
+      // the coating shifts in colour from top to bottom and toward the sides, with a soft, blurred view of the outdoors in it
+      let h = C3(t.lens).getHSL({}),
+        hue = (a, l) => '#' + new THREE.Color().setHSL((h.h + a + 1) % 1, Math.min(1, h.s * 0.95), clamp(h.l * l, 0, 1)).getHexString(),
+        g = d.createLinearGradient(0, 0, 0, x);
+      for (let [a, s, l] of [
+        [0, -0.05, 0.42],
+        [0.3, -0.02, 0.95],
+        [0.52, 0.02, 1.25],
+        [0.66, 0.03, 0.95],
+        [1, 0.06, 0.5],
+      ])
+        g.addColorStop(a, hue(s, l));
+      ((d.fillStyle = g), d.fillRect(0, 0, w, x));
       let e = d.createLinearGradient(0, 0, w, 0);
-      (e.addColorStop(0, 'rgba(10,6,20,.7)'), e.addColorStop(0.2, 'rgba(10,6,20,0)'), e.addColorStop(0.8, 'rgba(10,6,20,0)'), e.addColorStop(1, 'rgba(10,6,20,.7)'), (d.fillStyle = e), d.fillRect(0, 0, w, x));
+      for (let [a, c] of [
+        [0, 'rgba(24,8,52,.82)'],
+        [0.16, 'rgba(60,20,80,.32)'],
+        [0.34, 'rgba(0,0,0,0)'],
+        [0.7, 'rgba(0,0,0,0)'],
+        [0.86, 'rgba(16,60,70,.30)'],
+        [1, 'rgba(8,16,40,.82)'],
+      ])
+        e.addColorStop(a, c);
+      ((d.fillStyle = e), d.fillRect(0, 0, w, x));
     }),
   );
   let m = l.material;
-  (m.color.set('#ffffff'), (m.map = map), (m.metalness = 0.45), (m.roughness = 0.07), (m.needsUpdate = !0));
+  (m.color.set('#ffffff'), (m.map = map), (m.metalness = 0.72), (m.roughness = 0.05), (m.envMapIntensity = 1.5), (m.needsUpdate = !0));
 }
 
 /* the glove's stretchy cuff: it runs from the wrist up inside the sleeve, whichever way the hand is turned */
@@ -391,6 +440,7 @@ function gloveCuffs(r, t) {
         r.lod ? 9 : 18,
       ),
       '#1b1d22',
+      5,
     ],
   ]);
   for (let a of ['L', 'R']) {
@@ -410,28 +460,18 @@ function poseCuff(r, t, e, n, i) {
     r.seg(r['cuff' + t], s, a, o, 0, 0.1));
 }
 
-function fabricTex() {
-  let r = tex(
-    canvas(128, 128, (t, e, n) => {
-      ((t.fillStyle = '#999'), t.fillRect(0, 0, e, n));
-      for (let i = 0; i < n; i += 4)
-        for (let s = 0; s < e; s += 4)
-          ((t.fillStyle = '#555'), t.fillRect(s + (i % 8) / 4, i, 2, 3), (t.fillStyle = '#ddd'), t.fillRect(s + (i % 8) / 4 + 1, i + 2, 2, 1));
-    }),
-    !1,
-  );
-  return ((r.wrapS = r.wrapT = THREE.RepeatWrapping), r.repeat.set(8, 6), r);
-}
-
 function dressRider(r, t) {
   // the boots are modelled as a right foot
   ((r.mBtL.scale.x = r.mFtL.scale.x = -1), r.mHead.scale.set(0.96, 0.96, 0.96), r.mChest && chestParts(r, t));
   gloveCuffs(r, t);
   if (r.lod) return;
   lensTint(r, t);
-  let e = fabricTex();
-  for (let n of [r.mats.jersey, r.mats.sleeve, r.mats.pants]) ((n.bumpMap = e), (n.bumpScale = 38e-5), (n.roughness = 0.76));
-  r.mats.jersey.addEventListener('dispose', () => e.dispose());
+  gearHard(r.mats.hard);
+  gearShell(r.mats.hel);
+  gearCloth(r.mats.jersey, 'body', [1.04, 0.66], 'mesh', 0.00026);
+  gearCloth(r.mats.sleeve, 'arm', [0.44, 0.56], 'mesh', 0.00026);
+  gearCloth(r.mats.pants, 'leg', [0.56, 0.92], 'canvas', 0.00032);
+  for (let n of [r.mats.jersey, r.mats.sleeve, r.mats.pants]) n.roughness = 0.8;
 }
 
 function chestParts(r, t) {

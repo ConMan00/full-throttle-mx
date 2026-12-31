@@ -10,7 +10,7 @@ const cleanCode = c => String(c ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').s
 function cleanLook(o) {
   const L = Object.assign({}, DEFAULT_LOOK, { setup: {} }); if (!o || typeof o !== 'object') return L; const pick = (k, set) => { if (has(set, o[k])) L[k] = o[k]; };
   for (const k in DEFAULT_LOOK) if (typeof DEFAULT_LOOK[k] === 'string' && DEFAULT_LOOK[k][0] === '#' && /^#[0-9a-f]{6}$/i.test(o[k])) L[k] = o[k]; else if (typeof DEFAULT_LOOK[k] === 'boolean') L[k] = !!o[k];
-  pick('bike', BIKES); pick('make', MAKES); if (!makesOf(L.bike).includes(L.make)) L.make = makesOf(L.bike)[0]; pick('graphic', GRAPHICS); pick('helmet', HELMETS); pick('kit', KITS); if (['ti', 'black', 'polished'].includes(o.exhaust)) L.exhaust = o.exhaust; L.num = String(o.num ?? '').replace(/\D/g, '').slice(0, 3); L.name = cleanName(o.name); return L;
+  pick('bike', BIKES); pick('make', MAKES); if (!makesOf(L.bike).includes(L.make)) L.make = makesOf(L.bike)[0]; pick('graphic', GRAPHICS); pick('helmet', HELMETS); pick('kit', KITS); pick('team', TEAMS); pick('deal', DEALS); if (['ti', 'black', 'polished'].includes(o.exhaust)) L.exhaust = o.exhaust; L.num = String(o.num ?? '').replace(/\D/g, '').slice(0, 3); L.name = cleanName(o.name); return L;
 }
 function cleanSet(o) {
   o = o && typeof o === 'object' ? o : {}; const mode = o.mode === 'free' ? 'free' : 'race'; let track = has(TRACKS, o.track) ? o.track : 'clover'; if (mode === 'race' && TRACKS[track].open) track = 'clover';

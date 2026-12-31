@@ -66,6 +66,8 @@ function rivalLook(i, cls) {
     c2: p[1],
     c3: p[2],
     graphic: r() < 0.75 ? 'factory' : pickOf(GRAPHICS, r),
+    team: anyTeam(rng(i * 31 + 7)),
+    deal: anyTeam(rng(i * 53 + 11)),
     rim: r() < 0.7 ? MAKES[mk].rim : p[1],
     seat: MAKES[mk].seat,
     num: RIVALS[i][1],
@@ -128,6 +130,8 @@ class Game {
         n2 = (this.look.setup = {});
       for (let k in STOCK) o[k] !== void 0 && (n2[k] = o[k]);
     }
+    // everybody starts with sponsors of their own
+    store.get('look', {}).team || Object.assign(this.look, { team: anyTeam(), deal: anyTeam() });
     (this.look.v2 || Object.assign(this.look, { v2: 1, graphic: 'factory', kit: 'factory' }),
       BIKES[this.look.bike] || (this.look.bike = '250'),
       makesOf(this.look.bike).includes(this.look.make) || (this.look.make = makesOf(this.look.bike)[0]),
@@ -338,11 +342,12 @@ class Game {
     ((fs.delta = Math.sin(this.spin * 0.5) * 0.08),
       (fs.yaw = this.gy),
       (fs.stand = !0),
-      (fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(1.12, 0, 0.3)),
-      (fs.syaw = this.onlyRider ? this.gy : -0.3),
+      // the rider leans on the bike, so they turn round with it
+      (fs.at = this.onlyRider ? null : (fs.a1 ||= V3()).set(PERCH.x, 0, PERCH.z).applyAxisAngle(THREE.Object3D.DEFAULT_UP, this.gy - PERCH.bike)),
+      (fs.syaw = this.onlyRider ? this.gy : PERCH.yaw + this.gy - PERCH.bike),
       (this.footShadow.visible = !this.soloBike || this.onlyRider),
-      (this.footShadow.position.x = this.onlyRider ? 0 : 1.12),
-      (this.footShadow.position.z = this.onlyRider ? 0 : 0.3),
+      (this.footShadow.position.x = this.onlyRider ? 0 : fs.at.x + Math.sin(fs.syaw) * 0.25),
+      (this.footShadow.position.z = this.onlyRider ? 0 : fs.at.z + Math.cos(fs.syaw) * 0.25),
       (T.visible = !this.onlyRider),
       (this.gr.g.visible = this.onlyRider || !this.soloBike),
       T.updateMatrixWorld(!0),
