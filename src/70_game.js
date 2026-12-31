@@ -118,13 +118,30 @@ function newGear(L) {
   return L;
 }
 
+/* a stock helmet with its old goggles gets the new frame and lens colours, once. Goggle colours somebody picked stay */
+const OLD_GOGGLES = { jet: ['#16161a', '#e8742c'], night: ['#17181a', '#3a3f47'], hornet: ['#17181a', '#f2c500'], recon: ['#17181a', '#e8742c'] };
+
+function newGoggles(L) {
+  if (store.get('goggles', 0) >= 1) return L;
+  for (let k in OLD_GOGGLES) {
+    let s = LIDS[k],
+      o = OLD_GOGGLES[k];
+    if (L.gog === o[0] && L.lens === o[1] && L.helmet === s[1] && L.h1 === s[2] && L.h2 === s[3] && L.h3 === s[4] && L.visor === s[5]) {
+      ((L.gog = s[6]), (L.lens = s[7]), store.set('look', L));
+      break;
+    }
+  }
+  store.set('goggles', 1);
+  return L;
+}
+
 class Game {
   constructor(el) {
     ((this.set = Object.assign(
       { q: 1, vol: 0.7, motor: 1, rivals: 0.8, world: 1, mouse: !0, sens: 1, rumble: !0, dz: 0.1, cam: 0, shake: 1, units: 'mph' },
       store.get('settings', {}),
     )),
-      (this.look = newGear(newColours(Object.assign({}, DEFAULT_LOOK, store.get('look', {}))))));
+      (this.look = newGoggles(newGear(newColours(Object.assign({}, DEFAULT_LOOK, store.get('look', {})))))));
     {
       let o = this.look.setup || {},
         n2 = (this.look.setup = {});

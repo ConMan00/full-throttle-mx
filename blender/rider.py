@@ -351,9 +351,8 @@ def helmet():
         ([-.0740,-.0730,-.0690,-.0620,-.0580,-.0520,-.0500],[.1790,.1650,.1430,.1275,.1220,.1380,.1600]),([-.1020,-.1000,-.0940,-.0820,-.0740,-.0630,-.0600],[.1900,.1720,.1450,.1270,.1200,.1340,.1540]),
         ([-.1360,-.1330,-.1240,-.1040,-.0880,-.0730,-.0690],[.1910,.1690,.1395,.1220,.1170,.1290,.1470]),([-.1680,-.1640,-.1480,-.1200,-.0980,-.0810,-.0760],[.1800,.1560,.1280,.1140,.1120,.1240,.1400]),
         ([-.1920,-.1860,-.1640,-.1300,-.1040,-.0860,-.0810],[.1560,.1390,.1160,.1070,.1080,.1200,.1340])])
-    eye=lambda y:y*1.18-.010 # the eye opening and the goggles share one height
     # shell with a clean cut eye opening
-    shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0500,0),(.05,.0520,0),(.086,.0470,0),(.106,.0290,0),(.113,-.002,0),(.108,-.031,0),(.088,-.0500,0),(.050,-.0570,0),(0,-.0550,0),(-.050,-.0570,0),(-.088,-.0500,0),(-.108,-.031,0),(-.113,-.002,0),(-.106,.0290,0),(-.086,.0470,0),(-.05,.0520,0)],5 if Q else 2,True); port=[V((p.x,eye(p.y),p.z)) for p in port]
+    shell=S.mesh(112 if Q else 40,60 if Q else 22,G,'helmet',angle=48); port=cat([(0,.0455,0),(.05,.0460,0),(.082,.0420,0),(.099,.0270,0),(.103,.002,0),(.099,-.022,0),(.080,-.0440,0),(.050,-.0610,0),(0,-.0630,0),(-.050,-.0610,0),(-.080,-.0440,0),(-.099,-.022,0),(-.103,.002,0),(-.099,.0270,0),(-.082,.0420,0),(-.05,.0460,0)],5 if Q else 2,True)
     sc=bpy.context.scene; me=bpy.data.meshes.new('cut'); n=len(port); me.from_pydata([(p.x,p.y,z) for z in(.026,.34) for p in port],[],[tuple(range(n)),tuple(range(n,2*n))]+[(i,(i+1)%n,(i+1)%n+n,i+n) for i in range(n)]); me.update()
     bm=bmesh.new(); bm.from_mesh(me); bmesh.ops.recalc_face_normals(bm,faces=bm.faces); bm.to_mesh(me); bm.free(); cu=bpy.data.objects.new('cut',me); sc.collection.objects.link(cu)
     bvh=BVHTree.FromPolygons([v.co[:] for v in shell.data.vertices],[p.vertices[:] for p in shell.data.polygons])
@@ -422,20 +421,27 @@ def helmet():
         raised(lambda u,v,o:S.on(table([(0,.080),(.5,.066),(1,.057)],u)[0]+(v-.5)*lerp(.046,.022,u),s*rad(lerp(40,96,u)),o),14,8,G,'peak',h=.0062,edge=.12)
         p=S.on(.0580,s*rad(89),.006); q=S.on(.0580,s*rad(89),.0100); cyl(p,q,.0085,G,'black',n=20,bevel=.0015); cyl(q,q+(q-p).normalized()*.0014,.0052,G,'metal',n=6)
     # goggles
-    top=cat([(-1.15,.010,0),(-1.03,.0300,0),(-.72,.0400,0),(-.36,.0445,0),(0,.0435,0),(.36,.0445,0),(.72,.0400,0),(1.03,.0300,0),(1.15,.010,0)],4 if Q else 2); bot=cat([(1.15,.010,0),(1.12,-.015,0),(.93,-.0360,0),(.60,-.0470,0),(.33,-.0455,0),(.15,-.0270,0),(0,-.0195,0),(-.15,-.0270,0),(-.33,-.0455,0),(-.60,-.0470,0),(-.93,-.0360,0),(-1.12,-.015,0),(-1.15,.010,0)],4 if Q else 2)
-    top=[V((p.x,eye(p.y),0)) for p in top]; bot=[V((p.x,eye(p.y),0)) for p in bot]; ln=top[:-1]+bot[:-1]; P=[arc(p.x,p.y,.004) for p in ln]; O=[V((p.x,0,p.z-.030)).normalized() for p in P]
-    ribbon(P,O,[(-.0040,-.013),(-.0042,.0030),(-.0024,.0058),(.0018,.0058),(.0046,.0030),(.0048,-.013)],G,'gog',closed=True,sub=1 if Q else 0)
+    def bent(pts,d,n):
+        # straight runs with small rounded corners
+        pts=[V((x*.115,y,0)) for x,y in pts]; o=[pts[0]]
+        for a,b,c in zip(pts,pts[1:],pts[2:]):
+            p=b+(a-b).normalized()*min(d,(a-b).length*.45); q=b+(c-b).normalized()*min(d,(c-b).length*.45)
+            o+=[p.lerp(b,k/n).lerp(b.lerp(q,k/n),k/n) for k in range(n+1)]
+        return [V((p.x/.115,p.y,0)) for p in o+[pts[-1]]]
+    half=[(.955,.008),(.890,.0300),(.700,.0375),(.250,.0405)]; low=[(.955,.008),(.915,-.0170),(.470,-.0530),(.290,-.0535),(.135,-.0290)]; nc=5 if Q else 2
+    top=bent([(-x,y) for x,y in half]+half[::-1],.0055,nc); bot=bent(low+[(-x,y) for x,y in low[::-1]],.0055,nc); ln=top[:-1]+bot[:-1]; P=[arc(p.x,p.y,.004) for p in ln]; O=[V((p.x,0,p.z-.030)).normalized() for p in P]
+    ribbon(P,O,[(-.0074,-.015),(-.0078,.0040),(-.0060,.0078),(.0042,.0084),(.0064,.0058),(.0066,-.015)],G,'gog',closed=True,sub=1 if Q else 0)
     ribbon([p-o*.013 for p,o in zip(P,O)],O,[(-.0085,-.010),(-.0085,.001),(.0050,.001),(.0050,-.010)],G,'black',closed=True)
     ed=lambda L_,a:next((lerp(p.y,q.y,(a-p.x)/(q.x-p.x or 1)) for p,q in zip(L_,L_[1:]) if p.x<=a<=q.x),L_[-1].y); bt_=sorted([V(p) for p in bot],key=lambda p:p.x)
-    def lens(u,v): a=(u*2-1)*1.12; y=lerp(ed(bt_,a)+.002,ed(top,a)-.002,v); return arc(a,y,.0058+.0035*math.sin(v*math.pi))
+    def lens(u,v): a=(u*2-1)*.945; y=lerp(ed(bt_,a)+.002,ed(top,a)-.002,v); return arc(a,y,.0050+.0040*math.sin(v*math.pi))
     patch(lens,44 if Q else 16,12 if Q else 5,G,'lens',solid=0,sub=0,angle=80)
-    raised(lambda u,v,o:arc((u*2-1)*lerp(.30,.12,v),lerp(-.0460,-.0800,v)+.014*(1-abs(u*2-1))*(1-v),.006+o+.010*v),10,6,G,'gog',h=.003,edge=.14,base=-.002)
+    raised(lambda u,v,o:arc((u*2-1)*lerp(.21,.12,v),lerp(-.0440,-.0700,v)+.012*(1-abs(u*2-1))*(1-v),.006+o+.010*v),10,6,G,'black',h=.003,edge=.14,base=-.002)
     if Q:
         for k in range(-3,4):
-            if k: raised(lambda u,v,o,k=k:arc(k*.27+(u-.5)*.17,.0452-.0014*abs(k)+(v-.5)*.0030,.0062+o),6,4,G,'black',h=.0032,edge=.2,base=.000)
+            if k: raised(lambda u,v,o,k=k:arc(k*.215+(u-.5)*.13,.0462-.0012*abs(k)+(v-.5)*.0026,.0040+o),6,4,G,'black',h=.0032,edge=.2,base=.000)
     for s in(1,-1):
-        if Q: cyl(arc(s*1.0,.020,.008),arc(s*1.0,.020,.0135),.0030,G,'black',n=10)
-        A=[arc(s*1.08,-.002,.006),arc(s*1.20,-.002,.0085),S.on(-.003,s*rad(66),.0075),S.on(-.004,s*rad(72),.0055)]; B=cat(A,4); ribbon(B,[V((p.x,0,p.z*.35)).normalized() for p in B],[(-.0165,-.002),(-.0150,.0030),(.0150,.0030),(.0165,-.002)],G,'gog')
+        if Q: cyl(arc(s*.925,.008,.010),arc(s*.925,.008,.0140),.0030,G,'black',n=10)
+        A=[arc(s*.945,-.002,.006),arc(s*1.08,-.002,.0085),S.on(-.003,s*rad(66),.0075),S.on(-.004,s*rad(72),.0055)]; B=cat(A,4); ribbon(B,[V((p.x,0,p.z*.35)).normalized() for p in B],[(-.0165,-.002),(-.0150,.0030),(.0150,.0030),(.0165,-.002)],G,'gog')
     # strap follows the shell all the way round the back
     N=64 if Q else 26; st=[S.on(-.004-.006*math.sin(i/N*math.pi),rad(70+i/N*220),.0042) for i in range(N+1)]; vs=[]
     for i in range(N+1):

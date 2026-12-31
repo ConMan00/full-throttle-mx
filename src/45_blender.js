@@ -22,7 +22,7 @@ const REST = {
 
 const BONES = ['hip', 'torso', 'uaL', 'uaR', 'faL', 'faR', 'thL', 'thR', 'shL', 'shR'];
 
-const MODEL_BYTES = 5303886;
+const MODEL_BYTES = 5318554;
 
 /* bikes come in a compact format of their own, see tools/pack_models.py */
 function readBike(buf) {

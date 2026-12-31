@@ -21,7 +21,7 @@ const DEFAULT_LOOK = {
   h3: '#16161a',
   visor: '#d7182a',
   lens: '#e8742c',
-  gog: '#16161a',
+  gog: '#e0202e',
   kit: 'factory',
   j1: '#eeeeeb',
   j2: '#d7182a',
@@ -85,12 +85,12 @@ const SUITS = {
 };
 
 const LIDS = {
-  jet: ['Jetstream', 'jet', '#ffffff', '#d7182a', '#16161a', '#d7182a', '#16161a', '#e8742c'],
-  night: ['Night shift', 'solid', '#17181a', '#2b2e33', '#2b2e33', '#17181a', '#17181a', '#3a3f47'],
-  hornet: ['Hornet', 'split', '#17181a', '#f2c500', '#ffffff', '#f2c500', '#17181a', '#f2c500'],
+  jet: ['Jetstream', 'jet', '#ffffff', '#d7182a', '#16161a', '#d7182a', '#e0202e', '#e8742c'],
+  night: ['Night shift', 'solid', '#17181a', '#2b2e33', '#2b2e33', '#17181a', '#b4f01e', '#d2202c'],
+  hornet: ['Hornet', 'split', '#17181a', '#f2c500', '#ffffff', '#f2c500', '#f2c500', '#e8742c'],
   reef: ['Reef', 'star', '#bfeef2', '#1473c9', '#ff6a1f', '#ffffff', '#ff6a1f', '#2c7be8'],
   patriot: ['Stripe', 'stripe', '#ffffff', '#1747d1', '#d7182a', '#1747d1', '#d7182a', '#c0c4ca'],
-  recon: ['Recon', 'camo', '#6b6f4b', '#3a3c2a', '#9a9470', '#3a3c2a', '#17181a', '#e8742c'],
+  recon: ['Recon', 'camo', '#6b6f4b', '#3a3c2a', '#9a9470', '#3a3c2a', '#ff6a1f', '#e8742c'],
   lava: ['Lava', 'jet', '#17181a', '#ff5a1f', '#ffd000', '#ff5a1f', '#ffffff', '#e8432c'],
   ghost: ['Ghost', 'split', '#f4f4f2', '#c8ccd2', '#17181a', '#f4f4f2', '#f4f4f2', '#3bbd6e'],
 };
