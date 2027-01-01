@@ -1145,7 +1145,7 @@ class Game {
         h = Math.min(dt, 0.1) / (n || 1);
       R.w += ((s.grounded ? 11.5 : 45) - R.w) * Math.min(1, dt * 8);
       for (let i = 0; i < n; i++) ((R.v += (R.w * R.w * (s.roll - R.x) - 2 * R.w * R.v) * h), (R.x += R.v * h));
-      R.b.roll = R.x;
+      ((R.b.roll = R.x), (R.b.turn = s.roll));
     }
     q.k += ((s.grounded ? 1 : 0) - q.k) * Math.min(1, dt * (s.grounded ? 12 : 5));
     let h = (HB - (s.w[0].c + s.w[1].c) / 2 - 0.05) * q.k;

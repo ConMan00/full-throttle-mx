@@ -6137,6 +6137,9 @@ const DEAL_SPOT = {
 };
 /* Bike and rider looks, graphics kits and rider posing */
 
+/* how far the ankle of a boot held out in a turn stays above the ground, in metres */
+const FOOT_ROOM = 0.1;
+
 const DEFAULT_LOOK = {
   bike: '250',
   make: 'rk',
@@ -7891,17 +7894,19 @@ class RiderModel {
       (s.bx += ((b.steerV || 0) * (b.grounded ? -0.22 : 0.15) - b.lean - s.bx) * Math.min(1, dt * 7)),
       (s.cr += (b.crouch - s.cr) * Math.min(1, dt * 14)));
     let sp = b.speed,
-      // once the rider is down with a leg out they stay there until the bike is nearly up again
-      turning = (this.tn = b.grounded && Math.abs(b.roll) > (this.tn ? 0.2 : 0.32) && sp < (this.tn ? 18 : 16) && sp > 1.5 && !b.scrubbing),
-      ez = (this.ez ||= { sit: [this.sit, 0], L: [this.legL, 0], R: [this.legR, 0], in: [0, 0] }),
+      /* the leg follows the bike's real lean, not the softened one on screen, so it comes out as the turn starts and is back on the peg
+         as it ends. Once out it waits a touch longer, so it can't flicker */
+      lean = b.turn ?? b.roll,
+      turning = (this.tn = b.grounded && Math.abs(lean) > (this.tn ? 0.26 : 0.3) && sp < (this.tn ? 25 : 23) && sp > 1.5 && !b.scrubbing),
+      ez = (this.ez ||= { in: [0, 0] }),
       soft = (q, to, w) => {
         for (let i = 0, n = Math.ceil(dt * 120), h = dt / (n || 1); i < n; i++) ((q[1] += (w * w * (to - q[0]) - 2 * w * q[1]) * h), (q[0] += q[1] * h));
         return q[0];
       };
-    this.sit = soft(ez.sit, turning || sp < 1.2 ? 1 : 0, 7.5);
-    let legL = turning && b.roll < 0 ? 1 : sp < 0.8 ? 0.8 : 0,
-      legR = turning && b.roll > 0 ? 1 : 0;
-    ((this.legL = soft(ez.L, legL, 8.5)), (this.legR = soft(ez.R, legR, 8.5)));
+    this.sit += ((turning || sp < 1.2 ? 1 : 0) - this.sit) * Math.min(1, dt * 5);
+    let legL = turning && lean < 0 ? 1 : sp < 0.8 ? 0.8 : 0,
+      legR = turning && lean > 0 ? 1 : 0;
+    ((this.legL += (legL - this.legL) * Math.min(1, dt * 7)), (this.legR += (legR - this.legR) * Math.min(1, dt * 7)));
     let acc = clamp((b.v.y - (this.pv ?? b.v.y)) / Math.max(dt, 4e-3), -40, 60);
     ((this.pv = b.v.y), (this.vy += (-acc * 0.32 - this.sy * 190 - this.vy * 19) * dt), (this.sy = clamp(this.sy + this.vy * dt, -0.2, 0.1)));
     /* speeding up pulls the rider's weight back and slowing down throws it forward, so they lean against it */
@@ -7965,13 +7970,22 @@ class RiderModel {
         0.045 * air -
         wUp * 0.07 -
         A.br * 0.05;
+    /* the inside foot in a turn goes forward past the engine, just off the side of the bike, the way the first rider did it. Where the
+       ground comes up to meet it, the foot rides up over it */
+    let out = { x: 0.45, y: 0.46, z: 0.535 },
+      up = 0;
+    if (b.t?.h && Math.max(this.legL, this.legR) > 0.02 && sp > 1.5) {
+      _a.set(this.legL > this.legR ? out.x : -out.x, out.y + O, out.z).applyMatrix4(mat);
+      up = clamp((b.t.h(_a.x, _a.z) + FOOT_ROOM - _a.y) / Math.max(0.5, mat.elements[5]), 0, 0.35);
+    }
+    out.y += this.fu = up > (this.fu || 0) ? up : lerp(this.fu || 0, up, Math.min(1, dt * 10));
     /* both boots stay on the pegs: when the legs run out of length the hips come along */
     for (let i = 0; i < 6; i++) {
       let g = i % 2 ? -1 : 1,
         l = g > 0 ? this.legL : this.legR,
-        x = g * lerp(0.2, 0.4, l) - px - g * 0.09,
-        y = lerp(0.5, 0.46, l) - py + 0.02 + g * wHip * 0.022,
-        z = lerp(-0.1, 0.535, l) - pz + g * wTwist * 0.03,
+        x = g * lerp(0.2, out.x, l) - px - g * 0.09,
+        y = lerp(0.5, out.y, l) - py + 0.02 + g * wHip * 0.022,
+        z = lerp(-0.1, out.z, l) - pz + g * wTwist * 0.03,
         d = Math.hypot(x, y, z),
         k = Math.max(0, 1 - ((TH + SHN) * 0.99) / d);
       ((px += x * k), (py += y * k), (pz += z * k));
@@ -8071,7 +8085,7 @@ class RiderModel {
         kn = sgn > 0 ? j.knL : j.knR,
         h = sgn > 0 ? j.hiL : j.hiR,
         gr = sp < 0.8 && sgn > 0 ? 1 : 0;
-      (f.set(sgn * lerp(0.2, gr ? 0.36 : 0.4, l), lerp(0.5, gr ? 0.12 : 0.46, l) + O, lerp(-0.1, gr ? -0.02 : 0.535, l)),
+      (f.set(sgn * lerp(0.2, gr ? 0.36 : out.x, l), lerp(0.5, gr ? 0.12 : out.y, l) + O, lerp(-0.1, gr ? -0.02 : out.z, l)),
         t.set(f.x + sgn * 0.03, f.y + lerp(-0.035, 0.04, l * (1 - gr)), f.z + 0.2),
         _c.set(sgn * lerp(0.18, 0.5, l) + wKnee * (wKnee * sgn > 0 ? 0.6 : 0.22), 0.25, 1),
         ik(h, f, TH, SHN, _c, kn));
@@ -13068,7 +13082,7 @@ class Game {
         h = Math.min(dt, 0.1) / (n || 1);
       R.w += ((s.grounded ? 11.5 : 45) - R.w) * Math.min(1, dt * 8);
       for (let i = 0; i < n; i++) ((R.v += (R.w * R.w * (s.roll - R.x) - 2 * R.w * R.v) * h), (R.x += R.v * h));
-      R.b.roll = R.x;
+      ((R.b.roll = R.x), (R.b.turn = s.roll));
     }
     q.k += ((s.grounded ? 1 : 0) - q.k) * Math.min(1, dt * (s.grounded ? 12 : 5));
     let h = (HB - (s.w[0].c + s.w[1].c) / 2 - 0.05) * q.k;
